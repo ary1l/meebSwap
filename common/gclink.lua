@@ -381,7 +381,8 @@ local function engine_part()
     local values = { CanDualWield = ask(inc and inc.CanDualWield), DualWielding = ask(inc and inc.DualWielding),
         MainHands = ask(inc and inc.MainHands), UnchangedExample = ask(inc and inc.UnchangedExample) }
     local pm = AshitaCore:GetPluginManager()
-    local plugins = { packer = (pm ~= nil) and (pm:IsLoaded('Packer') == true) or false }
+    local plugins = { packer = (pm ~= nil) and (pm:IsLoaded('Packer') == true) or false,
+        meebhide = (pm ~= nil) and (pm:IsLoaded('meebhide') == true) or false } -- (MeebUI's plugin: the app's Home shows it)
     part('engine', { data = data, tKeys = tKeys, values = values, plugins = plugins })
 end
 

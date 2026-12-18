@@ -89,6 +89,18 @@ local function health(root)
     if (h == nil) or (t - h.at > 10) then
         local gs, gu = updater.SRC.goomswap, updater.SRC.goomui
         h = { at = t, gs = gs.installed(root), lac = updater.SRC.lac.installed(root) }
+        -- meebhide (MeebUI's Ashita plugin): in Ashita's plugins folder, shipped in MeebUI, named in a boot script
+        h.mhDll = fs.exists(root .. 'plugins/meebhide.dll')
+        h.mhShip = fs.exists(root .. 'addons/meebui/libs/meebhide/meebhide.dll')
+        h.mhBoot = nil
+        for _, name in ipairs(fs.get_directory(root .. 'scripts/', '%.txt$') or {}) do
+            local f = io.open(root .. 'scripts/' .. name, 'rb')
+            local text = f and f:read('*a') or nil
+            if f then f:close() end
+            for line in string.gmatch((text or '') .. '\n', '([^\n]*)\n') do
+                if string.match(string.lower(line), '^%s*/load%s+meebhide%s*\r?$') then h.mhBoot = name end
+            end
+        end
         if gu.present(root) then
             h.gu = gu.installed(root) or '?'
             h.icons = updater.SRC.icons.installed(root) ~= nil -- (MeebUI's set put in by the update, or one's own)
@@ -2092,10 +2104,12 @@ local function home_running(P, x0, nameW, name_cell)
         local gsW = math.max(text_w('MeebSwap'), cellW)
         local guW = math.max(text_w('MeebUI'), cellW)
         local lacW = math.max(text_w('LuAshitacast'), cellW)
+        local mhW = math.max(text_w('meebhide'), cellW)
         local cGs = x0 + nameW + 24
         local cGu = cGs + gsW + 18
         local cLac = cGu + guW + 18
-        local cRel = cLac + lacW + 18
+        local cMh = cLac + lacW + 18
+        local cRel = cMh + mhW + 18
         -- the newest of each (from the last check; this app's own MeebSwap until one): on its head's hover
         local lgs, lgu = updater.latest.goomswap, updater.latest.goomui
         local nGs = (lgs ~= nil) and lgs.version or updater.appVersion
@@ -2108,6 +2122,10 @@ local function home_running(P, x0, nameW, name_cell)
             tip((h[3] ~= nil) and ('Newest: ' .. h[3] .. '. Green: loaded and the newest. Amber: a reload or update is due.')
                 or 'Newest: not known until a check.')
         end
+        cimgui.SameLine(cMh, 0)
+        cimgui.TextDisabled('%s', 'meebhide')
+        tip('MeebUI\'s optional Ashita plugin: game windows a meeb menu replaces stop drawing and stop taking clicks.'
+            .. ' On: loaded in that game. Hover a row for how to turn it on.')
         -- Reload all: over the Reload column, on the title's line (games connected)
         local nOn = 0
         for _, c in ipairs(on) do if c.online then nOn = nOn + 1 end end
@@ -2163,6 +2181,37 @@ local function home_running(P, x0, nameW, name_cell)
             -- LuAshitacast: its folder's version (the game does not say which it loaded)
             cimgui.SameLine(cLac, 0)
             ver(h.lac, nil, nLac, nil, { ok = 'LuAshitacast in this game\'s folder:', unknown = 'Not found in its folder.' })
+            -- meebhide: on (loaded there), off, or ? (this game's MeebSwap doesn't say); off: the steps to turn it on
+            cimgui.SameLine(cMh, 0)
+            do
+                local pl = c.world.plugins or {}
+                local on_ = pl.meebhide
+                cimgui.SetCursorPosX(cimgui.GetCursorPosX() + 14)
+                cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4((on_ == true) and P.text or P.dim))
+                cimgui.TextUnformatted((on_ == true) and 'on' or ((on_ == false) and 'off' or '?'))
+                cimgui.PopStyleColor(1)
+                local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
+                cimgui.GetWindowDrawList():AddCircleFilled(cimgui.ImVec2_Float(mn.x - 10, (mn.y + mx.y) / 2), 3.5,
+                    u32((on_ == true) and P.ok or P.dim), 12)
+                local steps
+                if on_ == true then
+                    steps = 'meebhide is loaded in this game.' .. (h.mhBoot and (' Your boot script ' .. h.mhBoot
+                        .. ' loads it at every start.') or ' To load it at every game start, add /load meebhide to'
+                        .. ' your Ashita boot script (scripts\\default.txt unless your launcher profile names another).')
+                elseif on_ == nil then
+                    steps = 'Not known: this game\'s MeebSwap is older than this app (Update + reload all, below).'
+                else
+                    local s1 = h.mhDll and 'It is in Ashita\'s plugins folder.'
+                        or (h.mhShip and 'Not in Ashita\'s plugins folder yet: MeebUI puts it there when you turn it on.'
+                        or 'MeebUI here is older than the one that ships it: Update + reload all, below.')
+                    steps = 'meebhide is not loaded in this game. ' .. s1 .. ' To turn it on: in game, /mui > Look &'
+                        .. ' game UI > meeb menus > Load the meebhide plugin (or /mui meebhide on). To load it at every'
+                        .. ' game start, add /load meebhide to your Ashita boot script (scripts\\default.txt unless your'
+                        .. ' launcher profile names another)' .. (h.mhBoot and ('; ' .. h.mhBoot .. ' already has it.') or '.')
+                        .. ' It needs a recent Ashita v4.'
+                end
+                tip(steps)
+            end
             -- its Reload: amber when its folder holds a MeebUI or MeebSwap it has not loaded yet
             cimgui.SameLine(cRel, 0)
             local wait = reload_wait(c)
