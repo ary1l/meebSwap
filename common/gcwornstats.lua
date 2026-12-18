@@ -5,7 +5,7 @@
 -- (not .gear: that is gcgear.lua's slot file other boxes read): one "group\tname\ttext" line per row (stats.Build
 -- model.rows, nonzero, the editor's group order). Nothing is read
 -- or written while MeebUI isn't asking. '#' lines: #items (pieces read), #err (why the totals failed), #aug (a worn
--- piece's augments by item id).
+-- piece's augments by item id), #augat (the augments of the piece at 'container,index' on .want's second line).
 -- Sources: game slots 0-15 (XiPackets SAVE_EQUIP_KIND) as the editor's slot names (gcsetfile SCREEN); the worn
 -- item from IInventory:GetEquippedItem (as gcgear poll); augments by gcaugments Read with gData.GetAugment (as
 -- gcgear rank_of); the description cleaned as the editor's describe (gceditinspect: element icons and Shift-JIS
@@ -44,6 +44,10 @@ function M.Tick(dir, name)
     local f = io.open(dir .. name .. '.want', 'r')
     if f == nil then return end
     local at = tonumber(f:read('*l') or '') or 0
+    -- a second line 'container,index': a piece from meeb Equipment's slot list (not worn) whose augments MeebUI shows
+    -- in its item box (dev 12-18: "selecting equipment ... does not show augments"); written as '#augat'
+    local ac, ai = string.match(f:read('*l') or '', '^(%d+),(%d+)')
+    ac, ai = tonumber(ac), tonumber(ai)
     f:close()
     if os.time() - at > 5 then lastKey = nil; return end
     if not load() then
@@ -61,6 +65,10 @@ function M.Tick(dir, name)
         worn[slot] = (id ~= 0) and it or false
         key[#key + 1] = id .. ':' .. ((id ~= 0 and type(it.Extra) == 'string') and it.Extra or '')
     end
+    local asked = (ac ~= nil and ai ~= nil and ai > 0) and inv:GetContainerItem(ac, ai) or nil
+    if (asked ~= nil) and ((asked.Id == 0) or (asked.Id == 65535) or (asked.Count == 0)) then asked = nil end
+    key[#key + 1] = 'at' .. tostring(ac) .. ',' .. tostring(ai) .. ':' .. ((asked ~= nil) and (asked.Id .. ':' ..
+        ((type(asked.Extra) == 'string') and asked.Extra or '')) or '')
     key = table.concat(key, '|')
     if key == lastKey then return end
     lastKey = key
@@ -93,6 +101,19 @@ function M.Tick(dir, name)
         for _, t in ipairs(item.augments) do all[#all + 1] = t end
         if #all > 0 then
             lines[#lines + 1] = '#aug\t' .. item.id .. '\t' .. string.gsub(table.concat(all, '|'), '[\t\n]', ' ')
+        end
+    end
+    if (asked ~= nil) and (mods.aug ~= nil) then
+        local okA, a = pcall(mods.aug.Read, asked, gData.GetAugment)
+        if okA and (type(a) == 'table') then
+            local all = {}
+            if a.path ~= nil and tostring(a.path) ~= '' then all[#all + 1] = 'Path: ' .. tostring(a.path) end
+            if a.rank ~= nil then all[#all + 1] = 'Rank: ' .. tostring(a.rank) end
+            for _, t in ipairs((type(a.augs) == 'table') and a.augs or {}) do all[#all + 1] = t end
+            if #all > 0 then
+                lines[#lines + 1] = '#augat\t' .. ac .. ',' .. ai .. '\t' ..
+                    string.gsub(table.concat(all, '|'), '[\t\n]', ' ')
+            end
         end
     end
     if ok and (type(model) == 'table') then
