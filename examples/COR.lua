@@ -339,6 +339,7 @@ local sets = {
         Legs = 'Nyame Flanchard',
         Feet = 'Chass. Bottes +3',
     },
+    -- ['Quick Draw_TP'] = { ... }: /qdset tp wears it over Quick Draw on every shot but Light / Dark Shot
     ['Quick Draw_Acc'] = {--with AF 2/3 and regal is better
         Ammo = 'Animikii Bullet',
         Head = 'Laksa. Tricorne +4',

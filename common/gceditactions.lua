@@ -1984,6 +1984,14 @@ function actionModel.New(context)
             if mbuffs == nil then
                 notes[#notes + 1] = 'Buffs_Midcast: a set per buff, worn while it is up; make Buffs_Midcast to list them.'
             end
+        elseif ev == 'Ability' then
+            -- /qdset TP (COR main, job id 17; gcinclude.WearQuickDrawMode): Quick Draw_TP over the Quick Draw gear,
+            -- on every shot but Light Shot and Dark Shot
+            local an = ctx.action
+            if (context.job == 17) and ((an == nil) or ((an ~= 'Light Shot') and (an ~= 'Dark Shot')
+                and (string.match(an, '%a Shot$') ~= nil))) then
+                add('Quick Draw_TP', { 'Quick Draw mode TP (/qdset)' })
+            end
         elseif ev == 'Precast' then
             if buff_sets('Buffs_Precast', {}) == nil then
                 notes[#notes + 1] = "Buffs_Precast: a set per buff (Buffs_Precast = { ['Spontaneity'] = {...} }), worn "

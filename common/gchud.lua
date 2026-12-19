@@ -373,7 +373,7 @@ gchud.Send = send -- a click on a dropped line: that box runs the command
 -- the bar's right-click menus
 local PICK_LISTS = { 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet', 'IdleSet',
     'Weapon',
-    'TankSet', 'PupMode' }
+    'TankSet', 'QdSet', 'PupMode' }
 local function write_lists()
     local player = me()
     if (player == nil) then return end

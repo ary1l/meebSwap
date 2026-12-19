@@ -340,6 +340,9 @@ do
                 gcdisplay.CreateCycle('TankSet', { [1] = 'None', [2] = 'Main', [3] = 'MEVA' })
             end
             gcdisplay.CreateToggle('PROC', false) -- /proc: every job (Proc / Ws_Proc sets, worn by the engine)
+            if mJob == 'COR' then -- /qdset: Quick Draw's own mode (dev 12-18), COR main only
+                gcdisplay.CreateCycle('QdSet', { [1] = 'Damage', [2] = 'TP' })
+            end
             if mJob == 'PUP' then
                 gcdisplay.CreateCycle('PupMode', { [1] = 'Tank', [2] = 'Melee', [3] = 'Ranger', [4] = 'Mage' })
             end
@@ -682,6 +685,11 @@ do
                     end
                 end
             end
+            if (player.MainJob == 'COR') and (args[1] == 'qdset') then
+                gcinclude.PickCycle('QdSet', args[2])
+                toggle = 'Quick Draw mode'
+                status = gcdisplay.GetCycle('QdSet')
+            end
             if (player.MainJob == 'PLD') or (player.MainJob == 'RUN') then
                 if args[1] == 'tankset' then
                     gcinclude.PickCycle('TankSet', args[2])
@@ -838,7 +846,7 @@ do
         -- settings.Modes[<job>] (char.lua, the bar's right-click menus write it), field by field per mode. A value
         -- left out of an order keeps its place after it; a skipped value is still picked by its command or a menu.
         gcinclude.ModeCycles = T{ 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet',
-            'IdleSet', 'Weapon', 'TankSet', 'PupMode' }
+            'IdleSet', 'Weapon', 'TankSet', 'QdSet', 'PupMode' }
         -- these commands read the list itself (/wm 2, /mw 3): it is kept in the cycle's order
         local MODE_SOURCE = { Weapons = 'WeaponModes', Main = 'MainModes', Sub = 'SubModes', Range = 'RangeModes',
             Ammo = 'AmmoModes' }

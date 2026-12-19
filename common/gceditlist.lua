@@ -1249,6 +1249,18 @@ local function draw_sets()
                         if plain ~= nil then done = plain .. '\n\n' .. done end
                         local tip = ((rc ~= nil) and (rc.tip ~= nil)) and (rc.tip .. '\n\n' .. done) or done
                         if blank then tip = 'Empty: nothing in it yet.\n\n' .. tip end
+                        -- a name cut at the list's edge: the whole name on top (tester 12-18: long Midshot_ names;
+                        -- the list keeps its width for the gear grid beside it)
+                        if imgui.CalcTextSize ~= nil then
+                            local shown = string.match(set.rowLabel, '^(.-)##') or set.name
+                            local tw = ctx.xy(imgui.CalcTextSize(shown))
+                            local x1 = ctx.xy(imgui.GetItemRectMin())
+                            local wx = (imgui.GetWindowPos ~= nil) and ctx.xy(imgui.GetWindowPos()) or nil
+                            local ww = (imgui.GetWindowWidth ~= nil) and imgui.GetWindowWidth() or nil
+                            if (tw ~= nil) and (x1 ~= nil) and (wx ~= nil) and (ww ~= nil) and (x1 + tw > wx + ww - 8) then
+                                tip = set.name .. '\n\n' .. tip
+                            end
+                        end
                         if ctx.set_peek ~= nil then ctx.set_peek(set, tip) else set_tip(tip) end -- its gear too
                     end
                     drag_set_from(set)

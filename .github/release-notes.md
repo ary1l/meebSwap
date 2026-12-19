@@ -1,3 +1,11 @@
+## MeebSwap next
+
+**New**
+- COR: Quick Draw mode (`/qdset damage|tp`, bar pill `qd`). On TP, every Quick Draw but Light Shot and Dark Shot wears your `Quick Draw_TP` set over the Quick Draw gear; Light and Dark Shot keep your accuracy gear. Damage works as before. Only COR has it. Make `Quick Draw_TP` in the set editor to use it.
+
+**Changed**
+- Set editor: hovering a set whose name is cut at the list's edge shows the whole name.
+
 ## MeebSwap 0.99.12
 
 **New**

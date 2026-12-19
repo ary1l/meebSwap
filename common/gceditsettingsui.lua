@@ -1222,7 +1222,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local TANK = { '/tankset', { 'None', 'Main', 'MEVA' }, 'Tank_Main or Tank_MEVA', 'TankSet' }
     local STAFF = { '/weapon', { 'Club', 'Staff' }, "the job file's rules go by it (Staff: Idle_Staff)", 'Weapon' }
     local BUILT_IN_JOB = { PLD = { TANK }, RUN = { TANK }, BLM = { STAFF }, SCH = { STAFF },
-        PUP = { { '/pupmode', { 'Tank', 'Melee', 'Ranger', 'Mage' }, 'Pet_<value> and Idle_Pet_<value>', 'PupMode' } } }
+        PUP = { { '/pupmode', { 'Tank', 'Melee', 'Ranger', 'Mage' }, 'Pet_<value> and Idle_Pet_<value>', 'PupMode' } },
+        COR = { { '/qdset', { 'Damage', 'TP' }, 'Quick Draw_TP over Quick Draw (not on Light / Dark Shot)', 'QdSet' } } }
     -- A built-in cycle's values in gcinclude.CycleOrder's order (staged or the file's), the rest after, as gcruntime
     local function cycle_order(f)
         local co = files.Job('CycleOrder')

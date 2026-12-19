@@ -219,7 +219,7 @@ end
 gcinclude.MeebWords = T{'messages','hud','help','key','perf','bar','build','import','edit','config','gear','grid',
     'pack','move','app','swap','bug'}
 gcinclude.AliasList = T{'meeb','mb','mbu','wsdistance','dt','mdt','th','kite','mset','wsset','rset','magset','nukeset',
-    'burst','weapon','death','sir','tankset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','lock','unlock',
+    'burst','weapon','death','sir','tankset','qdset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','lock','unlock',
     'hoxne','def','checksets','smartswap','autogear','forcestring','songlock','siphon','warpring','mea','holla','dem',
     'capacity','jubilee','abyproc','dw','dynamisrp','idleset','trueshot'}
 gcinclude.CommandList = T{'gce'} -- what HandleCommands runs: the short ones above, gce and gc<word>
@@ -313,7 +313,7 @@ gcinclude.WeaponKeywords = T{'remove', 'displaced', 'ignore'}
 gcinclude.BlockedAmmo = T{'hauksbok'}
 gcinclude.WeaponItems = {}
 
--- /mset, /magset, /tankset, /pupmode, /weapon: no word cycles; a word picks that value.
+-- /mset, /magset, /tankset, /qdset, /pupmode, /weapon: no word cycles; a word picks that value.
 
 -- A job id's abbreviation from the client's own strings (trailing NULs dropped), else nil.
 function gcinclude.JobName(id)
@@ -1303,6 +1303,7 @@ function gcinclude.WrapHoldHandlers()
                     gcinclude.CheckElementGear()
                     gcinclude.CheckSIR()
                 elseif (name == 'HandleAbility') then
+                    gcinclude.WearQuickDrawMode()
                     gcinclude.CheckElementGear() -- Quick Draw
                 elseif (name == 'HandlePrecast') then
                     gcinclude.CheckBuffSets('Buffs_Precast') -- Buffs_Precast['Spontaneity']: no fast cast needed
@@ -2163,6 +2164,19 @@ function gcinclude.WearMagicMode(phase, worn)
         end
     end
     return wore
+end
+
+-- /qdset (COR main only, dev 12-18): on TP, every Quick Draw but Light Shot and Dark Shot wears Quick Draw_TP over
+-- the job file's and job rules' Quick Draw gear (Light / Dark Shot stay on the job's accuracy gear: they land a
+-- debuff, Damage doesn't matter for them). Damage: nothing laid over. No Quick Draw_TP set: nothing either.
+local QD_ACC = { ['Light Shot'] = true, ['Dark Shot'] = true }
+function gcinclude.WearQuickDrawMode()
+    local mode = gcdisplay.GetCycle('QdSet')
+    if (mode == nil) or (mode == 'Damage') or (mode == 'Unknown') then return end
+    local a = gData.GetAction()
+    if (a == nil) or (a.Type ~= 'Quick Draw') or QD_ACC[a.Name] then return end
+    local set = gcinclude.FindSet('Quick Draw_' .. mode)
+    if type(set) == 'table' then gFunc.EquipSet(set) end
 end
 
 -- A gun's set key from an item name: ' +N' off the end, then anything but letters and digits dropped (Anarchy +2 ->
@@ -3205,6 +3219,7 @@ local VALUE_SET = { IdleSet = function(v) return (v == 'Default') and 'Idle' or 
     RangedSet = function(v) return (v ~= 'Default') and ('Midshot_' .. v) or nil end,
     MagicSet = function(v) return (v ~= 'Default') and ('Midcast_' .. v) or nil end,
     TankSet = function(v) return (v ~= 'None') and ('Tank_' .. v) or nil end,
+    QdSet = function(v) return (v ~= 'Damage') and ('Quick Draw_' .. v) or 'Quick Draw' end,
     PupMode = function(v) return 'Pet_' .. v end,
     Weapons = function(v) return (v ~= 'None') and ('Weapon_' .. v) or nil end }
 local TOGGLE_SET = { TH = 'TH', DTset = 'Dt', MDTset = 'mdt', Aminon = 'Aminon', SIR = 'SIR', PROC = 'Proc',
