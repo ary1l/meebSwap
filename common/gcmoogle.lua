@@ -336,8 +336,9 @@ function M.New(g, orders)
         local want = {}
         for _, c in ipairs(items) do if used[c] and (c.bag == 0) and M.Movable(c) then want[#want + 1] = c end end
         for _, c in ipairs(fetch) do want[#want + 1] = c end
-        local need = 0 -- pieces that need a gear bag's room (gear in Inventory, when Inventory is a gear bag, can stay)
-        for _, c in ipairs(want) do if (c.bag ~= 0) or not run.invIsGearBag then need = need + 1 end end
+        -- pieces that want a Wardrobe's room: this job's gear in Inventory counts too, so with the Wardrobes full,
+        -- gear no order names is moved out to make room for it (dev 12-19: usable gear stayed in Inventory)
+        local need = #want
         local gearBags, putBags = run.gearBags, run.putBags
         local room = 0
         for _, b in ipairs(gearBags) do if b ~= 0 then room = room + free[b] end end
