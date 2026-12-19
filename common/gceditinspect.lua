@@ -1182,6 +1182,31 @@ local function set_action_entries(set, part)
         ctx.rules.Edit(nil, nil, { on = RULE_MOMENT[set.group or ''] or 'Default', wear = set.name, exact = true })
         editorState.selection.rules, editorState.ui.rulesView = true, 'all'
     end
+    -- right-click only: More's set tools for this set (dev 12-19); Copy from / Compare open this set first, as the
+    -- chooser fills the open set
+    if (part == 'edit') and (set.code == nil) and not set.extra then
+        local winfo = ctx.weapon_set_info(set)
+        if item('Use worn##ctx_worn') then
+            use_worn(set)
+            feedback('Copied worn ' .. ((winfo ~= nil) and 'weapons' or 'gear') .. ' into ' .. set.name .. ' (unsaved).')
+        end
+        if imgui.IsItemHovered() then set_tip('Put what you wear right now into this set (not saved until Save).') end
+        if item('Copy from...##ctx_copy') then
+            editorPreferences.Select(editorState, set.name)
+            editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'copy'
+            editorState.ui.openSetChooser = true
+        end
+        if (set.parentName == nil) and not string.match(set.lname, '^weapon_')
+            and item('Create sets from this...##ctx_versions') then
+            editorState.ui.requestVersions = set.name
+        end
+        if item('Compare...##ctx_compare') then
+            editorPreferences.Select(editorState, set.name)
+            editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'compare'
+            editorState.ui.openSetChooser = true
+        end
+        imgui.Separator()
+    end
     if set.new then
         if (part ~= 'drop') and item('Rename set...##gcedit_rename_set') then editorState.ui.requestRenameSet = set.name end
         if (part ~= 'edit') and item('Discard new set##gcedit', true, false, palette.bad) then
