@@ -101,6 +101,9 @@ local settings = {
     PutAwayBags = { 'Where Get gear moves gear this job does not use, in this order, only when a gear bag needs room. '
         .. 'Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only (Safe, Safe 2, Locker, Storage in your Mog House or by a Nomad '
         .. 'Moogle).', "{ 'Case', 'Sack' }" },
+    GearFromInventory = { 'Get gear: when your gear bags are full, also make room for this job\'s gear already in '
+        .. 'Inventory: gear no set of this job names goes to your PutAwayBags, then this job\'s gear moves out of '
+        .. 'Inventory into the room made. Needs one free Inventory slot. Off: gear in Inventory stays there.' },
     CapacityCapes = { '/capacity wears the carried one worth most (Mecisto. Mantle by its augment).', "{ 'Aptitude Mantle +1', 'Mecisto. Mantle' }" },
     JubileeSlot = { 'The ring slot /jubilee uses.', 'Ring1' },
     BarHide = { "Bar pills left off, by the word on them: melee ws idle nuke weapon tank pup hoxne def sir th kite proc "
@@ -198,7 +201,7 @@ local names = {
     OrpheusPoints = "Orpheus's Sash curve", ElementGear = 'Obi, Orpheus and element gear', MBWindow = 'Magic burst window (s)',
     MBSkills = 'Skills that magic burst', ElementSkills = 'Spell skills that get element gear', ElementalWS = 'Elemental weapon skills',
     CombatWindow = 'Combat window (s)', SIRSkip = 'Spells /sir skips', SIRDefault = 'Start with /sir on', THSkip = 'Spells /th skips', HoxneItem = 'Hoxne item',
-    HoxneLockSlots = 'Hoxne locked slots', BlockedAmmo = 'Protected ammo', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags', PackExclude = 'Pack: never store',
+    HoxneLockSlots = 'Hoxne locked slots', BlockedAmmo = 'Protected ammo', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags', GearFromInventory = 'Get gear: also from Inventory', PackExclude = 'Pack: never store',
     AutoGearOnJob = 'Get gear on job change (old)', AutoPackOnJob = 'Pack on job change (old)', Keybinds = 'Keys',
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
@@ -223,7 +226,7 @@ local categories = {
         'ElementReport', 'ReceivedSets', 'ReceivedWindow', 'MyBoxes' } },
     { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip', '#Ranged', 'AutoTrueShot', 'TrueShotWeapons', 'BlockedAmmo' } },
     -- '#Name': a heading inside the page
-    { 'Items & Packer', { '#Packer', 'Packer', '#Get gear & Pack', 'AutoSwapOnJob', 'GearBags', 'PutAwayBags', 'PackExclude',
+    { 'Items & Packer', { '#Packer', 'Packer', '#Get gear & Pack', 'AutoSwapOnJob', 'GearBags', 'PutAwayBags', 'GearFromInventory', 'PackExclude',
         '#Warp rings', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
         '#Capes & enchanted items', 'CapacityCapes', 'JubileeSlot', 'EnchantDelays', 'EnchantWindow' } },
     { 'Keys', { 'Keybinds', 'BarKeys' } },

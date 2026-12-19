@@ -260,6 +260,9 @@ do
             GearBags = T{ 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5', 'Wardrobe 6',
                 'Wardrobe 7', 'Wardrobe 8', 'Inventory' },
             PutAwayBags = T{ 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2' }, -- Locker / Storage: add them if you want
+            -- Get gear: with the Wardrobes full, also make room for this job's gear already in Inventory (gear no set
+            -- names goes to PutAwayBags). Off by default (dev 12-19, experimental)
+            GearFromInventory = false,
             -- Pack never stores these on a slip (item names, any capitals), on any job; /meeb edit's Bags tab, Unused
             -- gear: right-click a piece, Never pack. Set it for one character (char.lua) or every one (shared)
             PackExclude = T{},

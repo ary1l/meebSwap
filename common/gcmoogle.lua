@@ -336,9 +336,12 @@ function M.New(g, orders)
         local want = {}
         for _, c in ipairs(items) do if used[c] and (c.bag == 0) and M.Movable(c) then want[#want + 1] = c end end
         for _, c in ipairs(fetch) do want[#want + 1] = c end
-        -- pieces that want a Wardrobe's room: this job's gear in Inventory counts too, so with the Wardrobes full,
-        -- gear no order names is moved out to make room for it (dev 12-19: usable gear stayed in Inventory)
-        local need = #want
+        -- pieces that need a gear bag's room (gear in Inventory, when Inventory is a gear bag, can stay). With
+        -- GearFromInventory on (off by default; dev 12-19: usable gear stayed in Inventory), this job's gear in
+        -- Inventory counts too, so with the Wardrobes full, gear no order names goes out to make room for it.
+        local fromInv = (g.fromInv ~= nil) and g.fromInv()
+        local need = 0
+        for _, c in ipairs(want) do if fromInv or (c.bag ~= 0) or not run.invIsGearBag then need = need + 1 end end
         local gearBags, putBags = run.gearBags, run.putBags
         local room = 0
         for _, b in ipairs(gearBags) do if b ~= 0 then room = room + free[b] end end
@@ -860,6 +863,7 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         say = engine.Say, err = engine.Err, available = gcmove.Available, free = gcmove.Free,
         bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
         packExclude = function() local st = engine.settings or {}; return st.PackExclude end,
+        fromInv = function() local st = engine.settings or {}; return st.GearFromInventory == true end,
         bagName = function(b) return gcmove.BAG_NAMES[b] or tostring(b) end,
         move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter }
     function g.scan()
