@@ -556,37 +556,24 @@ local function draw_versions()
         -- a buff (or buffs joined by &) of your own, in this WS's buff holder: each part a game buff name
         local buffName, buffOk = nil, false
         if V.holder ~= nil then
-            imgui.PushItemWidth(260)
-            imgui.InputTextWithHint('##gcv_buff', 'Or a buff: Berserk, or Aftermath: Lv.3&Berserk', V.buff, 64)
-            imgui.PopItemWidth()
+            -- picked from the game's buff list, not typed (dev 12-19: no spelling mismatches); & = all up
+            imgui.TextColored(palette.dim, 'Or a buff set:')
+            imgui.SameLine()
+            ctx.W.BuffPick('gcv_buff', V.buff)
             local key = string.gsub(V.buff[1] or '', '^%s*(.-)%s*$', '%1')
             if key ~= '' then
-                local parts, bad = {}, nil
-                for b in string.gmatch(key, '[^&]+') do
-                    local t = string.match(b, '^%s*(.-)%s*$')
-                    if t ~= '' then
-                        parts[#parts + 1] = t
-                        local hit = false
-                        for _, n in ipairs(buff_names_from(t)) do
-                            if string.lower(n) == string.lower(t) then hit = true break end
-                        end
-                        if (not hit) and (bad == nil) then bad = t end
-                    end
-                end
+                local parts, bad = ctx.W.BuffParts(key)
                 key = table.concat(parts, '&')
                 buffName = setFile.ChildName(V.holder, key)
                 if string.find(key, "['\\\r\n]") or (#parts == 0) then
                     imgui.TextColored(palette.bad, "No quotes or line breaks.")
                 elseif has_set(buffName) then
                     imgui.TextColored(palette.warn, buffName .. ' exists.')
+                elseif bad ~= nil then
+                    imgui.TextColored(palette.warn, 'No buff named "' .. bad .. '" in the game: take it out.')
                 else
                     buffOk = true
                     imgui.TextColored(palette.dim, 'Makes ' .. buffName .. ((#parts > 1) and ' (all up)' or ''))
-                    if bad ~= nil then
-                        local near = buff_names_from(string.sub(bad, 1, 3))
-                        imgui.TextColored(palette.warn, 'No buff named "' .. bad .. '" in the game'
-                            .. ((#near > 0) and (': ' .. table.concat(near, ', ', 1, math.min(#near, 4)) .. '?') or '.'))
-                    end
                 end
                 V.buffKey = key
             end
@@ -2639,6 +2626,19 @@ local function draw_context_menu()
                 end
                 imgui.Separator()
             end
+            -- a new set from here (dev 12-19: easier than + New set): the list opens for this set's heading
+            -- (Weapons: every heading, as its + is the /wm mode's), or a name typed of your own
+            local addG = (set.group ~= 'Weapons') and set.group or nil
+            if item('New set in ' .. ((addG ~= nil) and (string.gsub(addG, ' %(by name%)', '')) or 'any heading')
+                .. '...##context_new') then
+                editorState.ui.addTo = { g = addG, head = (addG ~= nil)
+                    and string.upper((string.gsub(addG, ' %(by name%)', ''))) or nil, open = true }
+                editorState.ui.addCustom[1] = ''
+            end
+            if imgui.IsItemHovered() then
+                set_tip('The sets you could add under this heading, or type a name of your own.')
+            end
+            imgui.Separator()
             set_action_entries(set, 'edit')
             if item('Copy to other jobs...##copyjobs') then editorState.ui.copyJobs = { set = set.name, open = true } end
             if imgui.IsItemHovered() then

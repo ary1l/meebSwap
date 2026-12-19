@@ -1474,18 +1474,15 @@ local function draw_set(set)
             if (s.parentName == set.name) and imgui.Button(s.key .. '##gcchild_' .. s.name) then go_to(s.name) end
         end
         if set.parentName == nil then
+            -- the buff picked from the game's list, not typed (dev 12-19: no spelling mismatches); & for all up
             editorState.ui.childKey = editorState.ui.childKey or { '' }
-            imgui.PushItemWidth(240)
-            imgui.InputTextWithHint('##gcchild_key', 'Buff name: Aftermath: Lv.3', editorState.ui.childKey, 64)
-            imgui.PopItemWidth()
-            if imgui.IsItemHovered() then
-                set_tip('The buff\'s name as the game shows it (Aftermath: Lv.3, Haste).')
-            end
-            local key = string.match(editorState.ui.childKey[1] or '', '^%s*(.-)%s*$')
+            ctx.W.BuffPick('gcchild', editorState.ui.childKey)
+            local parts, bad = ctx.W.BuffParts(editorState.ui.childKey[1])
+            local key = table.concat(parts, '&')
             local taken = doc.model.byLower[string.lower(set.name .. "['" .. key .. "']")] ~= nil
             imgui.SameLine()
-            if imgui.Button('New buff set##gcchild_new') and (key ~= '') and not taken
-                and not string.find(key, '[\r\n]') then
+            if imgui.Button('New buff set##gcchild_new') and (key ~= '') and not taken and (bad == nil)
+                and not string.find(key, "['\\\r\n]") then
                 editorState.ui.childKey[1] = ''
                 make_set(nil, nil, false, set, key)
             end

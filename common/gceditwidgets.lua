@@ -859,5 +859,104 @@ return function(imgui, palette, set_tip)
         return out
     end
 
+    -- The game's buff names (resources buffs.names, as MeebUI's party list reads them), sorted, once.
+    local buffNames, buffKnown = nil, nil
+    function W.BuffNames()
+        if buffNames == nil then
+            buffNames, buffKnown = {}, {}
+            local seen = {}
+            pcall(function()
+                local res = AshitaCore:GetResourceManager()
+                for i = 0, 1023 do
+                    local n = res:GetString('buffs.names', i)
+                    if (type(n) == 'string') and (n ~= '') and not seen[string.lower(n)] then
+                        seen[string.lower(n)] = true
+                        buffNames[#buffNames + 1] = n
+                    end
+                end
+            end)
+            table.sort(buffNames)
+            buffKnown = seen
+            -- (the app gets the names from the game a little after it opens: an empty read is tried again)
+            if #buffNames == 0 then buffNames = nil; return {} end
+        end
+        return buffNames
+    end
+    -- A buff key's parts ('Aftermath: Lv.3&Flurry'), and the first part that is no game buff name (nil: all are).
+    function W.BuffParts(key)
+        W.BuffNames()
+        local parts, bad, known = {}, nil, buffKnown or {}
+        for b in string.gmatch(key or '', '[^&]+') do
+            local t = trim(b)
+            if t ~= '' then
+                parts[#parts + 1] = t
+                if (bad == nil) and (next(known) ~= nil) and not known[string.lower(t)] then bad = t end
+            end
+        end
+        return parts, bad
+    end
+    -- Buffs picked from the game's list, never typed (dev 12-19: no spelling mismatches): buf[1] holds them joined
+    -- by & ('Aftermath: Lv.3&Flurry', all up). Each picked one is a chip (click: take it out); + Buff opens the list
+    -- with a filter. True when buf changed this frame.
+    local buffFind = {}
+    function W.BuffPick(id, buf, opts)
+        opts = opts or {}
+        local parts = W.BuffParts(buf[1] or '')
+        local changed = false
+        for i, t in ipairs(parts) do
+            if i > 1 then imgui.SameLine(); imgui.TextColored(palette.dim, '&'); imgui.SameLine() end
+            if button(t .. '  x##bp_' .. id .. '_' .. i, 'accent') then
+                table.remove(parts, i)
+                buf[1], changed = table.concat(parts, '&'), true
+                break
+            end
+            if imgui.IsItemHovered() then set_tip('Click to take ' .. t .. ' out.') end
+        end
+        if (#parts > 0) and (opts.max == nil or #parts < opts.max) then imgui.SameLine() end
+        if (opts.max == nil) or (#parts < opts.max) then
+            if button(((#parts == 0) and (opts.label or '+ Buff') or '& another buff') .. '##bp_add_' .. id, 'plain') then
+                buffFind[id] = { '' }
+                imgui.OpenPopup('##bp_list_' .. id)
+            end
+            if imgui.IsItemHovered() then
+                set_tip((#parts == 0) and 'Pick a buff from the game\'s list.'
+                    or 'Another buff: the set is worn only while all of them are up.')
+            end
+        end
+        if imgui.BeginPopup('##bp_list_' .. id) then
+            local f = buffFind[id] or { '' }
+            buffFind[id] = f
+            imgui.PushItemWidth(260)
+            if imgui.IsWindowAppearing ~= nil and imgui.IsWindowAppearing() and imgui.SetKeyboardFocusHere ~= nil then
+                imgui.SetKeyboardFocusHere(0)
+            end
+            imgui.InputTextWithHint('##bp_find_' .. id, 'Filter: aftermath, haste...', f, 48)
+            imgui.PopItemWidth()
+            local lf = string.lower(trim(f[1]))
+            local have = {}
+            for _, t in ipairs(parts) do have[string.lower(t)] = true end
+            imgui.BeginChild('##bp_rows_' .. id, { 260, 260 }, ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1)
+            local n = 0
+            for _, name in ipairs(W.BuffNames()) do
+                local ln = string.lower(name)
+                if (not have[ln]) and ((lf == '') or (string.find(ln, lf, 1, true) ~= nil)) then
+                    n = n + 1
+                    if imgui.Selectable(name .. '##bp_' .. id .. '_' .. n, false) then
+                        parts[#parts + 1] = name
+                        buf[1], changed = table.concat(parts, '&'), true
+                        imgui.CloseCurrentPopup()
+                    end
+                end
+            end
+            if n == 0 then
+                imgui.TextColored(palette.dim, (#W.BuffNames() == 0) and 'The game\'s buff list could not be read.'
+                    or 'No buff matches.')
+            end
+            imgui.EndChild()
+            imgui.EndPopup()
+        end
+        return changed
+    end
+
     return W
 end
