@@ -47,9 +47,18 @@ local function inventory() return AshitaCore:GetMemoryManager():GetInventory() e
 local function say(t) if inc ~= nil then inc.Say(t) else print('[MeebSwap] ' .. t) end end
 local function err(t) if inc ~= nil then inc.Err(t) else print('[MeebSwap] ' .. t) end end
 
+local WARDROBE = { [8] = true, [10] = true, [11] = true, [12] = true, [13] = true, [14] = true, [15] = true, [16] = true }
 function M.Available(bag)
     if bag == 3 then return false end
-    return (gData.GetContainerAvailable(bag) == true)
+    if (gData.GetContainerAvailable(bag) == true) then return true end
+    -- a Wardrobe LuAshitacast doesn't count (it reads Wardrobe 3-8 from the account flags, data.lua) but the server
+    -- gave a size for (0x01C, Ashita's GetContainerCountMax; a locked one is 0): yours (dev 12-19: Get gear left this
+    -- job's gear in Inventory with 40 free slots in Wardrobe 7)
+    if WARDROBE[bag] then
+        local ok, n = pcall(function () return inventory():GetContainerCountMax(bag) end)
+        return ok and (tonumber(n) or 0) > 0
+    end
+    return false
 end
 
 -- Usable slots in a bag: Ashita's size as is, for every bag (as atom0s' invmon shows it; seen in game: a full

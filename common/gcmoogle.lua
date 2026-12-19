@@ -511,6 +511,12 @@ function M.New(g, orders)
     local function tick_fill(now)
         if run.st == 'start' then
             local moves = fill_plan()
+            -- the gear bags as this run sees them (dev 12-19: gear stayed in Inventory with room in Wardrobe 7)
+            local seen = {}
+            for _, b in ipairs(run.gearBags or {}) do
+                seen[#seen + 1] = g.bagName(b) .. ' ' .. (g.available(b) and (g.free(b) .. ' free') or 'out of reach')
+            end
+            if #seen > 0 then g.say(run.label .. ': gear bags: ' .. table.concat(seen, ', ') .. '.') end
             if run.supplies ~= nil then g.say(run.label .. ': supplies to Inventory: ' .. table.concat(run.supplies, ', ') .. '.') end
             run.supplies = nil
             run.moved = (run.moved or 0) + queue_moves(moves)
