@@ -384,6 +384,30 @@ local function version_rows(set)
         rows[#rows + 1] = { group = group, name = name, why = why, have = (s ~= nil) and not doc.deleted[s.name],
             tick = { false }, holder = holder, key = key }
     end
+    -- buff sets (Buffs_Ws, Buffs_Ws_<WS>, Buffs_Preshot / Buffs_Midshot): Aftermath: Lv.3, each buff the file already
+    -- keys a buff set by, and Aftermath: Lv.3 & the first of those
+    local function buff_rows(holder, whom)
+        local hs = (holder ~= nil) and doc.model.byLower[string.lower(holder)] or nil
+        if (hs ~= nil) and ((hs.code ~= nil) or (hs.parentName ~= nil) or ((hs.close == nil) and not hs.new)
+            or (((hs.count or 0) > 0) and (hs.children == nil))) then
+            holder = nil -- written as code, or a plain set by that name: the file's own, left alone
+        end
+        if holder == nil then return end
+        local am, buffs, bseen = 'Aftermath: Lv.3', {}, { ['aftermath: lv.3'] = true }
+        for _, s in ipairs(doc.model.list) do
+            if (s.parentName ~= nil) and (s.key ~= nil) and string.match(string.lower(s.parentName), '^buffs')
+                and not string.find(s.key, '&', 1, true) and not bseen[string.lower(s.key)] then
+                bseen[string.lower(s.key)] = true
+                buffs[#buffs + 1] = s.key
+            end
+        end
+        local function brow(key, why)
+            row('Buff (' .. holder .. ')', setFile.ChildName(holder, key), why, holder, key)
+        end
+        brow(am, whom .. ', while ' .. am .. ' is up')
+        for _, b in ipairs(buffs) do brow(b, whom .. ', while ' .. b .. ' is up') end
+        brow(am .. '&' .. (buffs[1] or 'Haste'), whom .. ', while both are up (wins over each alone)')
+    end
     local msets = {}
     for _, m in ipairs(setFile.MeleeModes(doc.model.text, doc.newModes)) do
         if string.lower(m) ~= 'default' then msets[#msets + 1] = m end
@@ -405,6 +429,9 @@ local function version_rows(set)
             for _, m in ipairs(msets) do row('Melee mode (/mset)', set.name .. '_' .. m, 'with /mset ' .. m) end
         end
         if string.lower(set.name) == 'midshot' then row('Other', 'Midshot_TrueShot', 'in the gun\'s True Shot range') end
+        -- Buffs_Preshot / Buffs_Midshot (gcinclude: every shot, over its gear, /rset and True Shot; dev 12-19)
+        local ph = string.match(l, '^preshot') and 'Preshot' or 'Midshot'
+        buff_rows('Buffs_' .. ph, 'every shot (' .. string.lower(ph) .. ')')
     elseif (ev == 'Midcast') or (ev == 'Precast') then
         if ev == 'Midcast' then
             row('Spell target and state', set.name .. '_Self', 'cast on yourself')
@@ -438,32 +465,10 @@ local function version_rows(set)
             end
             row('Other', wb .. '_Dt', 'with /dt')
         end
-        -- buffs (gcinclude HandleWeaponskill: Buffs_Ws for every WS, then Buffs_Ws_<WS> for this one; & = all up):
-        -- Aftermath: Lv.3, each buff the file already keys a buff set by, and Aftermath: Lv.3 & the first of those
+        -- buffs (gcinclude HandleWeaponskill: Buffs_Ws for every WS, then Buffs_Ws_<WS> for this one; & = all up)
         local holder = (l == 'ws_default') and 'Buffs_Ws'
             or (((ev == 'Weaponskill') and (a.action == set.name)) and ('Buffs_Ws_' .. set.name) or nil)
-        local hs = (holder ~= nil) and doc.model.byLower[string.lower(holder)] or nil
-        if (hs ~= nil) and ((hs.code ~= nil) or (hs.parentName ~= nil) or ((hs.close == nil) and not hs.new)
-            or (((hs.count or 0) > 0) and (hs.children == nil))) then
-            holder = nil -- written as code, or a plain set by that name: the file's own, left alone
-        end
-        if holder ~= nil then
-            local whom = (holder == 'Buffs_Ws') and 'any WS' or set.name
-            local am, buffs, bseen = 'Aftermath: Lv.3', {}, { ['aftermath: lv.3'] = true }
-            for _, s in ipairs(doc.model.list) do
-                if (s.parentName ~= nil) and (s.key ~= nil) and string.match(string.lower(s.parentName), '^buffs')
-                    and not string.find(s.key, '&', 1, true) and not bseen[string.lower(s.key)] then
-                    bseen[string.lower(s.key)] = true
-                    buffs[#buffs + 1] = s.key
-                end
-            end
-            local function brow(key, why)
-                row('Buff (' .. holder .. ')', setFile.ChildName(holder, key), why, holder, key)
-            end
-            brow(am, whom .. ', while ' .. am .. ' is up')
-            for _, b in ipairs(buffs) do brow(b, whom .. ', while ' .. b .. ' is up') end
-            brow(am .. '&' .. (buffs[1] or 'Haste'), whom .. ', while both are up (wins over each alone)')
-        end
+        buff_rows(holder, (holder == 'Buffs_Ws') and 'any WS' or set.name)
         if l == 'idle' then
             for _, m in ipairs({ 'Refresh', 'Regen', 'Regain', 'Reraise' }) do
                 row('Idle mode (/idleset)', 'Idle_' .. m, 'with /idleset ' .. string.lower(m))
