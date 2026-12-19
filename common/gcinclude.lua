@@ -3615,8 +3615,11 @@ gcinclude.IdleWeaponSlots = nil -- slots left to the idle sets in the last handl
 function gcinclude.IsBlockedAmmo(name)
     if (type(name) ~= 'string') then return false end
     local lname = string.lower(name)
-    for _, v in ipairs(gcinclude.BlockedAmmo) do
-        if (string.find(lname, v, 1, true) ~= nil) then return true end
+    -- Settings > Weapon skills > Protected ammo (settings.BlockedAmmo), else the built-in list
+    local list = ((gcinclude.settings ~= nil) and (type(gcinclude.settings.BlockedAmmo) == 'table'))
+        and gcinclude.settings.BlockedAmmo or gcinclude.BlockedAmmo
+    for _, v in ipairs(list) do
+        if (type(v) == 'string') and (v ~= '') and (string.find(lname, string.lower(v), 1, true) ~= nil) then return true end
     end
     return false
 end

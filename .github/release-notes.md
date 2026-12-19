@@ -4,6 +4,7 @@
 - COR: Quick Draw mode (`/qdset damage|tp`, bar pill `qd`). On TP, every Quick Draw but Light Shot and Dark Shot wears your `Quick Draw_TP` set over the Quick Draw gear; Light and Dark Shot keep your accuracy gear. Quick Draw no longer follows `/mset`: `/mset Acc` stops putting `Quick Draw_Acc` on every shot, so that set is only your Light and Dark Shot set. Only COR has it. Make `Quick Draw_TP` in the set editor to use it.
 
 **Changed**
+- Protected ammo is a setting now: Settings > Weapon skills > Protected ammo (Hauksbok by default; add or remove names). The ammo put on when a shot is stopped stays per job: Settings > Job > Ammo when a shot is stopped.
 - Magic mode (`/magset`, the `mag` pill) only on WHM, BLM, RDM, BRD, SMN, BLU, SCH and GEO by default. Any other job gets it once you add a mode in Settings > Job > Your modes; No /magset on this job (same place) takes it off a casting job.
 - Set editor: hovering a set whose name is cut at the list's edge shows the whole name.
 

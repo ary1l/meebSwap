@@ -208,6 +208,8 @@ do
             -- locked by the Locked state (nothing worn in Range can stay on with the Ampulla: SE forum ranged/ammo
             -- groups)
             HoxneLockSlots = T{ 'Ammo', 'Range' },
+            -- protected ammo: a shot or ranged WS with one of these in Ammo is stopped (part of the name, any case)
+            BlockedAmmo = T{ 'Hauksbok' },
             -- Selindrile's F-key layout. Bound on load, unbound on unload; T{} for none. A command starting with / is
             -- bound
             -- as is. Use char.lua settings.Keybinds = {} for no binds; per-job overrides still win.

@@ -47,7 +47,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     -- value of another shape) keeps its Lua box.
     local LIST = { SIRSkip = true, THSkip = true, MBSkills = true, ElementSkills = true, HoldExempt = true,
         MoonshadeSkip = true, CapacityCapes = true, GearBags = true, PutAwayBags = true, HUDOwners = true, MyBoxes = true, EditorIgnoreSuggestions = true,
-        HoxneLockSlots = true, MainModes = true, SubModes = true, RangeModes = true, NukeModes = true,
+        HoxneLockSlots = true, BlockedAmmo = true, MainModes = true, SubModes = true, RangeModes = true, NukeModes = true,
         BluMagPhysical = true, BluMagDebuff = true, BluMagStun = true, BluMagBuff = true, BluMagSkill = true,
         BluMagCure = true, BluMagEnmity = true, BluMagTH = true, AmmoModes = true, MeleeModes = true, RangedModes = true,
         MagicModes = true }
