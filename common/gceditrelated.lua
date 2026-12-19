@@ -423,6 +423,10 @@ local function version_rows(set)
                 or (takes and (set.name .. '_' .. m) or nil)
             row('Melee mode (/mset)', n, 'with /mset ' .. m)
         end
+        -- /qdset (COR main only, job id 17; gcinclude.WearQuickDrawMode): Quick Draw_TP over Quick Draw
+        if (l == 'quick draw') and (editorState.profile ~= nil) and (editorState.profile.job == 17) then
+            row('Quick Draw mode (/qdset)', 'Quick Draw_TP', 'with /qdset tp, every shot but Light / Dark Shot')
+        end
         if (ev == 'Weaponskill') and (st.wsset == nil) then
             -- gcinclude WearChildren: Ws_Default's children drop _Default (Ws_LowBuff, Ws_Dt)
             local wb = (l == 'ws_default') and 'Ws' or set.name

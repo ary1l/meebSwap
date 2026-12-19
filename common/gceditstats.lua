@@ -1010,6 +1010,9 @@ local FOCUS = {
     dark = { 'Dark magic', { 'Dark magic skill', 'Drain and Aspir potency', 'Magic accuracy', 'INT' }, caps = NONE },
     idle = { 'Idle', { 'Refresh', 'Regen', 'Movement speed' }, caps = { dt = true } },
     quickdraw = { 'Quick Draw', { 'Magic attack bonus', 'Magic accuracy' }, caps = NONE, own = true },
+    -- Quick Draw_TP (/qdset tp): BG-Wiki Quick Draw: it gives the TP of a standard ranged attack, raised by Store TP;
+    -- gear that names Quick Draw TP (Schutzen Mittens: +25, Store TP doesn't raise that) comes in through own
+    quickdrawtp = { 'Quick Draw (TP)', { 'Store TP' }, caps = NONE, own = true },
     roll = { 'Phantom Roll', { 'Phantom Roll', 'Phantom Roll effect duration' }, caps = NONE, own = true },
     waltz = { 'Waltz', { 'Waltz potency', 'Waltz delay' }, caps = NONE, own = true },
     ja = { nil, {}, caps = NONE, own = true }, -- any other job ability: the stats that name it
@@ -1042,7 +1045,7 @@ local function focus_kind(set, elementalWS)
     if (g == 'Melee') or string.match(l, '^hoxne_tp') or (l == 'buffs_tp') then return 'tp' end
     if g == 'Idle' then return 'idle' end
     if g == 'Job abilities' then
-        if lb == 'quick draw' then return 'quickdraw' end
+        if lb == 'quick draw' then return string.match(l, '_tp$') and 'quickdrawtp' or 'quickdraw' end
         if string.match(lb, ' roll$') or (lb == 'double-up') then return 'roll' end
         if string.find(lb, 'waltz', 1, true) then return 'waltz' end
         return 'ja'
