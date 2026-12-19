@@ -418,6 +418,8 @@ local function version_rows(set)
     else
         -- /mset: EquipMode (Tp_, Ws_) and ByName (Dt, a WS's or ability's own set); not Idle (/idleset) or the rest
         local takes = (l == 'dt') or (((ev == 'Weaponskill') or (ev == 'Ability')) and (a.action == set.name))
+        -- COR's Quick Draw: no /mset versions (gcinclude.ByName), /qdset instead
+        if (l == 'quick draw') and (editorState.profile ~= nil) and (editorState.profile.job == 17) then takes = false end
         for _, m in ipairs(msets) do
             local n = ((l == 'tp_default') or (l == 'ws_default')) and (string.sub(set.name, 1, 2) .. '_' .. m)
                 or (takes and (set.name .. '_' .. m) or nil)

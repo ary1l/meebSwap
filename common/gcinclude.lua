@@ -2249,6 +2249,9 @@ function gcinclude.ByName(name)
     -- a spell's set (precast / midcast) while /magset is on a mode: the magic mode goes on after the handler, not
     -- /mset's (/magset Default: /mset's variant, as before every job had /magset)
     if (gcinclude.CastingSpell == true) and gcinclude.MagicModeOn() then mode = nil end
+    -- Quick Draw on COR goes by /qdset, not /mset (dev 12-18): Quick Draw_Acc is the job's Light / Dark Shot set, not
+    -- melee mode Acc's
+    if (l == 'quick draw') and (gcdisplay.GetCycleValues('QdSet') ~= nil) then mode = nil end
     if (mode ~= nil) and (mode ~= 'Default') then
         local v = gcinclude.FindSet(name .. '_' .. mode)
         if (v ~= nil) then gFunc.EquipSet(v) end

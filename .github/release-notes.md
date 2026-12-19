@@ -1,7 +1,7 @@
 ## MeebSwap next
 
 **New**
-- COR: Quick Draw mode (`/qdset damage|tp`, bar pill `qd`). On TP, every Quick Draw but Light Shot and Dark Shot wears your `Quick Draw_TP` set over the Quick Draw gear; Light and Dark Shot keep your accuracy gear. Damage works as before. Only COR has it. Make `Quick Draw_TP` in the set editor to use it.
+- COR: Quick Draw mode (`/qdset damage|tp`, bar pill `qd`). On TP, every Quick Draw but Light Shot and Dark Shot wears your `Quick Draw_TP` set over the Quick Draw gear; Light and Dark Shot keep your accuracy gear. Quick Draw no longer follows `/mset`: `/mset Acc` stops putting `Quick Draw_Acc` on every shot, so that set is only your Light and Dark Shot set. Only COR has it. Make `Quick Draw_TP` in the set editor to use it.
 
 **Changed**
 - Magic mode (`/magset`, the `mag` pill) only on WHM, BLM, RDM, BRD, SMN, BLU, SCH and GEO by default. Any other job gets it once its job file lists `gcinclude.MagicModes`.

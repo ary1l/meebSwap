@@ -26,7 +26,7 @@
 | `/wsdistance [yalms\|on\|off]` | Cancel a WS out of reach; no word: state and target's distance |
 | `/trueshot [on\|off]` | Auto True Shot (on by default, `/trueshot off` opts out): Midshot_TrueShot in the weapon's sweet spot; no word: weapon, kind, window, target's distance (untested) |
 | `/tankset` `/proc` | PLD/RUN tank set / `Proc` set only (any job) |
-| `/qdset [damage\|tp]` | COR only: Quick Draw mode. `TP` wears `Quick Draw_TP` over the Quick Draw gear on every shot but Light Shot and Dark Shot (those keep the job's accuracy gear). `Damage`: as before. Rules read it as `mode qdset TP`. Bar pill `qd`, no key |
+| `/qdset [damage\|tp]` | COR only: Quick Draw mode. `TP` wears `Quick Draw_TP` over the Quick Draw gear on every shot but Light Shot and Dark Shot (those keep the job's accuracy gear). `Damage`: the Quick Draw gear alone. On COR, Quick Draw no longer takes `/mset` versions (`Quick Draw_Acc` is not worn by `/mset Acc`). Rules read it as `mode qdset TP`. Bar pill `qd`, no key |
 
 ### Defense and idle
 

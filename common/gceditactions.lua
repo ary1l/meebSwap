@@ -988,6 +988,8 @@ function actionModel.New(context)
             local base, rest = string.sub(set.name, 1, i - 1), string.sub(set.name, i + 1)
             local modes, vst = nil, nil
             if has_set(base) then modes, vst = version_modes(rest) end
+            -- COR's Quick Draw takes no /mset version (gcinclude.ByName: /qdset instead)
+            if (modes ~= nil) and (string.lower(base) == 'quick draw') and (context.job == 17) then modes, vst = nil, nil end
             -- Midshot_<gun> (no /wm mode of that name): worn by the Range item's name (gcinclude GunKey: Anarchy +2 ->
             -- Anarchy). Not Midshot_TrueShot, not an /rset mode's set.
             if (modes == nil) and is_shot(base) and has_set(base) and (string.lower(rest) ~= 'trueshot') then
