@@ -517,7 +517,8 @@ do
                 status = gcdisplay.GetCycle('RangedSet')
             elseif (args[1] == 'magset') or (args[1] == 'nukeset') then -- /nukeset: the old name (power = default)
                 if (gcdisplay.GetCycleValues('MagicSet') == nil) then
-                    gcinclude.Err('no magic modes on this job: add gcinclude.MagicModes = { \'Macc\' } to the job file')
+                    gcinclude.Err((gcinclude.MagicModesOff == true) and 'no /magset on this job: Settings > Job > Your modes, untick No /magset on this job'
+                        or 'no magic modes on this job: Settings > Job > Your modes, add a /magset mode (Macc...)')
                     return
                 end
                 local pick = args[2]

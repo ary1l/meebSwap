@@ -64,7 +64,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         PackExclude = '(none: Pack stores any gear this job does not use; type an item name to keep it off the slips)',
         NukeModes = '(old /nukeset list: read as /magset modes; new files use MagicModes)',
         RangedModes = '(none: no /rset; add a name (Acc, Crit...) for a ranged mode and its ra pill)',
-        MagicModes = '(none: /magset has Default, Macc and OccultAcumen; add names for your own list)',
+        MagicModes = '(none: a casting job has /magset with Default, Macc and OccultAcumen; any other job gets /magset once you add a name here)',
     }
     local MAP = { HUDAbbr = true, WeaponClass = true, ElementalWS = true, ReceivedSets = true, WeaponRoles = true,
         RangeAmmo = true, XIRollSet = true }
@@ -1432,7 +1432,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local eng = (files.Engine ~= nil) and files.Engine() or nil
         local mj = ((type(eng) == 'table') and (type(eng.MagicModeJobs) == 'table')) and eng.MagicModeJobs
             or { WHM = true, BLM = true, RDM = true, BRD = true, SMN = true, BLU = true, SCH = true, GEO = true }
-        if (#vals > 1) or mj[job_abbr()] then
+        if ((#vals > 1) or mj[job_abbr()]) and (files.Job('MagicModesOff') ~= true) then
             if #vals == 1 then vals = { 'Default', 'Macc', 'OccultAcumen' } end
             add('/magset', vals, 'Midcast_<value>, then <each midcast set>_<value> on spells (Nuke_Macc...)',
                 'MagicSet')
@@ -1800,7 +1800,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
         section('Your modes', '/mset /rset /magset: add a name, then fill its sets (Tp_<mode>, <WS>_<mode>, '
             .. 'Midshot_<mode>, Nuke_<mode>...)')
-        for _, name in ipairs({ 'MeleeModes', 'RangedModes', 'MagicModes', 'NukeModes' }) do
+        for _, name in ipairs({ 'MeleeModes', 'RangedModes', 'MagicModes', 'MagicModesOff', 'NukeModes' }) do
             local e = job_entry(name)
             if (e ~= nil) and job_wanted(name) then
                 job_row(e)

@@ -122,6 +122,7 @@ local job = {
     { 'MeleeModes', 'The /mset modes, Default first. + /mset mode (MELEE heading, Related tab) adds one too; a mode with no Tp_ set of its own wears Tp_Default.', "{ 'Default', 'SubtleBlow', 'Acc', 'Hybrid' }", "{ 'Default', 'SubtleBlow', 'Acc' }" },
     { 'RangedModes', "The /rset modes (ranged), Default added first. Each wears Preshot_<mode> / Midshot_<mode> on shots, then <each shot set worn>_<mode> (Midshot_<wm>_Acc), never Main/Sub/Range/Ammo (/wm keeps them). With a list, /mset acc no longer changes shot gear. None: no /rset, no ra pill.", "{ 'Acc', 'Crit' }", "none" },
     { 'MagicModes', "The /magset modes (/nukeset is the same). WHM, BLM, RDM, BRD, SMN, BLU, SCH and GEO have /magset with no list; any other job only once its file lists some, Default added first. Each wears Midcast_<mode> on every spell's midcast, then <each midcast set worn>_<mode> (Nuke_Macc, ['Elemental Magic_OccultAcumen'], Cure_Macc), after the job file and job rules; _Self / _Burst / _Dt go over them (Nuke_Macc_Burst). Rules can read it too (mode magset Macc). Weapons in them are worn (MagicModesKeepWeapons leaves them out). While a mode is on, /mset no longer changes spell sets.", "{ 'Macc', 'OccultAcumen', 'Hybrid' }", "{ 'Macc', 'OccultAcumen' }" },
+    { 'MagicModesOff', "true: no /magset and no mag pill on this job, a casting one too (WHM, BLM, RDM, BRD, SMN, BLU, SCH and GEO have it with no list). Its MagicModes list is then ignored.", nil, 'false' },
     { 'MagicModesKeepWeapons', "true: a /magset mode's sets never change Main/Sub/Range/Ammo (as /rset). Not set: they do, like any midcast set (SmartSwap still keeps weapons when it holds TP).", nil, 'false' },
     { 'NukeModes', "Old: the /nukeset list, from before /nukeset became /magset. Still read, as more /magset modes (its Power is Default). New files: MagicModes.", "{ 'Power', 'Macc', 'OccultAcumen' }", "none" },
     { 'profile.Packer', "LuAshitacast's own Packer list for this job: what Get gear fetches with every set's gear (supplies: kept in Inventory up to the count) and the items MeebSwap wears. This job's list: it wins over char.lua's (every job) and meebswap-shared.lua's (everyone) for an item it names; 0 leaves one out. A count, a stack (saved as its size) or all.", "{ 'Echo Drops', { Name = 'Trump Card', Quantity = 99 } }" },
@@ -206,7 +207,7 @@ local names = {
     WeaponModes = '/wm modes', DefaultWeapons = 'Weapons on load', WeaponRoles = '/wm shortcuts',
     MainModes = '/mw picks', SubModes = '/subw picks', RangeModes = '/rw picks', AmmoModes = '/ammoset picks', WeaponItemMap = 'Pick names for exact items',
     AlwaysDualWield = 'Always dual wield', MeleeModes = '/mset modes', RangedModes = '/rset modes', MagicModes = '/magset modes',
-    MagicModesKeepWeapons = '/magset keeps weapons', NukeModes = 'Old /nukeset modes',
+    MagicModesKeepWeapons = '/magset keeps weapons', MagicModesOff = 'No /magset on this job', NukeModes = 'Old /nukeset modes',
     ['profile.Packer'] = 'Packer', CureObi = 'Obi on cures', SafeAmmo = 'Ammo when a shot is stopped',
     RangeAmmo = 'Ammo per ranged weapon or kind', CORmsg = 'Lucky / unlucky roll messages',
 }

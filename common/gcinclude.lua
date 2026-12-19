@@ -2126,6 +2126,7 @@ end
 -- any other job only when its file lists gcinclude.MagicModes (or the old NukeModes).
 gcinclude.MagicModeJobs = { WHM = true, BLM = true, RDM = true, BRD = true, SMN = true, BLU = true, SCH = true, GEO = true }
 function gcinclude.WantsMagicModes(job)
+    if gcinclude.MagicModesOff == true then return false end -- Settings > Job: No /magset on this job
     for _, l in ipairs({ gcinclude.MagicModes, gcinclude.NukeModes }) do
         if (type(l) == 'table') and (#l > 0) then return true end
     end
