@@ -869,7 +869,8 @@ return function(imgui, palette, set_tip)
                 local res = AshitaCore:GetResourceManager()
                 for i = 0, 1023 do
                     local n = res:GetString('buffs.names', i)
-                    if (type(n) == 'string') and (n ~= '') and not seen[string.lower(n)] then
+                    -- ('(None)', '(N/A)', '(Imagery)': the table's placeholders, no buff)
+                    if (type(n) == 'string') and (n ~= '') and (string.sub(n, 1, 1) ~= '(') and not seen[string.lower(n)] then
                         seen[string.lower(n)] = true
                         buffNames[#buffNames + 1] = n
                     end
