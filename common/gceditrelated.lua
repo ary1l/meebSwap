@@ -386,7 +386,8 @@ local function version_rows(set)
     end
     -- buff sets (Buffs_Ws, Buffs_Ws_<WS>, Buffs_Preshot / Buffs_Midshot): Aftermath: Lv.3, each buff the file already
     -- keys a buff set by, and Aftermath: Lv.3 & the first of those
-    local function buff_rows(holder, whom)
+    -- pair: the buff the Aftermath combo row pairs with (shots: Flurry, a ranged buff; dev 12-19: Haste is melee)
+    local function buff_rows(holder, whom, pair)
         local hs = (holder ~= nil) and doc.model.byLower[string.lower(holder)] or nil
         if (hs ~= nil) and ((hs.code ~= nil) or (hs.parentName ~= nil) or ((hs.close == nil) and not hs.new)
             or (((hs.count or 0) > 0) and (hs.children == nil))) then
@@ -406,7 +407,7 @@ local function version_rows(set)
         end
         brow(am, whom .. ', while ' .. am .. ' is up')
         for _, b in ipairs(buffs) do brow(b, whom .. ', while ' .. b .. ' is up') end
-        brow(am .. '&' .. (buffs[1] or 'Haste'), whom .. ', while both are up (wins over each alone)')
+        brow(am .. '&' .. (pair or buffs[1] or 'Haste'), whom .. ', while both are up (wins over each alone)')
     end
     local msets = {}
     for _, m in ipairs(setFile.MeleeModes(doc.model.text, doc.newModes)) do
@@ -431,7 +432,7 @@ local function version_rows(set)
         if string.lower(set.name) == 'midshot' then row('Other', 'Midshot_TrueShot', 'in the gun\'s True Shot range') end
         -- Buffs_Preshot / Buffs_Midshot (gcinclude: every shot, over its gear, /rset and True Shot; dev 12-19)
         local ph = string.match(l, '^preshot') and 'Preshot' or 'Midshot'
-        buff_rows('Buffs_' .. ph, 'every shot (' .. string.lower(ph) .. ')')
+        buff_rows('Buffs_' .. ph, 'every shot (' .. string.lower(ph) .. ')', 'Flurry')
     elseif (ev == 'Midcast') or (ev == 'Precast') then
         if ev == 'Midcast' then
             row('Spell target and state', set.name .. '_Self', 'cast on yourself')
