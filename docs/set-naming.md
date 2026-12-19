@@ -84,6 +84,7 @@ A buff set is not named with an ending. It sits inside a holder, keyed by the bu
 | `Buffs_Ws` | on every weapon skill |
 | `Buffs_Ws_<WS>` | on that one weapon skill, over `Buffs_Ws` |
 | `Buffs_Precast`, `Buffs_Midcast` | on spells |
+| `Buffs_Preshot`, `Buffs_Midshot` | on ranged attacks (`Buffs_Midshot['Aftermath: Lv.3']`) |
 
 Join buffs with `&` for a set worn only while all of them are up. Single buffs go on first (A to Z), then combos by size, so the biggest combo wins the slots they share.
 

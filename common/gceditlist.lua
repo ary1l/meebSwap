@@ -587,7 +587,8 @@ end
 -- The buff holders a JA's buff row makes a set in: { holder, button, worn }. A holder the file lacks is made with it.
 local BUFF_HOLDERS = { { 'Buffs', 'Idle+TP', 'idle and engaged' }, { 'Buffs_Tp', 'TP', 'engaged only' },
     { 'Buffs_Idle', 'Idle', 'idle only (not engaged)' }, { 'Buffs_Ws', 'WS', 'on weapon skills' },
-    { 'Buffs_Precast', 'Precast', 'on spells (precast)' }, { 'Buffs_Midcast', 'Midcast', 'on spells (midcast)' } }
+    { 'Buffs_Precast', 'Precast', 'on spells (precast)' }, { 'Buffs_Midcast', 'Midcast', 'on spells (midcast)' },
+    { 'Buffs_Midshot', 'Shot', 'on ranged attacks (midshot)' } }
 -- A buff's row: its set in each buff holder, worn while it is up: Buffs['Saber Dance'] idle and engaged, Buffs_Tp[...]
 -- engaged only, Buffs_Idle[...] idle only, Buffs_Ws[...] on weapon skills, Buffs_Precast[...] / Buffs_Midcast[...] on
 -- spells (the row's buttons; one already made opens it; a holder the file lacks is made with it). nil: made in every
@@ -610,7 +611,7 @@ local function buff_row(name)
         ignore = "Buffs['" .. name .. "']", why = 'gear worn while it is up',
         tip = 'Gear worn while ' .. name .. ' is up: Idle+TP (Buffs: idle and engaged), TP (Buffs_Tp: engaged only), '
             .. 'Idle (Buffs_Idle: not engaged), WS (Buffs_Ws: weapon skills), Precast (Buffs_Precast), Midcast '
-            .. '(Buffs_Midcast), each its own set. Green: made already (opens it).' }
+            .. '(Buffs_Midcast), Shot (Buffs_Midshot: ranged attacks), each its own set. Green: made already (opens it).' }
 end
 local HOLDER_OF = {}
 for _, b in ipairs(BUFF_HOLDERS) do HOLDER_OF[string.lower(b[1])] = true end

@@ -1930,6 +1930,11 @@ function actionModel.New(context)
             end
             -- /trueshot on (gcinclude.WearTrueShot): Midshot_TrueShot in the weapon's sweet spot, no weapons
             if ev == 'Midshot' then add('Midshot_TrueShot', { 'True Shot range (/trueshot on)' }) end
+            -- Buffs_Preshot / Buffs_Midshot (gcinclude: over the shot's gear, /rset and True Shot)
+            if buff_sets('Buffs_' .. ev, {}) == nil then
+                notes[#notes + 1] = 'Buffs_' .. ev .. ": a set per buff (Buffs_" .. ev .. " = { ['Aftermath: Lv.3'] = {...} }), "
+                    .. 'worn on ranged attacks while it is up; make Buffs_' .. ev .. ' to list them.'
+            end
         elseif ev == 'Midcast' then
             -- /magset <mode> (a file with gcinclude.MagicModes; gcinclude.WearMagicMode): Midcast_<mode>, then each
             -- midcast set worn's <name>_<mode> (Nuke_OA). Their own children (Nuke_OA_Burst) are worn too but not listed.

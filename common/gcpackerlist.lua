@@ -1,7 +1,8 @@
 -- LuAshitacast's own Packer list (profile.Packer): what Get gear (gcmoogle.lua) fetches, with
 -- the gear of every set in profile.Sets. LAC only looks at those sets' own slots (integration.lua CreateOrderStruct),
 -- so at load MeebSwap adds, in memory only (the file is never written), what that misses:
---   - sets inside sets (Buffs = { ['Haste'] = {...} }, Buffs_Ws, Buffs_Precast, Buffs_Midcast);
+--   - sets inside sets (Buffs = { ['Haste'] = {...} }, Buffs_Ws, Buffs_Precast, Buffs_Midcast,
+--     Buffs_Preshot, Buffs_Midshot);
 --   - MeebSwap's own sets (Holy_Water, Sleeping, Doomed) and char.lua's `sets`, the pieces you own;
 --   - the items its commands and layers wear (Warp Ring, obis, Moonshade...), only the ones you own.
 -- LAC counts: a number or 'all'; 'stack' (or true) becomes the item's stack size. The larger count of two entries for

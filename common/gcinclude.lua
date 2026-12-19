@@ -1415,6 +1415,9 @@ function gcinclude.WrapHoldHandlers()
                 if shot and not ((gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true)) then
                     gcinclude.WearRangedMode(phase, worn)
                     gcinclude.WearTrueShot(phase, worn)
+                    -- Buffs_Preshot / Buffs_Midshot['Aftermath: Lv.3']: worn while the buff is up, over the shot's
+                    -- gear, /rset and True Shot (a tester's RNG 12-19: Aftermath sets for shots had no layer)
+                    gcinclude.CheckBuffSets('Buffs_' .. phase)
                 end
                 gcinclude.RunRules(phase, 'top')
                 return result
@@ -3551,7 +3554,8 @@ function gcinclude.CheckAminonLock()
 end
 
 -- Buffs (idle and engaged, HandleDefault), Buffs_Tp (engaged only) and Buffs_Idle (not engaged) over it, Buffs_Ws
--- (weaponskills; then Buffs_Ws_<WS name> for that one WS), Buffs_Precast and Buffs_Midcast (spells): { [buff name] = set }, each worn while that buff is up,
+-- (weaponskills; then Buffs_Ws_<WS name> for that one WS), Buffs_Precast and Buffs_Midcast (spells), Buffs_Preshot and
+-- Buffs_Midshot (ranged attacks): { [buff name] = set }, each worn while that buff is up,
 -- e.g. Buffs_Tp = { ['Saber Dance'] = {...} }. Name it as the buff list shows it.
 -- Combos join buffs with & (Buffs_Tp['Impetus&Footwork']) and are worn only while every buff is up.
 -- Order: single buffs A-Z, then combos by buff count, so the largest combo wins shared slots.
