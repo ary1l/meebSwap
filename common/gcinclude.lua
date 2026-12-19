@@ -2122,7 +2122,16 @@ function gcinclude.MagicModeList()
     return out
 end
 
--- /magset exists (every job has it now; nil only before the job loads).
+-- Jobs that get /magset with no MagicModes in their file (WHM BLM RDM BRD SMN BLU SCH GEO, by job abbreviation);
+-- any other job only when its file lists gcinclude.MagicModes (or the old NukeModes).
+gcinclude.MagicModeJobs = { WHM = true, BLM = true, RDM = true, BRD = true, SMN = true, BLU = true, SCH = true, GEO = true }
+function gcinclude.WantsMagicModes(job)
+    for _, l in ipairs({ gcinclude.MagicModes, gcinclude.NukeModes }) do
+        if (type(l) == 'table') and (#l > 0) then return true end
+    end
+    return gcinclude.MagicModeJobs[job] == true
+end
+-- /magset exists (a casting job, or a job file with MagicModes; nil before the job loads).
 function gcinclude.HasMagicModes()
     return (gcdisplay ~= nil) and (gcdisplay.GetCycleValues('MagicSet') ~= nil)
 end

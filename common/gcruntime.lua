@@ -315,7 +315,10 @@ do
             -- file's MagicModes / old NukeModes, else Macc and OccultAcumen). Each mode wears Midcast_<mode>, then
             -- <each midcast set worn>_<mode> (Nuke_Macc, ['Elemental Magic_OccultAcumen']), on every spell's midcast
             -- (gcinclude.WearMagicMode); job rules read it as mode = { magset = 'Macc' } (old nukeset rules too).
-            gcdisplay.CreateCycle('MagicSet', gcinclude.MagicModeList())
+            -- Only where it fits (dev 12-18: not every job needs a magic mode): a job file that lists MagicModes (or the
+            -- old NukeModes), else the casting jobs below with the built-in Macc / OccultAcumen. Other jobs: no /magset,
+            -- no mag pill; gcinclude.HasMagicModes() is false and spells wear as before.
+            if gcinclude.WantsMagicModes(mJob) then gcdisplay.CreateCycle('MagicSet', gcinclude.MagicModeList()) end
             -- /idleset: Idle_<mode> over Idle while idle (gcinclude.EquipIdle). Reraise: your Reraise gear (Twilight
             -- Mail...); the auto Idle_Regen / Idle_Refresh stay off it (SetRegenRefreshGear).
             gcdisplay.CreateCycle('IdleSet', { 'Default', 'Refresh', 'Regen', 'Regain', 'Reraise' })
@@ -513,7 +516,10 @@ do
                 toggle = 'Ranged mode'
                 status = gcdisplay.GetCycle('RangedSet')
             elseif (args[1] == 'magset') or (args[1] == 'nukeset') then -- /nukeset: the old name (power = default)
-                if (gcdisplay.GetCycleValues('MagicSet') == nil) then return end
+                if (gcdisplay.GetCycleValues('MagicSet') == nil) then
+                    gcinclude.Err('no magic modes on this job: add gcinclude.MagicModes = { \'Macc\' } to the job file')
+                    return
+                end
                 local pick = args[2]
                 if (pick ~= nil) and (string.lower(pick) == 'power') then pick = 'Default' end
                 gcinclude.PickCycle('MagicSet', pick)

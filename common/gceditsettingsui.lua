@@ -1416,7 +1416,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             add('/rset', vals, 'Preshot_<value> / Midshot_<value> on shots, no Main/Sub/Range/Ammo (Midshot_Acc...)',
                 'RangedSet')
         end
-        -- /magset, every job: Default, then MagicModes and the old NukeModes (its Power is Default), else Macc and
+        -- /magset (casting jobs, or a file with MagicModes): Default, then MagicModes and the old NukeModes (its Power is Default), else Macc and
         -- OccultAcumen (gcinclude.MagicModeList)
         local vals, seen = { 'Default' }, { default = true }
         for i, src in ipairs({ 'MagicModes', 'NukeModes' }) do
@@ -1428,9 +1428,15 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                 end
             end
         end
-        if #vals == 1 then vals = { 'Default', 'Macc', 'OccultAcumen' } end
-        add('/magset', vals, 'Midcast_<value>, then <each midcast set>_<value> on spells (Nuke_Macc...)',
-            'MagicSet')
+        -- a casting job (gcinclude.MagicModeJobs) or a file with MagicModes only (gcinclude.WantsMagicModes)
+        local eng = (files.Engine ~= nil) and files.Engine() or nil
+        local mj = ((type(eng) == 'table') and (type(eng.MagicModeJobs) == 'table')) and eng.MagicModeJobs
+            or { WHM = true, BLM = true, RDM = true, BRD = true, SMN = true, BLU = true, SCH = true, GEO = true }
+        if (#vals > 1) or mj[job_abbr()] then
+            if #vals == 1 then vals = { 'Default', 'Macc', 'OccultAcumen' } end
+            add('/magset', vals, 'Midcast_<value>, then <each midcast set>_<value> on spells (Nuke_Macc...)',
+                'MagicSet')
+        end
         for _, f in ipairs(BUILT_IN) do add(f[1], f[2], f[3], f[4], f[5]) end
         for _, f in ipairs(BUILT_IN_JOB[job_abbr()] or {}) do add(f[1], f[2], f[3], f[4]) end
         return out
