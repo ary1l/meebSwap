@@ -128,6 +128,7 @@ data.ENGINE = {
     'Buffs_Midcast',
     'Buffs_Preshot',
     'Buffs_Midshot',
+    'Buffs_Midshot_TrueShot',
 }
 
 data.SJIS = {

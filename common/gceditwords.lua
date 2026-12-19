@@ -15,6 +15,7 @@ return function(editorState)
         Buffs_Precast = 'Precast while a buff is up',
         Buffs_Midcast = 'Spells while a buff is up', Holy_Water = 'Holy Water',
         Buffs_Preshot = 'Ranged attack start while a buff is up', Buffs_Midshot = 'Ranged attacks while a buff is up',
+        Buffs_Midshot_TrueShot = 'True Shot range shots while a buff is up',
     }
     local PATTERNS = {
         { '^Tp_(.+)$', 'Fighting: %1' }, { '^Ws_(.+)$', 'Weapon skills: %1' }, { '^Idle_(.+)$', 'Standing: %1' },

@@ -1418,6 +1418,12 @@ function gcinclude.WrapHoldHandlers()
                     -- Buffs_Preshot / Buffs_Midshot['Aftermath: Lv.3']: worn while the buff is up, over the shot's
                     -- gear, /rset and True Shot (a tester's RNG 12-19: Aftermath sets for shots had no layer)
                     gcinclude.CheckBuffSets('Buffs_' .. phase)
+                    -- Buffs_Midshot_TrueShot['Aftermath: Lv.3']: also in the gun's True Shot range, over Buffs_Midshot
+                    -- (dev 12-19: Aftermath and True Shot range together)
+                    if (phase == 'Midshot') and (gcinclude.FindSet('Buffs_Midshot_TrueShot') ~= nil)
+                        and gcinclude.InTrueShot() then
+                        gcinclude.CheckBuffSets('Buffs_Midshot_TrueShot')
+                    end
                 end
                 gcinclude.RunRules(phase, 'top')
                 return result
@@ -2077,6 +2083,12 @@ function gcinclude.WearTrueShot(phase, worn)
     local ok, inside = pcall(gcinclude.TrueShotCheck, gData.GetActionTarget())
     if not (ok and inside) then return end
     for _, e in ipairs(sets) do gFunc.EquipSet(rangedGear(e[1], e[2])) end
+end
+-- This shot's target is in the weapon's True Shot window (Auto True Shot on; false when it can't be read)
+function gcinclude.InTrueShot()
+    if (gcinclude.settings.AutoTrueShot == false) then return false end
+    local ok, inside = pcall(gcinclude.TrueShotCheck, gData.GetActionTarget())
+    return ok and inside == true
 end
 -- /trueshot with no word: on/off, the weapon's kind and window, the target's distance (nothing changes)
 function gcinclude.TrueShotStatus()
@@ -3555,7 +3567,7 @@ end
 
 -- Buffs (idle and engaged, HandleDefault), Buffs_Tp (engaged only) and Buffs_Idle (not engaged) over it, Buffs_Ws
 -- (weaponskills; then Buffs_Ws_<WS name> for that one WS), Buffs_Precast and Buffs_Midcast (spells), Buffs_Preshot and
--- Buffs_Midshot (ranged attacks): { [buff name] = set }, each worn while that buff is up,
+-- Buffs_Midshot (ranged attacks; Buffs_Midshot_TrueShot in True Shot range): { [buff name] = set }, each worn while that buff is up,
 -- e.g. Buffs_Tp = { ['Saber Dance'] = {...} }. Name it as the buff list shows it.
 -- Combos join buffs with & (Buffs_Tp['Impetus&Footwork']) and are worn only while every buff is up.
 -- Order: single buffs A-Z, then combos by buff count, so the largest combo wins shared slots.

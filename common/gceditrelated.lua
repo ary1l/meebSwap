@@ -432,7 +432,11 @@ local function version_rows(set)
         if string.lower(set.name) == 'midshot' then row('Other', 'Midshot_TrueShot', 'in the gun\'s True Shot range') end
         -- Buffs_Preshot / Buffs_Midshot (gcinclude: every shot, over its gear, /rset and True Shot; dev 12-19)
         local ph = string.match(l, '^preshot') and 'Preshot' or 'Midshot'
-        buff_rows('Buffs_' .. ph, 'every shot (' .. string.lower(ph) .. ')', 'Flurry')
+        if l == 'midshot_trueshot' then
+            buff_rows('Buffs_Midshot_TrueShot', 'shots in True Shot range', 'Flurry')
+        else
+            buff_rows('Buffs_' .. ph, 'every shot (' .. string.lower(ph) .. ')', 'Flurry')
+        end
     elseif (ev == 'Midcast') or (ev == 'Precast') then
         if ev == 'Midcast' then
             row('Spell target and state', set.name .. '_Self', 'cast on yourself')

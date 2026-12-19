@@ -1930,6 +1930,10 @@ function actionModel.New(context)
             end
             -- /trueshot on (gcinclude.WearTrueShot): Midshot_TrueShot in the weapon's sweet spot, no weapons
             if ev == 'Midshot' then add('Midshot_TrueShot', { 'True Shot range (/trueshot on)' }) end
+            if (ev == 'Midshot') and (buff_sets('Buffs_Midshot_TrueShot', { 'True Shot range' }) == nil) then
+                notes[#notes + 1] = "Buffs_Midshot_TrueShot: a set per buff, worn in True Shot range while it is up, over "
+                    .. 'Buffs_Midshot; make it from Midshot_TrueShot (Create sets).'
+            end
             -- Buffs_Preshot / Buffs_Midshot (gcinclude: over the shot's gear, /rset and True Shot)
             if buff_sets('Buffs_' .. ev, {}) == nil then
                 notes[#notes + 1] = 'Buffs_' .. ev .. ": a set per buff (Buffs_" .. ev .. " = { ['Aftermath: Lv.3'] = {...} }), "
