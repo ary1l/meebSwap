@@ -1,4 +1,4 @@
-## MeebSwap next
+## MeebSwap 0.99.16
 
 **New**
 - Buff sets for shots by weapon, /rset mode and True Shot: `Buffs_Midshot_Gandiva_PDL['Aftermath: Lv.3&Double Shot']`, `Buffs_Midshot_Gandiva_PDL_TrueShot[...]` and every step between, each over the one before (made with + New set).
