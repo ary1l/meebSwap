@@ -1,4 +1,4 @@
-## MeebSwap next
+## MeebSwap 0.99.15
 
 **Fixed**
 - Set editor: a buff set typed in + New set (Buffs_Midshot['Aftermath: Lv.3&Double Shot']) is made inside its holder, each buff checked; a buff set's page has + Buff to make the same set with another buff; its line wraps instead of being cut off.
