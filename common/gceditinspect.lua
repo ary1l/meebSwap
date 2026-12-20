@@ -7,7 +7,7 @@ return function(
     set_status, set_tip, statModel, tag, text_w, use_worn, where, wrap, xy
 )
 local BUFF_HOLDERS = { buffs = true, buffs_tp = true, buffs_idle = true, buffs_ws = true, buffs_precast = true,
-    buffs_midcast = true } -- sets
+    buffs_midcast = true, buffs_preshot = true, buffs_midshot = true, buffs_midshot_trueshot = true } -- sets
 -- the engine reads per buff
 local CLEAR = { 0, 0, 0, 0 }
 -- A section heading, as the set list's groups: upper case in the section colour, on a band of its own.
@@ -1196,7 +1196,7 @@ local function set_action_entries(set, part)
             editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'copy'
             editorState.ui.openSetChooser = true
         end
-        if (set.parentName == nil) and not string.match(set.lname, '^weapon_')
+        if (set.parentName == nil) and not string.match(set.lname, '^weapon_') and not string.find(set.name, "[%[']")
             and item('Create sets from this...##ctx_versions') then
             editorState.ui.requestVersions = set.name
         end
@@ -1652,7 +1652,7 @@ local function draw_set(set)
             set_tip('Fill this set from another (Dt, Idle...), then change only what differs.')
         end
         if (set.parentName == nil) and (set.code == nil) and not set.extra and not string.match(set.lname, '^weapon_')
-            and item('Create sets from this...##gcedit_versions') then
+            and not string.find(set.name, "[%[']") and item('Create sets from this...##gcedit_versions') then
             editorState.ui.requestVersions = set.name
         end
         if imgui.IsItemHovered() then

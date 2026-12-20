@@ -908,6 +908,40 @@ local function draw_addable()
             imgui.TextColored(palette.bad, name .. ' exists (names ignore case).')
         elseif string.find(name, '[\r\n]') then
             imgui.TextColored(palette.bad, 'One line only.')
+        elseif string.find(name, "[%[%]'\"]") then
+            -- a buff set typed as a name (Buffs_Midshot['Aftermath: Lv.3']): made inside its holder, each buff checked
+            -- against the game's list; any other quote or bracket can't be in a set's name (a tester 12-19 typed one
+            -- and got a plain set by that name, never worn)
+            imgui.PushTextWrapPos(wide)
+            local holder, key = string.match(name, "^%s*([%w_]+)%s*%[%s*['\"](.-)['\"]%s*%]%s*$")
+            if (holder ~= nil) and string.match(string.lower(holder), '^buffs') and (key ~= '') then
+                local parts, bad = ctx.W.BuffParts(key)
+                key = table.concat(parts, '&')
+                local hs = model.byLower[string.lower(holder)]
+                local full = ((hs ~= nil) and hs.name or holder) .. "['" .. key .. "']"
+                if bad ~= nil then
+                    imgui.TextColored(palette.bad, 'No buff named "' .. bad .. '" in the game. Open ' .. holder
+                        .. ' and use + Buff to pick from the game\'s list.')
+                elseif model.byLower[string.lower(full)] ~= nil then
+                    imgui.TextColored(palette.bad, full .. ' exists.')
+                else
+                    if imgui.SmallButton('Make##gcadd_buffchild') then
+                        if hs == nil then make_set(holder, nil, true); hs = model.byLower[string.lower(holder)] end
+                        if hs ~= nil then
+                            make_set(nil, nil, false, hs, key)
+                            editorState.ui.addTo = nil
+                            imgui.CloseCurrentPopup()
+                        end
+                    end
+                    imgui.SameLine()
+                    imgui.TextColored(palette.blue, full .. ': a buff set in ' .. holder .. ', worn while '
+                        .. key .. ((#parts > 1) and ' are all up.' or ' is up.'))
+                end
+            else
+                imgui.TextColored(palette.bad, 'A set\'s name has no quotes or brackets. For a buff set, open its holder '
+                    .. '(Buffs, Buffs_Midshot...) and use + Buff.')
+            end
+            imgui.PopTextWrapPos()
         elseif (winfo ~= nil) and (winfo.kind ~= 'variant') then -- a /wm mode of its own: its name and weapons there
             if imgui.SmallButton('New /wm mode...##gcadd_wm') then
                 editorState.ui.requestNewWm, editorState.ui.addTo = string.match(name, '^[Ww]eapon_(.+)$'), nil
