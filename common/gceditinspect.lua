@@ -1532,8 +1532,10 @@ local function draw_set(set)
             editorState.ui.comboKey = editorState.ui.comboKey or {}
             local buf = editorState.ui.comboKey[set.name] or { '' }
             editorState.ui.comboKey[set.name] = buf
-            imgui.TextColored(palette.dim, 'Worn while ' .. set.key .. ' is up. With another buff too:')
-            imgui.SameLine()
+            -- (wrapped, the picker on its own line: one line was cut at a narrow panel, dev 12-20)
+            imgui.PushTextWrapPos(0)
+            imgui.TextColored(palette.dim, 'Worn while ' .. set.key .. ' is up. A set for it with another buff too:')
+            imgui.PopTextWrapPos()
             ctx.W.BuffPick('gccombo', buf, { label = '+ Buff' })
             local parts, bad = ctx.W.BuffParts(buf[1])
             if (#parts > 0) and (bad == nil) then
@@ -1541,7 +1543,12 @@ local function draw_set(set)
                 local full = parent.name .. "['" .. key .. "']"
                 if doc.model.byLower[string.lower(full)] ~= nil then
                     imgui.TextColored(palette.warn, full .. ' exists.')
-                elseif imgui.Button('Make ' .. full .. '##gccombo_make') then
+                elseif (function ()
+                    imgui.PushTextWrapPos(0)
+                    imgui.TextColored(palette.blue, 'Makes ' .. full .. ' (all up)')
+                    imgui.PopTextWrapPos()
+                    return imgui.Button('Make it##gccombo_make')
+                end)() then
                     buf[1] = ''
                     make_set(nil, set, false, parent, key)
                 end
