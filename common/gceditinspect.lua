@@ -1523,6 +1523,34 @@ local function draw_set(set)
         imgui.TextColored(palette.dim, 'Holds more than slots (a nested set): edit it in the file.')
         return
     end
+    -- a buff set (Buffs['Aftermath: Lv.3']): a set for this buff with another one too, from here (dev 12-20: no way to
+    -- add a buff on this page); made from this set's gear, as <holder>['Aftermath: Lv.3&Flurry'] (all up)
+    if (set.parentName ~= nil) and (set.key ~= nil) and string.match(string.lower(set.parentName), '^buffs') then
+        local doc = editorState.document
+        local parent = doc.model.byName[set.parentName]
+        if parent ~= nil then
+            editorState.ui.comboKey = editorState.ui.comboKey or {}
+            local buf = editorState.ui.comboKey[set.name] or { '' }
+            editorState.ui.comboKey[set.name] = buf
+            imgui.TextColored(palette.dim, 'Worn while ' .. set.key .. ' is up. With another buff too:')
+            imgui.SameLine()
+            ctx.W.BuffPick('gccombo', buf, { label = '+ Buff' })
+            local parts, bad = ctx.W.BuffParts(buf[1])
+            if (#parts > 0) and (bad == nil) then
+                local key = set.key .. '&' .. table.concat(parts, '&')
+                local full = parent.name .. "['" .. key .. "']"
+                if doc.model.byLower[string.lower(full)] ~= nil then
+                    imgui.TextColored(palette.warn, full .. ' exists.')
+                elseif imgui.Button('Make ' .. full .. '##gccombo_make') then
+                    buf[1] = ''
+                    make_set(nil, set, false, parent, key)
+                end
+                if imgui.IsItemHovered() then
+                    set_tip('A copy of this set, worn while all of these are up (over each alone). Unsaved until Save.')
+                end
+            end
+        end
+    end
     local gaps = empty_armor(set)
     if (gaps ~= nil) and (#gaps > 0) then
         imgui.PushTextWrapPos(0)
