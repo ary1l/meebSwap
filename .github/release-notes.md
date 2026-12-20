@@ -1,3 +1,9 @@
+## MeebSwap next
+
+**New**
+- Set editor: right-click a set for New set (in its heading), Use worn, Copy from... and Create sets from this....
+- Buff sets are picked from the game's buff list (+ Buff, with a filter; & another buff for a set worn while all are up) instead of typed, so a misspelt buff name can't be made.
+
 ## MeebSwap 0.99.13
 
 **New**
