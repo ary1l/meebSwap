@@ -86,6 +86,8 @@ A buff set is not named with an ending. It sits inside a holder, keyed by the bu
 | `Buffs_Precast`, `Buffs_Midcast` | on spells |
 | `Buffs_Preshot`, `Buffs_Midshot` | on ranged attacks (`Buffs_Midshot['Aftermath: Lv.3']`) |
 | `Buffs_Midshot_TrueShot` | on ranged attacks in True Shot range, over `Buffs_Midshot` |
+| `Buffs_Midshot_<weapon>`, `Buffs_Midshot_<mode>`, `Buffs_Midshot_<weapon>_<mode>` | with that /wm weapon, /rset mode, or both (`Buffs_Midshot_Gandiva_PDL['Aftermath: Lv.3&Double Shot']`), each over the one before; `Buffs_Preshot_...` the same |
+| `Buffs_Midshot_<weapon>_TrueShot`, `Buffs_Midshot_<mode>_TrueShot`, `Buffs_Midshot_<weapon>_<mode>_TrueShot` | the same in True Shot range, over all of the above (`_TrueShot_<mode>` reads too) |
 
 Join buffs with `&` for a set worn only while all of them are up. Single buffs go on first (A to Z), then combos by size, so the biggest combo wins the slots they share.
 

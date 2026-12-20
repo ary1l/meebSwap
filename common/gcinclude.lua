@@ -1415,15 +1415,9 @@ function gcinclude.WrapHoldHandlers()
                 if shot and not ((gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true)) then
                     gcinclude.WearRangedMode(phase, worn)
                     gcinclude.WearTrueShot(phase, worn)
-                    -- Buffs_Preshot / Buffs_Midshot['Aftermath: Lv.3']: worn while the buff is up, over the shot's
-                    -- gear, /rset and True Shot (a tester's RNG 12-19: Aftermath sets for shots had no layer)
-                    gcinclude.CheckBuffSets('Buffs_' .. phase)
-                    -- Buffs_Midshot_TrueShot['Aftermath: Lv.3']: also in the gun's True Shot range, over Buffs_Midshot
-                    -- (dev 12-19: Aftermath and True Shot range together)
-                    if (phase == 'Midshot') and (gcinclude.FindSet('Buffs_Midshot_TrueShot') ~= nil)
-                        and gcinclude.InTrueShot() then
-                        gcinclude.CheckBuffSets('Buffs_Midshot_TrueShot')
-                    end
+                    -- Buffs_Preshot / Buffs_Midshot['Aftermath: Lv.3'] and their weapon, /rset and True Shot
+                    -- holders: worn while the buff is up, over the shot's gear, /rset and True Shot (gcinclude.WearShotBuffSets)
+                    gcinclude.WearShotBuffSets(phase)
                 end
                 gcinclude.RunRules(phase, 'top')
                 return result
@@ -2090,6 +2084,50 @@ function gcinclude.InTrueShot()
     local ok, inside = pcall(gcinclude.TrueShotCheck, gData.GetActionTarget())
     return ok and inside == true
 end
+-- Buff sets on a shot, from the least to the most particular (later wins a shared slot), each holder only when the
+-- job file has it (dev 12-20: "as granular as possible", a tester wanted Gandiva, PDL and True Shot apart):
+--   Buffs_<phase>, Buffs_<phase>_<weapon> (/wm: Buffs_Midshot_Gandiva), Buffs_<phase>_<mode> (/rset, not Default:
+--   Buffs_Midshot_PDL), Buffs_<phase>_<weapon>_<mode> (Buffs_Midshot_Gandiva_PDL); then, on a Midshot in the weapon's
+--   True Shot window, the same four with _TrueShot at the end (Buffs_Midshot_TrueShot, Buffs_Midshot_Gandiva_TrueShot,
+--   Buffs_Midshot_PDL_TrueShot, Buffs_Midshot_Gandiva_PDL_TrueShot; _TrueShot before the mode reads too:
+--   Buffs_Midshot_Gandiva_TrueShot_PDL). Inside each, { ['Aftermath: Lv.3&Double Shot'] = set } as CheckBuffSets.
+function gcinclude.WearShotBuffSets(phase)
+    local base = 'Buffs_' .. phase
+    local weapon = weaponMode()
+    local mode = gcinclude.HasRangedModes() and gcdisplay.GetCycle('RangedSet') or nil
+    if (mode == 'Default') or (mode == 'Unknown') then mode = nil end
+    local plain, ts, done = {}, {}, {}
+    local function add(list, name) list[#list + 1] = name end
+    add(plain, base)
+    if (weapon ~= nil) then add(plain, base .. '_' .. weapon) end
+    if (mode ~= nil) then add(plain, base .. '_' .. mode) end
+    if (weapon ~= nil) and (mode ~= nil) then add(plain, base .. '_' .. weapon .. '_' .. mode) end
+    if (phase == 'Midshot') then
+        add(ts, base .. '_TrueShot')
+        if (weapon ~= nil) then add(ts, base .. '_' .. weapon .. '_TrueShot') end
+        if (mode ~= nil) then
+            add(ts, base .. '_' .. mode .. '_TrueShot'); add(ts, base .. '_TrueShot_' .. mode)
+        end
+        if (weapon ~= nil) and (mode ~= nil) then
+            add(ts, base .. '_' .. weapon .. '_' .. mode .. '_TrueShot')
+            add(ts, base .. '_' .. weapon .. '_TrueShot_' .. mode)
+        end
+    end
+    local function wear(name)
+        local set = gcinclude.FindSet(name)
+        if (type(set) == 'table') and not done[set] then
+            done[set] = true
+            gcinclude.CheckBuffSets(name)
+        end
+    end
+    for _, n in ipairs(plain) do wear(n) end
+    local any = false
+    for _, n in ipairs(ts) do if (gcinclude.FindSet(n) ~= nil) then any = true; break end end
+    if any and gcinclude.InTrueShot() then
+        for _, n in ipairs(ts) do wear(n) end
+    end
+end
+
 -- /trueshot with no word: on/off, the weapon's kind and window, the target's distance (nothing changes)
 function gcinclude.TrueShotStatus()
     local t = gData.GetTarget()
