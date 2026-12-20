@@ -1,4 +1,4 @@
-## MeebSwap next
+## MeebSwap 0.99.14
 
 **New**
 - Set editor: right-click a set for New set (in its heading), Use worn, Copy from... and Create sets from this....
