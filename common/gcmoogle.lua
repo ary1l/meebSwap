@@ -792,6 +792,9 @@ function M.New(g, orders)
     function r.Start(label, steps)
         if run ~= nil then g.err(run.label .. ' is still running.'); return false end
         run = { label = label, steps = steps, orders = orders() }
+        -- no gear put on while a run goes (dev 12-21: the idle / town set put on what came off a slip into Inventory,
+        -- and worn gear can't move, so it stayed there): every slot held until the run and its bag moves are done
+        if (g.hold ~= nil) and not g.holding then g.holding = true; pcall(g.hold, true) end
         local bad1, bad2 = bag_prefs(run)
         if #bad1 > 0 then g.err(label .. ': GearBags takes Inventory and Wardrobe 1-8 only; left out: '
             .. table.concat(bad1, ', ') .. '.') end
@@ -806,7 +809,13 @@ function M.New(g, orders)
         return true
     end
     function r.Tick()
-        if run == nil then return end
+        if run == nil then
+            if g.holding and not ((g.moving ~= nil) and g.moving()) then
+                g.holding = false
+                if g.hold ~= nil then pcall(g.hold, false) end
+            end
+            return
+        end
         local now = g.now()
         if run.step == 'fill' then tick_fill(now)
         elseif run.step == 'unpack' then tick_unpack(now)
@@ -866,7 +875,8 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
         packExclude = function() local st = engine.settings or {}; return st.PackExclude end,
         bagName = function(b) return gcmove.BAG_NAMES[b] or tostring(b) end,
-        move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter }
+        move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter,
+        hold = engine.MoogleHold }
     function g.scan()
         local inv, out = AshitaCore:GetMemoryManager():GetInventory(), {}
         for _, bag in ipairs(M.ALL_BAGS) do

@@ -426,6 +426,7 @@ function gcinclude.LockOwnerFix(owner, slot)
     if (owner == 'hoxne') or (owner == 'aminon') or (owner == 'proc') then return '/' .. owner .. ' off' end
     if (owner == 'enchant') then return 'its /mbu use' end
     if (owner == 'move') then return '/meeb move release' end
+    if (owner == 'getgear') then return 'the Get gear / Pack run ending (/meeb swap stop)' end
     local key = string.match(owner, '^hold:(.+)$')
     if (key ~= nil) then return '/' .. key .. ' off' end
     return owner
@@ -1712,6 +1713,13 @@ local function moogle_runner()
     return moogleRunner
 end
 -- Get gear: by a Porter Moogle, this job's pieces you don't own come off your slips first; then this job's gear from
+-- While Get gear / Pack runs, nothing is put on (gcmoogle.lua): every slot locked by the owner 'getgear', so a piece
+-- that came into Inventory isn't worn (and stuck there) before it moves to a Wardrobe. Let go when the run is done.
+function gcinclude.MoogleHold(on)
+    local all = T{}
+    for i = 1, 16 do all:append(i) end
+    if on then gcinclude.LockSlots(all, 'getgear') else gcinclude.UnlockSlots(all, 'getgear') end
+end
 -- your other bags into the Wardrobes. thenPack: then, by a Porter Moogle, what this job does not use onto the slips.
 function gcinclude.GetGear(thenPack)
     local ok, why = gcinclude.PackerReady()
