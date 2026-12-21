@@ -1,4 +1,4 @@
-## MeebSwap next
+## MeebSwap 0.99.17
 
 **Fixed**
 - Get gear / Pack: no gear is put on while it runs, so pieces that come off a slip into Inventory reach your Wardrobes instead of being worn by your idle or town set (and left in Inventory).
