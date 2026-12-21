@@ -432,7 +432,19 @@ local function version_rows(set)
         if string.lower(set.name) == 'midshot' then row('Other', 'Midshot_TrueShot', 'in the gun\'s True Shot range') end
         -- Buffs_Preshot / Buffs_Midshot (gcinclude: every shot, over its gear, /rset and True Shot; dev 12-19)
         local ph = string.match(l, '^preshot') and 'Preshot' or 'Midshot'
-        if l == 'midshot_trueshot' then
+        -- a /rset mode's own shot set (Midshot_TP, Midshot_TP_TrueShot): its buff sets go in Buffs_Midshot_TP
+        -- (gcinclude.WearShotBuffSets reads Buffs_<phase>_<mode>; dev 12-21: Double Shot for TP apart from damage)
+        local rmode = nil
+        for _, m in ipairs(rsets) do
+            local lm = string.lower(m)
+            if (l == string.lower(ph) .. '_' .. lm) or (l == 'midshot_' .. lm .. '_trueshot')
+                or (l == 'midshot_trueshot_' .. lm) then rmode = m end
+        end
+        if rmode ~= nil then
+            local ts = string.match(l, '_trueshot') and '_TrueShot' or ''
+            buff_rows('Buffs_' .. ph .. '_' .. rmode .. ts, 'shots with /rset ' .. rmode
+                .. ((ts ~= '') and ' in True Shot range' or ''), 'Flurry')
+        elseif l == 'midshot_trueshot' then
             buff_rows('Buffs_Midshot_TrueShot', 'shots in True Shot range', 'Flurry')
         else
             buff_rows('Buffs_' .. ph, 'every shot (' .. string.lower(ph) .. ')', 'Flurry')

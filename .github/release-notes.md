@@ -1,3 +1,8 @@
+## MeebSwap next
+
+**Changed**
+- Set editor: Create sets from this on a /rset mode's shot set (`Midshot_TP`, `Midshot_TP_TrueShot`) offers that mode's buff sets (`Buffs_Midshot_TP['Aftermath: Lv.3']`...), so a Double Shot set for TP and one for damage can sit apart and swap with `/rset`.
+
 ## MeebSwap 0.99.17
 
 **Fixed**
