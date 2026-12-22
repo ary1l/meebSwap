@@ -193,6 +193,25 @@ function ctx.check_file()
             if (st.armor + st.weapons) == 0 then add('Empty main set', s.name, nil, s.name .. ' is empty: ' .. m[2] .. '.') end
         end
     end
+    -- gear got this session that no set has yet
+    if ctx.is_new ~= nil then
+        local used = {}
+        for _, s in ipairs(doc.model.list) do
+            for _, slot in ipairs(SCREEN) do
+                local v = (not doc.deleted[s.name]) and current(s, slot) or nil
+                if (v ~= nil) and (v.name ~= nil) then used[string.lower(v.name)] = true end
+            end
+        end
+        local shown = {}
+        for _, g in ipairs(editorState.inventory.items or {}) do
+            local l = g.lname or string.lower(tostring(g.name))
+            if ctx.is_new(g) and not used[l] and not shown[l] and ((g.slots or 0) ~= 0) then
+                shown[l] = true
+                add('New gear', nil, nil, tostring(g.name) .. ' is new in your bags and in no set yet: open a set, '
+                    .. 'click its slot, and it shows with NEW in the list.')
+            end
+        end
+    end
     for _, s in ipairs(doc.model.list) do
         if not doc.deleted[s.name] and (s.code == nil) and not s.extra then
             for _, slot in ipairs(SCREEN) do
@@ -237,11 +256,13 @@ function ctx.draw_check_file()
                 kind = it.kind
                 imgui.TextColored(palette.section, kind)
             end
-            if imgui.SmallButton('Go there##gccheck_' .. i) then
-                go_to(it.set, it.slot, (it.slot ~= nil) and 'gear' or nil)
-                imgui.CloseCurrentPopup()
+            if it.set ~= nil then
+                if imgui.SmallButton('Go there##gccheck_' .. i) then
+                    go_to(it.set, it.slot, (it.slot ~= nil) and 'gear' or nil)
+                    imgui.CloseCurrentPopup()
+                end
+                imgui.SameLine()
             end
-            imgui.SameLine()
             imgui.PushTextWrapPos(0)
             imgui.TextUnformatted(it.text)
             imgui.PopTextWrapPos()

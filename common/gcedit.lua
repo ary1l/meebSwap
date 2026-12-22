@@ -362,6 +362,15 @@ end
 local function rescan()
     local timing = profiler.Start()
     editorState.inventory.items, editorState.inventory.firstByName = scan_owned()
+    -- new gear marks (dev 12-22): the pieces held when the editor first scanned this game session (per character);
+    -- a piece not in it is new
+    local who = tostring(gState.PlayerName or '?')
+    GcEditFirstSeen = GcEditFirstSeen or {}
+    if GcEditFirstSeen[who] == nil then
+        local seen = {}
+        for _, g in ipairs(editorState.inventory.items or {}) do seen[g.lname or string.lower(tostring(g.name))] = true end
+        GcEditFirstSeen[who] = seen
+    end
     editorState.inventory.copiesByName = {}
     for _, gear in ipairs(editorState.inventory.items) do
         local copies = editorState.inventory.copiesByName[gear.lname] or {}
@@ -833,6 +842,10 @@ local function dirty_count()
 end
 
 ctx.dirty_count = dirty_count -- Get gear / Pack ask to save first (gceditinspect)
+ctx.is_new = function(g) -- a piece got since the editor's first bag scan this session (the picker's NEW, Check my file)
+    local seen = (GcEditFirstSeen ~= nil) and GcEditFirstSeen[tostring(gState.PlayerName or '?')] or nil
+    return (seen ~= nil) and (g ~= nil) and not seen[g.lname or string.lower(tostring(g.name))]
+end
 -- the "Next:" line and the pulse on where to click (common/gceditguide.lua; dev 12-22)
 ctx.feedback = ctx.feedback or feedback
 ctx.set_tip = ctx.set_tip or set_tip

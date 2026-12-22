@@ -2302,6 +2302,7 @@ local function draw_picker(set)
         if g.progress and g.progress.unfinished then imgui.PushStyleColor(ImGuiCol_Text, palette.rp) end
         local caption = picker.Caption(g, isNow and (changed and 'Pending' or 'Saved'))
         if row.statText ~= nil then caption = row.statText .. '  ' .. caption end -- (the stat searched for)
+        if (ctx.is_new ~= nil) and ctx.is_new(g) then caption = 'NEW  ' .. caption end -- got this session
         local label = cardText.Fit(caption, math.max(30, statX - imgui.GetCursorPosX() - 10), text_w)
             .. '##pick' .. i
         local picked = imgui.Selectable(label, isNow)

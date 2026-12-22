@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Set editor: gear you got since the editor first opened this game session shows "NEW" in the gear list, and Check my file lists new pieces that no set has yet. (untested)
 - Set editor, Save review: "Heads up" lines in plain words when this save leaves Idle or Tp_Default empty or deletes one, or takes one piece out of 5 or more sets. Saving still works; it only says so first. (untested)
 - Set editor, a set's More menu: "Wear it now (15 seconds)" puts the set on and holds it for 15 seconds, so you can look at it in the game's equipment and status screens, then gear swaps as before. Unsaved pieces go on by name. Locked slots are left alone. (untested)
 - Set editor: "Undo last save" for 10 minutes after a Save (while nothing new is unsaved): after a Yes, it puts the job file back as it was before that save, from the backup the save made, and reloads it. The file as it was is kept as a backup too. (untested)
