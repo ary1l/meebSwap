@@ -756,7 +756,19 @@ do
                 gcinclude.Say('Jug: ' .. gcinclude.JugCommand(args[2])) -- always said: the answer is the point
             end
             if player.MainJob == 'PUP' then
-                if args[1] == 'pupmode' then
+                if (args[1] == 'pupmode') and (string.lower(tostring(args[2] or '')) == 'auto') then
+                    -- /pupmode auto: PupAutoMode on or off for this session (the job file's line keeps it), and what
+                    -- the automaton reads as now
+                    gcinclude.PupAutoMode = not (gcinclude.PupAutoMode == true)
+                    local h, f = gcinclude.PupHead, gcinclude.PupFrame
+                    gcinclude.Say('Pup mode follows the automaton: ' .. (gcinclude.PupAutoMode and 'on' or 'off')
+                        .. ((h ~= nil) and ('. Now: ' .. h .. ' Head, ' .. f .. ' Frame -> ' .. gcinclude.PupModeFor(h, f))
+                        or '. No head / frame read yet: change an attachment or job to send it.'))
+                    if gcinclude.PupAutoMode and (h ~= nil) then
+                        gcdisplay.SetCycle('PupMode', gcinclude.PupModeFor(h, f))
+                    end
+                    toggle, status = 'Puppet Mode', gcdisplay.GetCycle('PupMode')
+                elseif args[1] == 'pupmode' then
                     gcinclude.PickCycle('PupMode', args[2])
                     toggle = 'Puppet Mode'
                     status = gcdisplay.GetCycle('PupMode')

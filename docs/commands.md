@@ -48,7 +48,7 @@
 | `/weapon` `/death` | BLM/SCH Club/Staff / BLM Death set |
 | `/forcestring` `/songlock` | BRD: Daurdabla every song / keep Main+Sub on enemy songs |
 | `/jug [name]` | BST: which carried jug Call Beast / Bestial Loyalty use (no name: the next one carried). MeebSwap puts it in Ammo for that use only; Reward gets your best carried pet food the same way. Your own ['Call Beast'] / ['Bestial Loyalty'] / ['Reward'] Ammo wins when carried. |
-| `/siphon` `/pupmode` | SMN / PUP |
+| `/siphon` `/pupmode` | SMN / PUP (`/pupmode auto`: /pupmode follows the automaton, on or off) |
 
 ### Items
 
