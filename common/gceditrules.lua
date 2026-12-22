@@ -168,6 +168,30 @@ return function(o)
             text = 'Rules that wear it (RULES, top of the set list):\n' .. table.concat(lines, '\n') }
     end
 
+    -- 'Midshot' / 'Preshot' when a rule wears the set on a ranged attack (TripleShot worn on Triple Shot), else nil:
+    -- the engine lays <set>_<rset mode>, <set>_TrueShot and <set>_<shot mode> over it (Create sets from this).
+    function M.ShotRuleUse(name)
+        local list = M.List()
+        if (list == nil) or (type(name) ~= 'string') then return nil end
+        local found = nil
+        local function look(rule, on)
+            if (type(rule) == 'table') and (type(rule.wear) == 'string') and (string.lower(rule.wear) == string.lower(name))
+                and not rule.off and ((on == 'Midshot') or (on == 'Preshot')) then
+                if (found == nil) or (on == 'Midshot') then found = on end
+            end
+        end
+        for _, rule in ipairs(list) do
+            if type(rule) == 'table' then
+                if type(rule.first) == 'table' then
+                    for _, m in ipairs(rule.first) do look(m, rule.on) end
+                else
+                    look(rule, rule.on)
+                end
+            end
+        end
+        return found
+    end
+
     -- Staged for Save: the whole list (none: the line goes).
     function M.Stage(list)
         if #list == 0 then

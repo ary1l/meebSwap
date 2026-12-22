@@ -89,6 +89,7 @@ A buff set is not named with an ending. It sits inside a holder, keyed by the bu
 | `Buffs_Midshot_<weapon>`, `Buffs_Midshot_<mode>`, `Buffs_Midshot_<weapon>_<mode>` | with that /wm weapon, /rset mode, or both (`Buffs_Midshot_Gandiva_PDL['Aftermath: Lv.3&Double Shot']`), each over the one before; `Buffs_Preshot_...` the same |
 | `Buffs_Midshot_<weapon>_TrueShot`, `Buffs_Midshot_<mode>_TrueShot`, `Buffs_Midshot_<weapon>_<mode>_TrueShot` | the same in True Shot range, over all of the above (`_TrueShot_<mode>` reads too) |
 | `Buffs_MultiShot_<mode>`, `Buffs_MultiShot_<mode>_TrueShot` | with `/shotset <mode>`: Double Shot, Triple Shot and Overkill keys only (`Buffs_MultiShot_TP['Double Shot']`), over every `Buffs_Midshot` set; the set turns `/shotset` on |
+| `<rule set>_<shot mode>`, `<rule set>_<shot mode>_TrueShot` | a set a rule wears on a shot (`TripleShot_TP`), with `/shotset <mode>` while Double Shot, Triple Shot or Overkill is up; over its `/rset` and True Shot layers, under the `Buffs_` sets |
 
 Join buffs with `&` for a set worn only while all of them are up. Single buffs go on first (A to Z), then combos by size, so the biggest combo wins the slots they share.
 

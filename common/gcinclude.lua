@@ -1416,6 +1416,8 @@ function gcinclude.WrapHoldHandlers()
                 if shot and not ((gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true)) then
                     gcinclude.WearRangedMode(phase, worn)
                     gcinclude.WearTrueShot(phase, worn)
+                    -- /shotset: <rule-worn set>_<shot mode> (TripleShot_TP) while Double / Triple Shot or Overkill is up
+                    gcinclude.WearShotMode(phase, worn)
                     -- Buffs_Preshot / Buffs_Midshot['Aftermath: Lv.3'] and their weapon, /rset and True Shot
                     -- holders: worn while the buff is up, over the shot's gear, /rset and True Shot (gcinclude.WearShotBuffSets)
                     gcinclude.WearShotBuffSets(phase)
@@ -2156,6 +2158,42 @@ function gcinclude.WearShotBuffSets(phase)
             end
         end
     end
+end
+
+-- /shotset on a set a rule wore (TripleShot on Triple Shot, dev 12-22: the way most job files wear it): while Double
+-- Shot, Triple Shot or Overkill is up, each set the shot wore gets <name>_<shot mode> (TripleShot_TP), then in True
+-- Shot range <name>_<shot mode>_TrueShot; not the shot sets themselves (Midshot..., Preshot...). Goes on over the
+-- /rset and True Shot layers and under the Buffs_Midshot / Buffs_MultiShot sets (those win a shared slot).
+function gcinclude.WearShotMode(phase, worn)
+    if (phase ~= 'Midshot') or not gcinclude.HasShotModes() then return end
+    local sm = gcdisplay.GetCycle('ShotSet')
+    if (sm == nil) or (sm == 'Default') or (sm == 'Unknown') then return end
+    local up = false
+    for b in pairs(gcinclude.MultiShotBuffs) do
+        if gcinclude.BuffCount(b) > 0 then up = true; break end
+    end
+    if not up then return end
+    local suffix = '_' .. string.lower(sm)
+    local base, ts, done = {}, {}, {}
+    for _, n in ipairs(worn or {}) do
+        local l = string.lower(n)
+        if not string.match(l, '^midshot') and not string.match(l, '^preshot') and (string.sub(l, -#suffix) ~= suffix)
+            and (string.sub(l, -9) ~= '_trueshot') then
+            base[#base + 1] = n .. '_' .. sm
+            ts[#ts + 1] = n .. '_' .. sm .. '_TrueShot'
+        end
+    end
+    local function wear(name)
+        local set = gcinclude.FindSet(name)
+        if (type(set) == 'table') and not done[set] then
+            done[set] = true
+            gFunc.EquipSet(set)
+        end
+    end
+    for _, n in ipairs(base) do wear(n) end
+    local any = false
+    for _, n in ipairs(ts) do if gcinclude.FindSet(n) ~= nil then any = true; break end end
+    if any and gcinclude.InTrueShot() then for _, n in ipairs(ts) do wear(n) end end
 end
 
 -- /shotset: a mode for Double Shot, Triple Shot and Overkill alone (dev 12-22), apart from /rset. Its sets are

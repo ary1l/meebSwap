@@ -414,6 +414,40 @@ local function version_rows(set)
         if string.lower(m) ~= 'default' then msets[#msets + 1] = m end
     end
     local rsets = (setFile.RangedModes ~= nil) and setFile.RangedModes(doc.model.text) or {}
+    -- /shotset modes for the rows: the file's ShotModes, else its Buffs_MultiShot_ holders, else Dmg and TP
+    local function shot_modes()
+        local smodes, sseen = {}, {}
+        local function sadd(m)
+            if (m ~= nil) and (m ~= '') and not sseen[string.lower(m)] then
+                sseen[string.lower(m)] = true; smodes[#smodes + 1] = m
+            end
+        end
+        for _, m in ipairs((setFile.ShotModes ~= nil) and setFile.ShotModes(doc.model.text) or {}) do sadd(m) end
+        if #smodes == 0 then
+            for _, s in ipairs(doc.model.list) do
+                local m = (s.parentName == nil) and string.match(s.name, '^[Bb]uffs_[Mm]ulti[Ss]hot_(.+)$') or nil
+                if m ~= nil then sadd((string.gsub(m, '_[Tt]rue[Ss]hot$', ''))) end
+            end
+        end
+        if #smodes == 0 then sadd('Dmg'); sadd('TP') end
+        return smodes
+    end
+    -- a set a rule wears on a shot (TripleShot on Triple Shot, dev 12-22): the engine lays <set>_<rset mode>
+    -- (gcinclude.WearRangedMode), <set>_TrueShot (WearTrueShot) and <set>_<shot mode> (WearShotMode) over it
+    local ruleShot = (not shot) and (ctx.rules ~= nil) and (ctx.rules.ShotRuleUse ~= nil)
+        and ctx.rules.ShotRuleUse(set.name) or nil
+    if ruleShot ~= nil then
+        for _, m in ipairs(rsets) do row('Ranged mode (/rset)', set.name .. '_' .. m, 'with /rset ' .. m) end
+        if ruleShot == 'Midshot' then
+            row('Other', set.name .. '_TrueShot', 'in the gun\'s True Shot range')
+            for _, m in ipairs(shot_modes()) do
+                row('Shot mode (/shotset)', set.name .. '_' .. m, 'with /shotset ' .. m
+                    .. ', while Double Shot, Triple Shot or Overkill is up')
+                row('Shot mode (/shotset)', set.name .. '_' .. m .. '_TrueShot', 'with /shotset ' .. m
+                    .. ', in True Shot range')
+            end
+        end
+    end
     -- weapon modes: gcinclude weaponVariant (ByName / EquipMode / EquipIdle); a shot set by its own name
     for _, w in ipairs(A.WeaponModes()) do
         if string.lower(w) ~= 'none' then
@@ -453,20 +487,7 @@ local function version_rows(set)
         -- Overkill), over every Buffs_Midshot layer. Modes: the file's ShotModes, else its Buffs_MultiShot_ holders,
         -- else Dmg and TP (making one turns /shotset on after the file reloads)
         if (l == 'midshot') or (l == 'midshot_trueshot') then
-            local smodes, sseen = {}, {}
-            local function sadd(m)
-                if (m ~= nil) and (m ~= '') and not sseen[string.lower(m)] then
-                    sseen[string.lower(m)] = true; smodes[#smodes + 1] = m
-                end
-            end
-            for _, m in ipairs((setFile.ShotModes ~= nil) and setFile.ShotModes(doc.model.text) or {}) do sadd(m) end
-            if #smodes == 0 then
-                for _, s in ipairs(doc.model.list) do
-                    local m = (s.parentName == nil) and string.match(s.name, '^[Bb]uffs_[Mm]ulti[Ss]hot_(.+)$') or nil
-                    if m ~= nil then sadd((string.gsub(m, '_[Tt]rue[Ss]hot$', ''))) end
-                end
-            end
-            if #smodes == 0 then sadd('Dmg'); sadd('TP') end
+            local smodes = shot_modes()
             local tsuf = (l == 'midshot_trueshot') and '_TrueShot' or ''
             for _, m in ipairs(smodes) do
                 local holder = 'Buffs_MultiShot_' .. m .. tsuf
