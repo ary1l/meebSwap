@@ -851,7 +851,7 @@ local function draw_addable()
             else
                 if imgui.SmallButton('Make##gcadd_mk' .. i) then make_listed(s) end
                 imgui.SameLine(0, 2)
-                if imgui.SmallButton('from...##gcadd_from' .. i) then make_listed(s, true) end
+                if imgui.SmallButton('Copy of...##gcadd_from' .. i) then make_listed(s, true) end
                 if imgui.IsItemHovered() then set_tip('Make it as a copy of a set you pick (then change what differs).') end
             end
             imgui.SameLine()
@@ -961,24 +961,43 @@ local function draw_addable()
             imgui.SameLine()
             imgui.TextColored(palette.dim, 'Weapon_ sets are /wm modes.')
         else
-            if imgui.SmallButton('Make##gcadd_custom_go') then make_listed({ name = name }) end
-            imgui.SameLine(0, 2)
-            if imgui.SmallButton('from...##gcadd_custom_from') then make_listed({ name = name }, true) end
-            imgui.SameLine()
-            imgui.TextUnformatted(name)
             local nw = editorState.ui.addWhen
             if (nw == nil) or (nw.name ~= name) or (nw.rev ~= editorState.document.revision) then
                 nw = { name = name, rev = editorState.document.revision }
                 when_of(nw)
+                if (ctx.actions ~= nil) and (ctx.actions.NameHint ~= nil) then -- a near-miss ending: Tp_Acurracy
+                    local ok, word, meant = pcall(ctx.actions.NameHint, { name = name, lname = lname })
+                    if ok and (meant ~= nil) and (model.byLower[string.lower(meant)] == nil) then
+                        nw.word, nw.meant = word, meant
+                    end
+                end
                 editorState.ui.addWhen = nw
             end
-            imgui.PushTextWrapPos(wide)
             if nw.when then
+                if imgui.SmallButton('Make##gcadd_custom_go') then make_listed({ name = name }) end
+                imgui.SameLine(0, 2)
+                if imgui.SmallButton('Copy of...##gcadd_custom_from') then make_listed({ name = name }, true) end
+                imgui.SameLine()
+                imgui.TextUnformatted(name)
+                imgui.PushTextWrapPos(wide)
                 imgui.TextColored(palette.blue, (string.match(nw.when, '^(.-%.)%s+%u') or nw.when))
+                imgui.PopTextWrapPos()
             else
-                imgui.TextColored(palette.warn, 'Nothing wears a set by this name: only code in your job file could.')
+                -- a name nothing wears is never worn (dev 12-22: players don't read, so no dead sets by default):
+                -- the near-miss as one click, the list above to pick from, and Make anyway kept small for code
+                imgui.PushTextWrapPos(wide)
+                imgui.TextColored(palette.warn, name .. ': MeebSwap never wears a set by this name. Pick one from the '
+                    .. 'list above' .. ((nw.meant ~= nil) and ', or:' or '.'))
+                imgui.PopTextWrapPos()
+                if nw.meant ~= nil then
+                    if imgui.SmallButton('Make ' .. nw.meant .. ' instead##gcadd_meant') then make_listed({ name = nw.meant }) end
+                end
+                imgui.PushStyleColor(ImGuiCol_Text, palette.dim)
+                if imgui.SmallButton('Make anyway (only my own code wears it)##gcadd_custom_any') then
+                    make_listed({ name = name })
+                end
+                imgui.PopStyleColor(1)
             end
-            imgui.PopTextWrapPos()
         end
     end
     imgui.EndPopup()

@@ -2,6 +2,9 @@
 
 **Fixed**
 - Set editor never loses unsaved edits: a job change, `/lac reload` or a crash keeps them beside the job file, and the editor puts them back the next time it opens on that job (a plain `/lac reload` opens it again by itself). If the job file changed in the meantime they're kept in `<JOB>.lua.gcedit-unsaved.old` instead of being put back. (untested)
+- Set editor, + New set: a typed name MeebSwap never wears no longer gets a plain Make. It says so, offers the near-miss as one click (`Tp_Acurracy` -> Make `Tp_Accuracy` instead) and keeps a small "Make anyway (only my own code wears it)". "from..." is now "Copy of...". (untested)
+- Set editor, Rename: a buff set's new name must be the game's buff name(s), as + Buff checks. (untested)
+- Rules: Wear has a Pick set list beside the box, and Save rule refuses a set you don't have (or, ticked, its _weapon / _mode versions). (untested)
 - Set editor: the X with unsaved edits asks every time (Save first / Discard them / Keep editing); a second X no longer throws them away. (untested)
 
 ## MeebSwap 0.99.18

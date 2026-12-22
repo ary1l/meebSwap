@@ -2880,6 +2880,14 @@ local function rename_problem(old, new)
     if (string.sub(old, 1, 7) == 'Weapon_') ~= (string.sub(new, 1, 7) == 'Weapon_') then
         return 'A weapon set keeps its Weapon_ start (it is what makes it a /wm mode).'
     end
+    -- a buff set's key must be the game's buff name(s), as + Buff / + New set check (a typo is never worn)
+    local set = editorState.document.model.byName[old]
+    if (set ~= nil) and (set.parentName ~= nil) and string.match(string.lower(set.parentName), '^buffs')
+        and (ctx.W ~= nil) and (ctx.W.BuffParts ~= nil) then
+        local key = string.match(new, "%[%s*['\"](.-)['\"]%s*%]%s*$") or new
+        local _, bad = ctx.W.BuffParts(key)
+        if bad ~= nil then return 'No buff named "' .. bad .. '" in the game: a buff set by that name is never worn.' end
+    end
 end
 
 -- A set not saved yet: renamed in place, everywhere the editor keys it by name.

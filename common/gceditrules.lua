@@ -715,6 +715,13 @@ return function(o)
             rule.when = copy(e.rule.when)
         end
         local wear = trim(e.wear[1])
+        if (wear ~= '') and not has_set(wear) then -- a rule wearing a set that isn't there wears nothing
+            local lw, variant = string.lower(wear) .. '_', false
+            for _, n in ipairs(e.versions[1] and set_names() or {}) do
+                if string.sub(string.lower(n), 1, #lw) == lw then variant = true; break end
+            end
+            if not variant then return nil, 'Wear: you have no set named ' .. wear .. '. Pick one with Pick set, or make it first' end
+        end
         if wear ~= '' then
             rule.wear = wear
             if not e.versions[1] then rule.exact = true end
@@ -803,6 +810,11 @@ return function(o)
         imgui.PushItemWidth(220)
         imgui.InputTextWithHint('##rb_wear', 'a set, by name', e.wear, 96)
         imgui.PopItemWidth()
+        imgui.SameLine()
+        do -- a pick from your sets, so nothing has to be typed (dev 12-22: players don't read or spell)
+            local picked = W.Pick('rb_wear_pick', 'Pick set', set_names(), 90)
+            if picked ~= nil then e.wear[1] = picked end
+        end
         local wear = trim(e.wear[1])
         if (wear ~= '') and not has_set(wear) then
             imgui.SameLine()
