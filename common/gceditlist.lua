@@ -180,6 +180,80 @@ local function is_unused(set)
     return set.unused
 end
 
+-- == Check my file: the file's problems as one list, in plain words, each with the set (and slot) to go to ==
+local MAIN_SETS = { { 'Idle', 'nothing goes on while you stand still' },
+    { 'Tp_Default', 'nothing goes on while you fight' }, { 'Ws_Default', 'weapon skills use your fighting gear' } }
+function ctx.check_file()
+    local doc, out = editorState.document, {}
+    local function add(kind, set, slot, text) out[#out + 1] = { kind = kind, set = set, slot = slot, text = text } end
+    for _, m in ipairs(MAIN_SETS) do
+        local s = doc.model.byLower[string.lower(m[1])]
+        if (s ~= nil) and not doc.deleted[s.name] and (s.code == nil) then
+            local st = set_status(s)
+            if (st.armor + st.weapons) == 0 then add('Empty main set', s.name, nil, s.name .. ' is empty: ' .. m[2] .. '.') end
+        end
+    end
+    for _, s in ipairs(doc.model.list) do
+        if not doc.deleted[s.name] and (s.code == nil) and not s.extra then
+            for _, slot in ipairs(SCREEN) do
+                local v = current(s, slot)
+                if (v ~= nil) and (v.kind == 'item') and (v.name ~= nil) and not LAC_WORDS[string.lower(v.name)] then
+                    local bag, equippable = where(v.name)
+                    if bag == nil then
+                        add('Not yours', s.name, slot, s.name .. ' ' .. slot .. ': ' .. v.name .. ' is not in your '
+                            .. 'bags. Pick another piece, or Get gear if it is on a slip.')
+                    elseif equippable == false then
+                        add('In the wrong bag', s.name, slot, s.name .. ' ' .. slot .. ': ' .. v.name .. ' is in your '
+                            .. tostring(bag) .. ', where gear can\'t be put on. Move it to a wardrobe.')
+                    end
+                end
+            end
+            local word, meant = name_hint(s)
+            if word ~= nil then
+                add('Typo', s.name, nil, s.name .. ': "' .. word .. '" reads like a typo for ' .. tostring(meant)
+                    .. '. As it is, the set is never put on. Right-click it, Rename.')
+            elseif (s.parentName == nil) and (ctx.actions ~= nil) and (ctx.actions.Unused ~= nil) then
+                local ok, unused = pcall(is_unused, s)
+                if ok and unused then
+                    add('Never worn', s.name, nil, s.name .. ': nothing puts this set on. Rename it to a name '
+                        .. 'that is worn, or delete it.')
+                end
+            end
+        end
+    end
+    return out
+end
+function ctx.draw_check_file()
+    if not imgui.BeginPopup('##gccheck_pop') then return end
+    local list = ctx.checkList or {}
+    if #list == 0 then
+        imgui.TextColored(palette.ok, 'Nothing to fix: every set is worn, and the gear in them is yours.')
+    else
+        imgui.TextUnformatted(#list .. ' thing' .. ((#list == 1) and '' or 's') .. ' to look at:')
+        imgui.BeginChild('##gccheck_list', { 560, math.min(420, 30 + #list * 26) }, 0)
+        local kind = nil
+        for i, it in ipairs(list) do
+            if it.kind ~= kind then
+                kind = it.kind
+                imgui.TextColored(palette.section, kind)
+            end
+            if imgui.SmallButton('Go there##gccheck_' .. i) then
+                go_to(it.set, it.slot, (it.slot ~= nil) and 'gear' or nil)
+                imgui.CloseCurrentPopup()
+            end
+            imgui.SameLine()
+            imgui.PushTextWrapPos(0)
+            imgui.TextUnformatted(it.text)
+            imgui.PopTextWrapPos()
+        end
+        imgui.EndChild()
+    end
+    if imgui.SmallButton('Check again##gccheck_again') then ctx.checkList = ctx.check_file() end
+    imgui.SameLine()
+    if imgui.SmallButton('Close##gccheck_close') then imgui.CloseCurrentPopup() end
+    imgui.EndPopup()
+end
+
 -- Search: a set's name, else an item it names (nyame: every set wearing a Nyame piece), as edited.
 local function names_item(set, query)
     for _, slot in ipairs(SCREEN) do
@@ -1027,6 +1101,17 @@ local function draw_sets()
         if imgui.IsItemHovered() then set_tip('Only sets with unsaved slot edits, new definitions, or deletions.') end
     end
     editorState.ui.unusedOnly = editorState.ui.unusedOnly or { false }
+    -- Check my file (dev 12-22): every problem in plain words, each with Go there
+    editorPanels.SameLineIfFits(imgui, 110)
+    if imgui.SmallButton('Check my file##gccheck_open') then
+        ctx.checkList = ctx.check_file()
+        imgui.OpenPopup('##gccheck_pop')
+    end
+    if imgui.IsItemHovered() then
+        set_tip('Lists what needs a look, in plain words: empty main sets, gear you don\'t own or keep in a bag sets '
+            .. 'can\'t use, names nothing wears, typos. Each has Go there.')
+    end
+    ctx.draw_check_file()
     for index, filter in ipairs({
         { 'Issues', editorState.ui.issuesOnly },
         { 'Missing', editorState.ui.missingOnly },
