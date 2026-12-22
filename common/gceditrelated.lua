@@ -471,7 +471,7 @@ local function version_rows(set)
             for _, m in ipairs(smodes) do
                 local holder = 'Buffs_MultiShot_' .. m .. tsuf
                 for _, b in ipairs({ 'Double Shot', 'Triple Shot', 'Overkill' }) do
-                    row('Double/Triple Shot mode (/shotset)', setFile.ChildName(holder, b), 'with /shotset ' .. m
+                    row('Shot mode (/shotset)', setFile.ChildName(holder, b), 'with /shotset ' .. m
                         .. ', while ' .. b .. ' is up' .. ((tsuf ~= '') and ', in True Shot range' or ''), holder, b)
                 end
             end

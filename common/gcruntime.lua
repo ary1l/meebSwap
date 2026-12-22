@@ -530,7 +530,7 @@ do
                     return
                 end
                 gcinclude.PickCycle('ShotSet', args[2])
-                toggle = 'Double/Triple Shot mode'
+                toggle = 'Shot mode'
                 status = gcdisplay.GetCycle('ShotSet')
             elseif (args[1] == 'magset') or (args[1] == 'nukeset') then -- /nukeset: the old name (power = default)
                 if (gcdisplay.GetCycleValues('MagicSet') == nil) then

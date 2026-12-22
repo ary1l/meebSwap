@@ -569,7 +569,7 @@ local B = { dl = nil, lh = 0, wx = nil, first = true, gapNext = nil, extra = 0, 
 local TIP_NAME = { Weapons = 'Weapon mode', Main = 'Main pick', Sub = 'Sub pick', Range = 'Range pick',
     Ammo = 'Ammo pick',
     MeleeSet = 'Melee mode', WsSet = 'WS mode', RangedSet = 'Ranged mode', MagicSet = 'Magic mode', IdleSet = 'Idle mode', Weapon = 'Mage weapon',
-    TankSet = 'Tank mode', QdSet = 'Quick Draw mode', ShotSet = 'Double/Triple Shot mode', PupMode = 'Pup mode', Hoxne = 'Hoxne', SIR = 'SIR set', TH = 'TH',
+    TankSet = 'Tank mode', QdSet = 'Quick Draw mode', ShotSet = 'Shot mode', PupMode = 'Pup mode', Hoxne = 'Hoxne', SIR = 'SIR set', TH = 'TH',
         Kite = 'Kite', PROC = 'Proc',
     Burst = 'Burst on every nuke', Death = 'Death set', String = 'Forced harp', SongLock = 'Song lock' }
 local menuLists = { until_ = 0 } -- that box's lists, as last read

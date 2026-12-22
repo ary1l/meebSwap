@@ -101,7 +101,7 @@ function analysis.New(options)
         PupMode = 'pup mode',
         TankSet = 'tank mode',
         QdSet = 'Quick Draw mode',
-        ShotSet = 'Double/Triple Shot mode',
+        ShotSet = 'Shot mode',
         Hoxne = 'Hoxne',
     }
     local ACTION_VAR = { ws = true, spell = true, ability = true, action = true }
