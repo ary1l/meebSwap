@@ -152,8 +152,15 @@ return function(o)
             if ok and (type(names) == 'table') then
                 for _, n in pairs(names) do
                     local full = d .. tostring(n)
-                    if string.match(string.lower(tostring(n)), '%.lua$') and not seen[string.lower(full)]
-                        and not string.match(string.lower(tostring(n)), '%.proposed%.lua$') then
+                    local ln = string.lower(tostring(n))
+                    -- library files (Mote-Include, Sel-Include, Mirdain-Include, -Utility, -Items...) aren't job files
+                    local lib = false
+                    for _, w in ipairs({ 'include', 'utility', 'mappings', 'globals', '%-items', 'selfcommands',
+                        'organizer', '^modes%.lua$', 'libs' }) do
+                        if string.find(ln, w) then lib = true end
+                    end
+                    if string.match(ln, '%.lua$') and not seen[string.lower(full)] and not lib
+                        and not string.match(ln, '%.proposed%.lua$') then
                         seen[string.lower(full)] = true
                         if looks_gearswap(read(full)) then
                             out[#out + 1] = { path = full, name = tostring(n), where = d }
