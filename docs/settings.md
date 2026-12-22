@@ -30,7 +30,7 @@ return {
 | `Macros` | `'off'` | macro book/page on load: `'8/2'` (book 8, set 2), `'8'`, `'/2'` |
 | `Keybinds` | F-keys | your keys ([Keys](commands.md#keys)); `T{}` for none |
 | `HUDOwners` | none | boxes whose bar shows the others ([HUD](bar.md)) |
-| `DisplayBar` | `false` | status bar on load |
+| `DisplayBar` | `true` | status bar on load (your `/meeb bar` choice, saved per character, wins) |
 | `RegenGearHPP` `RefreshGearMPP` `DTGearHPP` | 60 60 50 | auto `Idle_Regen` / `Idle_Refresh` / `Dt` below this %; 0 never |
 | `WeaponTPGuard` | 1000 | TP at which weapons stay on; 0 never hold |
 | `IdleWeapons` | `true` | idle sets' weapons win out of combat |

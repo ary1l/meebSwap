@@ -53,7 +53,7 @@ do
             MoonshadeSkip = T{ 'Wildfire', 'Coronach', 'Decimation', 'Shijin Spiral', 'Victory Smite',
                 "Jishnu's Radiance" },
             -- the status bar (job, atk/def, modes and toggles as pills), /meeb bar to toggle; the HUD drops under it
-            DisplayBar = false,
+            DisplayBar = true, -- dev 12-22: on for anyone with no saved choice (char.lua or the bar file wins)
             -- each mode's key (Keybinds) in its pill on the bar, short and smaller (the pill grows for it): F9 in
             -- melee...; /meeb bar keys on|off saves this character's own, which wins
             BarKeys = true,

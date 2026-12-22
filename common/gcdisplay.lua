@@ -1014,6 +1014,21 @@ local function own_row(L)
     -- labelled, so it doesn't read as HP
     put('Atk ', COL_KEY, 13); put(tostring(Attk), COL_HEAD, 0); hold(tostring(Attk), '0000')
     put('Def ', COL_KEY, 8); put(tostring(Def), COL_HEAD, 0); hold(tostring(Def), '0000')
+    -- Edit: the set editor in one click (dev 12-22: nothing else on screen opened it); a drag of the bar from here
+    -- doesn't count (the window moved between press and release)
+    put('Edit', COL_HEAD, 13)
+    local hov = imgui.IsItemHovered()
+    if hov then imgui.SetTooltip('Click: open the set editor (/meeb edit)') end
+    if hov and imgui.IsMouseClicked(0) then B.editAt = { xy(imgui.GetWindowPos()) } end
+    if (B.editAt ~= nil) and not imgui.IsMouseDown(0) then
+        local a, wx, wy = B.editAt, xy(imgui.GetWindowPos())
+        B.editAt = nil
+        if hov and (wx ~= nil) and (a[1] ~= nil) and (math.abs(wx - a[1]) <= 1) and (math.abs(wy - a[2]) <= 1)
+            and (inc ~= nil) and (inc.EditorCommand ~= nil)
+            and not ((inc.Editor ~= nil) and (inc.Editor.IsOpen ~= nil) and inc.Editor.IsOpen()) then
+            inc.EditorCommand()
+        end
+    end
     leadW[''] = lead_end()
     cells(L.lines[1], L.cols, nil, 'me')
 end

@@ -4925,6 +4925,21 @@ function gcinclude.InitStep(tries)
         local again = GcEditReopen
         GcEditReopen = nil
         pcall(gcinclude.EditorCommand, again.set, again.slot)
+    elseif (gState ~= nil) and (gState.PlayerName ~= nil) and (gState.PlayerName ~= '') then
+        -- dev 12-22: a new player on the example (unchanged, or the shared one) gets the set editor once by itself,
+        -- once per character (marker in luashitacast\meebswap\editor-shown\<name>.txt)
+        pcall(function()
+            local dir = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\meebswap\\editor-shown\\'
+            local marker = dir .. gState.PlayerName .. '.txt'
+            if ashita.fs.exists(marker) then return end
+            if not (gcinclude.LoadedFromExamples() or (gcinclude.UnchangedExample() ~= nil)) then return end
+            if not ashita.fs.exists(dir) then ashita.fs.create_directory(dir) end
+            local f = io.open(marker, 'w')
+            if f == nil then return end -- no marker, no auto-open (it would come back every load)
+            f:write(tostring(os.time())); f:close()
+            gcinclude.Say('Your set editor is open: change any slot, then Save. The Edit button on the bar opens it again.')
+            gcinclude.EditorCommand()
+        end)
     end
 end
 

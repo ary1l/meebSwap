@@ -9,7 +9,7 @@ drive that box.
 
 ![Hovered: the other boxes dropped under it (names pixelated)](gcbar.png)
 
-- **Show:** `/meeb bar` (or `DisplayBar = true`). `/meeb hud` turns on the drop (`HUDOwners` boxes at load).
+- **Show:** on by default; `/meeb bar` turns it off or on (saved per character). Its **Edit** opens the set editor. `/meeb hud` turns on the drop (`HUDOwners` boxes at load).
 - **Move:** drag it. `/meeb bar reset` puts it back. **Size:** `/meeb bar scale 0.5`–`3`.
 - **Click** a pill to cycle it. **Right-click** it for its menu: its values (weapon pill: modes and slot picks), its
   **Key**, and:
