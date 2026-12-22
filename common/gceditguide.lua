@@ -135,6 +135,52 @@ return function(o)
         end
     end
 
+    -- After an import (/meeb import, Find my GearSwap files): its notes (the draft's header lines) as a checklist,
+    -- each set it names (-> Name) a button to it, until Done. doc: the editor's document; go / has as DrawOnNow;
+    -- prefs: this file's session memory (prefs.importDone)
+    local imp = { text = nil, lines = nil, empty = 0 }
+    function M.DrawImport(doc, go, has, prefs)
+        local text = (doc ~= nil) and (doc.model ~= nil) and doc.model.text or nil
+        -- only while it is the draft (a proposed file); once saved it is your job file
+        if (type(text) ~= 'string') or (prefs == nil) or prefs.importDone or (doc.sourcePath == nil) then return end
+        if string.sub(text, 1, 17) ~= '-- Imported from ' then return end
+        if imp.text ~= text then
+            imp.text, imp.lines, imp.empty = text, {}, 0
+            local first = true
+            for line in string.gmatch(text, '([^\n]*)\n') do
+                local c = string.match(line, '^%-%-%s?(.*)$')
+                if c == nil then break end
+                if first then first = false -- the "Imported from" line itself
+                elseif not string.match(c, '^imported: add what you need') then imp.lines[#imp.lines + 1] = c end
+            end
+            for _ in string.gmatch(text, '%-%- not in the GearSwap file') do imp.empty = imp.empty + 1 end
+        end
+        imgui.TextColored(palette.blue, 'From your import:')
+        imgui.SameLine()
+        if imgui.SmallButton('Done, hide this##gcimp_done') then prefs.importDone = true end
+        imgui.Indent(12)
+        if imp.empty > 0 then
+            imgui.TextColored(palette.dim, imp.empty .. ' sets your file did not have are empty here: To fill and the '
+                .. 'set list show them.')
+        end
+        for i, l in ipairs(imp.lines) do
+            if i > 12 then imgui.TextColored(palette.dim, '... and ' .. (#imp.lines - 12) .. ' more at the top of the file.') break end
+            imgui.PushTextWrapPos(0)
+            imgui.TextColored(palette.dim, '- ' .. l)
+            imgui.PopTextWrapPos()
+            local shown = 0
+            for name in string.gmatch(l, '%->%s*([%w_\' %-]+)') do
+                name = string.gsub(name, '%s+$', '')
+                if (shown < 6) and has(name) then
+                    shown = shown + 1
+                    imgui.SameLine()
+                    if imgui.SmallButton(name .. '##gcimp_' .. i .. '_' .. shown) then go(name) end
+                end
+            end
+        end
+        imgui.Unindent(12)
+    end
+
     -- the Editor menu: tips back on
     function M.TurnOn()
         off = false

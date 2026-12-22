@@ -3042,6 +3042,8 @@ local function body()
         local okG = pcall(ctx.guide.Compute, open, sel.rules and (ctx.rules ~= nil), dirty_count(), fill_list().n,
             starting, sel.slot, sel.tab)
         if okG then ctx.guide.Draw() end
+        pcall(ctx.guide.DrawImport, editorState.document, function(n) go_to(n) end,
+            function(n) return editorState.document.model.byName[n] ~= nil end, editorState.preferences)
         if not ctx.guide.IsOff() and not editorState.document.inactive then -- the sets your last action put on
             pcall(ctx.guide.DrawOnNow, editorState.profile.job, function(n) go_to(n) end,
                 function(n) return editorState.document.model.byName[n] ~= nil end)
