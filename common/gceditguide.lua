@@ -200,7 +200,8 @@ return function(o)
         RNG = { 'Auto True Shot is on: in the weapon\'s sweet spot your shots wear Midshot_TrueShot (/trueshot off stops '
             .. 'it).', '/shotset picks Double Shot, Triple Shot and Overkill gear.' },
         BRD = { '/forcestring wears Daurdabla for every song. /songlock keeps Main and Sub on for enemy songs.' },
-        THF = { 'TH (Treasure Hunter) is worn on a new target until it is tagged; on THF main, always.' },
+        THF = { 'With /th on, your TH set (Treasure Hunter) stays on the whole time on THF, tagged or not.',
+            'A weapon skill with Sneak Attack or Trick Attack up wears <WS>_SATA, _SA or _TA when you have one.' },
         SMN = { 'The SMN file wears BP_Delay as you use a Blood Pact, then BloodPact (or a set with the pact\'s name) when '
             .. 'the avatar acts.' },
     }
