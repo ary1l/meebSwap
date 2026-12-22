@@ -2619,6 +2619,8 @@ function runtime.NewAuto()
                 end
             end
             if (e.id == 0x0029) then pcall(refused_packet, e.data, e) end
+            -- job extra data (PUP: the automaton's head and frame)
+            if (e.id == 0x0044) and (inc ~= nil) and (inc.OnPupData ~= nil) then pcall(inc.OnPupData, e.data) end
             -- LogoutState
             if (e.id == 0x000B) and (inc ~= nil)
                 and (inc.OnZoneOut ~= nil) then pcall(function() inc.OnZoneOut(struct.unpack('L', e.data,

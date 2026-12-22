@@ -292,6 +292,9 @@ gcinclude.Rolls = T{{'Fighter\'s Roll',5,9}, {'Monk\'s Roll',3,7}, {'Healer\'s R
     {'Companion\'s Roll',2,10},{'Avenger\'s Roll',4,8},} -- {name,lucky,unlucky}
 gcinclude.HardCC = T{'Sleep', 'Petrification', 'Stun', 'Terror', 'Charm'} -- can't act (gcauto, gcaction, WS bailout)
 gcinclude.CORmsg = true
+-- PUP: /pupmode set by itself from the automaton's head and frame (packet 0x0044, job data). Off until tested in
+-- game (dev 12-22): a PUP file turns it on with gcinclude.PupAutoMode = true.
+gcinclude.PupAutoMode = false
 
 gcinclude.DefenseCycle = T{ {'DTset','DT'}, {'MDTset','MDT'}, {'Aminon','Aminon'} }
 
@@ -1938,6 +1941,37 @@ function gcinclude.AutoSwapMode()
     if s.AutoGearOnJob == true then return 'gear' end
     return 'off'
 end
+-- PUP's automaton from packet 0x0044 (job extra data; Windower's packets fields.lua: byte 0x04 job, 0x05 subjob flag,
+-- 0x08 head, 0x09 frame; head = item id - 8192: Harlequin 1 .. Spiritreaver 6, frame 0x20 Harlequin .. 0x23 Stormwaker).
+-- Kept in gcinclude.PupHead / PupFrame; with PupAutoMode on, /pupmode follows them (as a maintained public PUP
+-- GearSwap file's get_pet_mode does, in MeebSwap's four modes).
+local PUP_HEADS = { 'Harlequin', 'Valoredge', 'Sharpshot', 'Stormwaker', 'Soulsoother', 'Spiritreaver' }
+local PUP_FRAMES = { [0x20] = 'Harlequin', [0x21] = 'Valoredge', [0x22] = 'Sharpshot', [0x23] = 'Stormwaker' }
+function gcinclude.PupModeFor(head, frame)
+    if frame == 'Sharpshot' then return 'Ranger' end
+    if frame == 'Valoredge' then return (head == 'Soulsoother') and 'Tank' or 'Melee' end
+    if (head == 'Sharpshot') or (head == 'Stormwaker') or (head == 'Spiritreaver') then return 'Mage' end
+    if frame == 'Harlequin' then return (head == 'Harlequin') and 'Melee' or 'Tank' end
+    if head == 'Valoredge' then return 'Melee' end
+    return 'Mage' -- Stormwaker frame with a Soulsoother or Harlequin head
+end
+function gcinclude.OnPupData(data)
+    if (type(data) ~= 'string') or (#data < 10) then return end
+    if (string.byte(data, 5) ~= 18) or (string.byte(data, 6) ~= 0) then return end -- PUP, main job's packet
+    local head, frame = PUP_HEADS[string.byte(data, 9)], PUP_FRAMES[string.byte(data, 10)]
+    if (head == nil) or (frame == nil) then return end
+    local changed = (head ~= gcinclude.PupHead) or (frame ~= gcinclude.PupFrame)
+    gcinclude.PupHead, gcinclude.PupFrame = head, frame
+    if (gcinclude.PupAutoMode ~= true) or not changed then return end
+    local player = AshitaCore:GetMemoryManager():GetPlayer()
+    if (player == nil) or (player:GetMainJob() ~= 18) then return end
+    local mode = gcinclude.PupModeFor(head, frame)
+    if gcdisplay.GetCycle('PupMode') ~= mode then
+        gcdisplay.SetCycle('PupMode', mode)
+        gcinclude.Say('/pupmode ' .. string.lower(mode) .. ' (' .. head .. ' Head, ' .. frame .. ' Frame).')
+    end
+end
+
 -- Pack: by a Porter Moogle, the gear this job does not use onto your slips. quiet: nothing said away from one.
 function gcinclude.Pack(quiet)
     local ok, why = gcinclude.PackerReady()

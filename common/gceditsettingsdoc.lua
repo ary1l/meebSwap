@@ -134,6 +134,7 @@ local job = {
     { 'SafeAmmo', "Ammo put on when a shot is stopped for blocked ammo (Hauksbok): a name, or by its last word.", "{ Bullet = 'Chrono Bullet', Arrow = 'Chrono Arrow' }" },
     { 'RangeAmmo', "Ammo that fits the ranged weapon. Key: a weapon's name or a kind (Bow, Longbow, Shortbow, Crossbow, Gun, Cannon). Value: one ammo, or { TP = ..., WS = ... } (WS while weaponskilling). A set's own ammo stays when it fits; ammo that doesn't becomes this pick, or isn't sent when there is none.", "{ Gun = { TP = 'Chrono Bullet', WS = 'Living Bullet' }, Crossbow = 'Quelling Bolt' }" },
     { 'CORmsg', 'COR: lucky and unlucky roll number messages.', nil, 'true' },
+    { 'PupAutoMode', 'PUP: /pupmode follows your automaton by itself (head and frame: Valoredge Frame is Melee, with a Soulsoother Head Tank; Sharpshot Frame Ranger; Sharpshot, Stormwaker or Spiritreaver Head Mage). Your own /pupmode still works until the automaton changes.', nil, 'false' },
     { 'LockstyleSet', '/lockstyleset N 4s after load and job change, on this job.', '3', 'the LockstyleSet setting' },
     { 'BluMagPhysical', "BLU: physical Blue Magic (the rules' BluPhysical).", "{ 'Sinker Drill', 'Heavy Strike' }",
         "MeebSwap's list" },
@@ -173,7 +174,7 @@ local limits = {
 
 -- Job-file options the engine reads only on some jobs: shown on others only when the file sets them.
 local jobOnly = {
-    CORmsg = { COR = true },
+    CORmsg = { COR = true }, PupAutoMode = { PUP = true },
     BluMagPhysical = { BLU = true }, BluMagDebuff = { BLU = true }, BluMagStun = { BLU = true },
     BluMagBuff = { BLU = true }, BluMagSkill = { BLU = true }, BluMagCure = { BLU = true },
     BluMagEnmity = { BLU = true }, BluMagTH = { BLU = true },
@@ -210,7 +211,7 @@ local names = {
     AlwaysDualWield = 'Always dual wield', MeleeModes = '/mset modes', RangedModes = '/rset modes', MagicModes = '/magset modes',
     MagicModesKeepWeapons = '/magset keeps weapons', MagicModesOff = 'No /magset on this job', NukeModes = 'Old /nukeset modes',
     ['profile.Packer'] = 'Packer', CureObi = 'Obi on cures', SafeAmmo = 'Ammo when a shot is stopped',
-    RangeAmmo = 'Ammo per ranged weapon or kind', CORmsg = 'Lucky / unlucky roll messages',
+    RangeAmmo = 'Ammo per ranged weapon or kind', CORmsg = 'Lucky / unlucky roll messages', PupAutoMode = 'Pup mode follows the automaton',
 }
 local categories = {
     { 'Common', { 'DTGearHPP', 'RefreshGearMPP', 'RegenGearHPP', 'WeaponTPGuard', 'MoonshadeTP', 'Messages', 'LockstyleSet',
