@@ -3124,6 +3124,7 @@ local function body()
                 imgui.EndPopup()
             end
         end
+        if not editorState.document.inactive then pcall(ctx.guide.DrawJobCard, editorState.profile.job) end
         pcall(ctx.guide.DrawImport, editorState.document, function(n) go_to(n) end,
             function(n) return editorState.document.model.byName[n] ~= nil end, editorState.preferences)
         if not ctx.guide.IsOff() and not editorState.document.inactive then -- the sets your last action put on

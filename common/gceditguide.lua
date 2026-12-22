@@ -184,6 +184,50 @@ return function(o)
         end
     end
 
+    -- Job card (dev 12-22): the first time the editor shows a job for this character, what MeebSwap does by itself
+    -- on that job (from docs/commands.md), until Got it; gcedit-jobcards.txt in the character's folder lists the
+    -- jobs done
+    local JOB_CARD = {
+        BST = { 'Call Beast and Bestial Loyalty: MeebSwap puts a carried jug in Ammo for that use only (/jug picks '
+            .. 'which). Reward gets your best carried pet food the same way.',
+            'Ready moves wear PetAction, then Ready_Physical, Ready_Magic (+ Ready_Debuff), Ready_PhysicalDebuff or '
+            .. 'Ready_MultiHit by the move, then a set with the move\'s own name. They are under the Pet heading.' },
+        PUP = { '/pupmode picks your pet sets\' version. /pupmode auto makes it follow the automaton\'s head and frame '
+            .. '(off until you turn it on).' },
+        COR = { 'Quick Draw wears your Quick Draw gear; /qdset tp adds Quick Draw_TP on all but Light and Dark Shot.',
+            'Auto True Shot is on: in the weapon\'s sweet spot your shots wear Midshot_TrueShot (/trueshot off stops '
+            .. 'it). /shotset picks Double and Triple Shot gear.' },
+        RNG = { 'Auto True Shot is on: in the weapon\'s sweet spot your shots wear Midshot_TrueShot (/trueshot off stops '
+            .. 'it).', '/shotset picks Double Shot, Triple Shot and Overkill gear.' },
+        BRD = { '/forcestring wears Daurdabla for every song. /songlock keeps Main and Sub on for enemy songs.' },
+        THF = { 'TH (Treasure Hunter) is worn on a new target until it is tagged; on THF main, always.' },
+        SMN = { 'The SMN file wears BP_Delay as you use a Blood Pact, then BloodPact (or a set with the pact\'s name) when '
+            .. 'the avatar acts.' },
+    }
+    local cards = nil -- jobs done, read once
+    local function cards_file()
+        local d = o.char_dir()
+        return (d ~= nil) and (d .. 'gcedit-jobcards.txt') or nil
+    end
+    function M.DrawJobCard(job)
+        if (job == nil) or (JOB_CARD[job] == nil) then return end
+        if cards == nil then
+            local f = cards_file()
+            cards = (f ~= nil) and (o.read(f) or '') or nil
+        end
+        if (cards == nil) or string.find('\n' .. cards, '\n' .. job .. '\n', 1, true) then return end
+        imgui.TextColored(palette.blue, 'On ' .. job .. ', MeebSwap does this by itself:')
+        for _, line in ipairs(JOB_CARD[job]) do
+            imgui.TextWrapped('- ' .. line)
+        end
+        if imgui.SmallButton('Got it##gcjobcard') then
+            cards = cards .. job .. '\n'
+            local f = cards_file()
+            if f ~= nil then pcall(o.write, f, cards) end
+        end
+        imgui.Separator()
+    end
+
     -- After an import (/meeb import, Find my GearSwap files): its notes (the draft's header lines) as a checklist,
     -- each set it names (-> Name) a button to it, until Done. doc: the editor's document; go / has as DrawOnNow;
     -- prefs: this file's session memory (prefs.importDone)
