@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Set editor, a set's More menu: "Copy set as text" puts its gear on the clipboard (as a job file has it) to send a friend; "Paste gear from text..." opens a box to paste a set into the open set, MeebSwap / LuAshitacast or GearSwap text (`sets.engaged = { head=... }` works too). Unsaved until Save; gear you don't own shows in To fill. (untested)
 - Set editor: an "On now" line under Next: shows the sets your last action put on, in order (Engaged: Tp_Default, Tp_Acc...; a weapon skill: its sets), with how long ago; click one to open it. Hidden with the tips. (untested)
 - Set editor: "Check my file" beside the set list's filters lists what needs a look, in plain words and grouped: an empty Idle / Tp_Default / Ws_Default, gear you don't own, gear in a bag sets can't use (safe, storage, satchel...), set names that read like typos, sets nothing puts on. Each line has Go there (the set, and the slot when it's one piece). (untested)
 - Set editor, set list: the main sets say when they're on in a word beside their name (Idle standing, Tp_Default fighting, Ws_Default weapon skills, Precast fast cast, Midcast casting, Dt with /dt, Movement running, PetAction pet moves, Idle_Pet, Preshot snapshot, Midshot ranged shots). (untested)

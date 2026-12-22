@@ -839,6 +839,9 @@ ctx.set_tip = ctx.set_tip or set_tip
 ctx.guide = gFunc.LoadFile('common\\gceditguide.lua')({ imgui = imgui, palette = palette, ctx = ctx,
     state = function() return editorState end, read = read_file,
     write = function(path, text) return fileWriter.Write(path, text) end, char_dir = char_dir })
+-- Copy set as text / Paste gear from text (common/gceditshare.lua; dev 12-22)
+ctx.share = gFunc.LoadFile('common\\gceditshare.lua')({ imgui = imgui, palette = palette, ctx = ctx, current = current,
+    edit = edit, SCREEN = SCREEN, setFile = setFile, feedback = feedback })
 
 local function unsaved_set_count()
     local cache, document = editorState.cache, editorState.document
@@ -3312,7 +3315,7 @@ local function body()
         imgui.OpenPopup('##gcedit_copy')
         editorState.ui.openSetChooser = nil
     end
-    if set then draw_copy_popup(set) end
+    if set then draw_copy_popup(set); pcall(ctx.share.Draw, set) end
     draw_context_menu()
     draw_delete_confirmation()
     m_gceditrelated.draw_weapon_sets()

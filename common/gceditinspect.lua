@@ -1760,6 +1760,17 @@ local function draw_set(set)
             set_tip('The layered sets this one can have (Midshot_<gun>, Tp_Acc, Cure_Self, Idle_Refresh...), each '
                 .. 'named and checked: tick, Make. Or an ending of your own.')
         end
+        if (set.code == nil) and not set.extra then
+            if item('Copy set as text##gcshare_copy') and (ctx.share ~= nil) then ctx.share.Copy(set) end
+            if imgui.IsItemHovered() then
+                set_tip('The set\'s gear as text on the clipboard, to send a friend. Their Paste gear puts it in a set.')
+            end
+            if item('Paste gear from text...##gcshare_paste') and (ctx.share ~= nil) then ctx.share.Request(set) end
+            if imgui.IsItemHovered() then
+                set_tip('Put gear a friend sent as text into this set: MeebSwap / LuAshitacast or GearSwap text. '
+                    .. 'Unsaved until Save.')
+            end
+        end
         if item('Compare...##gcedit') then
             editorState.ui.copyFind[1], editorState.ui.pickMode = '', 'compare'
             editorState.ui.openSetChooser = true
