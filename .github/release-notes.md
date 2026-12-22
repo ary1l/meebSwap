@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Set editor: "Undo last save" for 10 minutes after a Save (while nothing new is unsaved): after a Yes, it puts the job file back as it was before that save, from the backup the save made, and reloads it. The file as it was is kept as a backup too. (untested)
 - Set editor: a quick tour, three steps on the Next: line, each pulsing its pane (your sets on the left, the slots in the middle, the gear on the right and Save + reload), with Next and Skip tour. It runs once per character on a new job file (when Getting started shows); the Editor menu's "Quick tour" runs it again any time. (untested)
 - Set editor, an imported draft (/meeb import, Find my GearSwap files): "From your import:" at the top lists what the import renamed, merged or left out, how many sets your file didn't have, and a button to each set it names, until "Done, hide this". (untested)
 - Set editor, a set's More menu: "Copy set as text" puts its gear on the clipboard (as a job file has it) to send a friend; "Paste gear from text..." opens a box to paste a set into the open set, MeebSwap / LuAshitacast or GearSwap text (`sets.engaged = { head=... }` works too). Unsaved until Save; gear you don't own shows in To fill. (untested)

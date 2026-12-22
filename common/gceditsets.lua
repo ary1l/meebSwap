@@ -457,6 +457,9 @@ local function save()
             true
         return
     end
+    -- Undo last save (dev 12-22): this save's backup, kept a few minutes for one click back (a global: it outlives
+    -- the reload that follows)
+    if backup then GcEditLastSave = { path = editorState.document.path, backup = backup, at = os.time() } end
     -- Retention runs only after the checked destination write succeeds. Never
     -- delete a host/addset backup, another job's backup, or this save's backup.
     local cleanupError

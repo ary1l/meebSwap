@@ -3045,6 +3045,34 @@ local function body()
         local okG = pcall(ctx.guide.Compute, open, sel.rules and (ctx.rules ~= nil), dirty_count(), fill_list().n,
             starting, sel.slot, sel.tab)
         if okG then ctx.guide.Draw() end
+        -- Undo last save: for 10 minutes after a save, while nothing new is unsaved (dev 12-22)
+        local ls = GcEditLastSave
+        if (ls ~= nil) and (fileWriter.FileKey(ls.path) == fileWriter.FileKey(editorState.document.path or ''))
+            and ((os.time() - (ls.at or 0)) < 600) and (dirty_count() == 0) and not editorState.ui.saving then
+            imgui.TextColored(palette.dim, 'Saved at ' .. os.date('%H:%M', ls.at) .. '.')
+            imgui.SameLine()
+            if imgui.SmallButton('Undo last save##gcundo_save') then imgui.OpenPopup('##gcundo_save_ask') end
+            if imgui.IsItemHovered() then
+                set_tip('Puts ' .. tostring(editorState.document.file) .. ' back as it was before that save (the '
+                    .. 'backup it made), and reloads it. The file as it is now is kept as a backup too.')
+            end
+            if imgui.BeginPopup('##gcundo_save_ask') then
+                imgui.TextUnformatted('Put ' .. tostring(editorState.document.file) .. ' back as it was before '
+                    .. os.date('%H:%M', ls.at) .. '?')
+                if imgui.Button('Yes, undo the save##gcundo_yes') then
+                    local text = read_file(ls.backup)
+                    if text == nil then
+                        feedback('The backup from that save is gone: MeebSwap settings > Backups has the others.')
+                    elseif ctx.restore_backup({ text = text, when = os.date('%H:%M', ls.at) }) then
+                        GcEditLastSave = nil
+                    end
+                    imgui.CloseCurrentPopup()
+                end
+                imgui.SameLine()
+                if imgui.Button('No##gcundo_no') then imgui.CloseCurrentPopup() end
+                imgui.EndPopup()
+            end
+        end
         pcall(ctx.guide.DrawImport, editorState.document, function(n) go_to(n) end,
             function(n) return editorState.document.model.byName[n] ~= nil end, editorState.preferences)
         if not ctx.guide.IsOff() and not editorState.document.inactive then -- the sets your last action put on
