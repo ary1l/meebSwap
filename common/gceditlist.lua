@@ -1166,7 +1166,7 @@ local function draw_sets()
     end
     -- Simple view (dev 12-22): only the main headings, on a new job file until turned off; Show everything
     local prefs = editorState.preferences or {}
-    if prefs.simple == nil then prefs.simple = (prefs.start ~= 'off') end
+    if (prefs.simple == nil) and (prefs.start ~= nil) then prefs.simple = (prefs.start == 'on') end -- (Getting started decides: new file)
     editorPanels.SameLineIfFits(imgui, 120)
     if imgui.SmallButton((prefs.simple and 'Show everything' or 'Simple view') .. '##set_simple') then
         prefs.simple = not prefs.simple
