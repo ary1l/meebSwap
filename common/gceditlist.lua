@@ -1118,7 +1118,41 @@ local function draw_sets()
     end
     imgui.InputTextWithHint('##gcedit_find', 'Idle, Nyame...', editorState.ui.find, 48)
     imgui.PopItemWidth()
-    if imgui.IsItemHovered() then set_tip('A set\'s name, or an item: every set that wears it (as edited).') end
+    if imgui.IsItemHovered() then
+        set_tip('A set\'s name, or an item: every set that wears it (as edited). Commands and settings that match show '
+            .. 'under it.')
+    end
+    -- Find anything (dev 12-22): what's typed also finds MeebSwap's commands (/meeb help's rows) and its settings
+    local typedFind = editorState.ui.find[1] or ''
+    if #typedFind >= 2 then
+        local cache = editorState.cache
+        if cache.findAlsoKey ~= typedFind then
+            cache.findAlsoKey, cache.findAlso = typedFind, {}
+            local okH, rows = pcall(gcinclude.HelpRows)
+            local low = string.lower(typedFind)
+            for _, r in ipairs(okH and rows or {}) do
+                if string.find(string.lower(r[1] .. ' ' .. r[2]), low, 1, true) then
+                    cache.findAlso[#cache.findAlso + 1] = r
+                end
+            end
+        end
+        imgui.TextColored(palette.dim, 'Also:')
+        imgui.SameLine()
+        if imgui.SmallButton('Settings with "' .. typedFind .. '"##set_findsettings') then
+            editorState.ui.settingsOpen, editorState.ui.settingsFind = { true }, { typedFind }
+        end
+        if imgui.IsItemHovered() then set_tip('Opens MeebSwap settings, searched for this.') end
+        for i, r in ipairs(cache.findAlso) do
+            if i > 4 then
+                imgui.SameLine()
+                imgui.TextColored(palette.dim, '+' .. (#cache.findAlso - 4) .. ' in /meeb help')
+                break
+            end
+            editorPanels.SameLineIfFits(imgui, 80)
+            if imgui.SmallButton('Command: ' .. r[1] .. '##set_findcmd' .. i) then pcall(gcinclude.Say, r[1] .. ': ' .. r[2]) end
+            if imgui.IsItemHovered() then set_tip(r[2] .. '\n\n(Click: this line in chat.)') end
+        end
+    end
     local unsaved = unsaved_set_count()
     if unsaved > 0 or editorState.ui.editedOnly[1] then
         chip('Unsaved ' .. unsaved .. '##set_unsaved', editorState.ui.editedOnly, palette.warn)
