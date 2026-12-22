@@ -731,6 +731,19 @@ local function draw_wm_mode()
         -- a name typed in + New set (Weapon_Mpu: Mpu), else empty
         ui.newWm, ui.newWmWorn = { (type(ui.requestNewWm) == 'string') and ui.requestNewWm or '' }, { true }
         ui.requestNewWm = nil
+        -- nothing typed: the main hand's name, one word (Naegling; Mpu Gandring: Mpu, else MpuGandring), when free
+        if ui.newWm[1] == '' then
+            local ok, eq = pcall(gData.GetEquipment)
+            local main = ok and (type(eq) == 'table') and eq.Main or nil
+            local held = (type(main) == 'table') and main.Name or nil
+            if type(held) == 'string' then
+                local first = string.gsub(string.match(held, '^(%S+)') or '', '[^%w]', '')
+                local whole = string.gsub(held, '[^%w]', '')
+                for _, c in ipairs({ first, whole }) do
+                    if string.match(c, '^%a') and (wm_name_problem(c) == nil) then ui.newWm[1] = c break end
+                end
+            end
+        end
         imgui.OpenPopup('##gcedit_newwm')
     end
     if not imgui.BeginPopup('##gcedit_newwm') then return end
@@ -772,6 +785,18 @@ local function draw_mset_mode()
     imgui.PushItemWidth(260)
     imgui.InputTextWithHint('##gcedit_msetname', 'Name: Hybrid, MidAcc...', ui.newMode, 24)
     imgui.PopItemWidth()
+    -- the usual names as one click each (the ones the file has already are left off)
+    do
+        local have, shownAny = {}, false
+        for _, m in ipairs(melee_modes()) do have[string.lower(m)] = true end
+        for _, c in ipairs({ 'Acc', 'MidAcc', 'HighAcc', 'Hybrid', 'DT', 'SubtleBlow', 'Refresh' }) do
+            if not have[string.lower(c)] then
+                if shownAny then imgui.SameLine() end
+                shownAny = true
+                if imgui.SmallButton(c .. '##gcedit_msetchip') then ui.newMode[1] = c end
+            end
+        end
+    end
     local name = string.match(ui.newMode[1] or '', '^%s*(.-)%s*$')
     local clash = false
     for _, m in ipairs(melee_modes()) do
