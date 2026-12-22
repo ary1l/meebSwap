@@ -615,7 +615,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         if target == 'job' then
             files.StageJob('settings.' .. key, value, tMeta)
             feedback('"' .. nice(key) .. '"' .. ((value == files.REMOVE) and ' taken out of ' or ' set in ') .. job_name()
-                .. ': Save writes it.')
+                .. ': press Save + reload (top of this window) to use it.')
             ui.settingsEdit[key] = nil
             return true
         end
@@ -626,8 +626,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local ok, err = files.Write(target, changes)
         if ok then
             feedback('"' .. nice(key) .. '"' .. ((value == files.REMOVE) and ' cleared' or ' saved') .. ' in '
-                .. target_name(target) .. ': press Reload now (top of this window) to use it.')
-            ui.settingsReload = true -- the Reload now button
+                .. target_name(target) .. ': press Save + reload (top of this window) to use it.')
+            ui.settingsReload = true -- the settings window's Save + reload
         else
             feedback('"' .. nice(key) .. '" not saved: ' .. tostring(err) .. '.')
         end
@@ -1849,29 +1849,30 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
         -- edits waiting (here or in the sets): the editor's Save + reload, here too, in the save colour of any theme,
         -- so the way to save is in this window and not only behind it
+        -- One way to put changes to use (dev 12-22): whatever waits, this job's (written by Save) or a setting
+        -- saved for all jobs / everyone (used after a reload), one "Save + reload" button here does it
         local waiting = tonumber(ui.unsaved) or 0
-        if waiting > 0 then
+        if (waiting > 0) or ui.settingsReload then
             imgui.SameLine(0, 16)
-            imgui.TextColored(palette.warn, (waiting == 1) and '1 unsaved edit' or (waiting .. ' unsaved edits'))
+            local parts = {}
+            if waiting > 0 then parts[#parts + 1] = (waiting == 1) and '1 change to save' or (waiting .. ' changes to save') end
+            if ui.settingsReload then parts[#parts + 1] = 'settings to load' end
+            imgui.TextColored(palette.warn, table.concat(parts, ', ') .. ':')
             imgui.SameLine()
-            local label = editorState.document.inactive and 'Save file' or 'Save + reload'
-            if W.Button(label .. '##set_save', 'primary', true, ui.saving == true) then ui.openSave = true end
-            if imgui.IsItemHovered() then
-                set_tip('Shows what changes first, then writes ' .. job_name() .. ' and reloads it in game (the same as '
-                    .. 'Save + reload at the editor\'s top right). Ctrl+S in the app.')
-            end
-        end
-        -- a setting saved in char.lua / the shared file is used after a reload: one button for it, not a typed command
-        if ui.settingsReload then
-            imgui.SameLine(0, 16)
-            imgui.TextColored(palette.warn, 'Saved:')
-            imgui.SameLine()
-            if W.Button('Reload now##set_reload', 'primary', true, false) then
+            local label = (waiting > 0) and editorState.document.inactive and 'Save file' or 'Save + reload'
+            if W.Button(label .. '##set_save', 'primary', true, ui.saving == true) then
+                if waiting > 0 then
+                    ui.openSave = true -- its reload also loads the saved settings
+                else
+                    AshitaCore:GetChatManager():QueueCommand(1, '/lac reload')
+                end
                 ui.settingsReload = nil
-                AshitaCore:GetChatManager():QueueCommand(1, '/lac reload')
             end
             if imgui.IsItemHovered() then
-                set_tip('Puts the settings you saved to use now (/lac reload). Unsaved set edits are kept and put back.')
+                set_tip((waiting > 0) and ('Shows what changes first, then writes ' .. job_name() .. ' and reloads it '
+                    .. 'in game, which also puts settings you saved to use (the same as Save + reload at the editor\'s '
+                    .. 'top right).') or 'Puts the settings you saved to use now (a reload). Unsaved set edits are '
+                    .. 'kept and put back.')
             end
         end
         -- Applies to: one switch, the names in it
