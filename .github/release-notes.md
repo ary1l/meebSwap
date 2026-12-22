@@ -25,6 +25,7 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- Chat lines in plain words with what to do: no ranged modes / no weapon modes say where in the editor to add them, a skipped or misplaced rule points to the Rules page and the fix, and a part that failed to load says to copy MeebSwap's common folder again. (untested)
 - `/meeb import`: a set named after a spell, ability or weapon skill with a typo or other spelling (`Eviceration`, `Ragin Axe`, `HealingBreath`, `Chant Du Cygne`) gets the game's name (`Evisceration`, `Raging Axe`, `Healing Breath`...), so it is worn; only when one game name is that close, never a name MeebSwap itself uses. Listed in the draft's notes. (untested)
 - Set editor, Getting started on the example file: "Coming from GearSwap? Import my GearSwap file" under its first step. (untested)
 - `/meeb import` of Mirdain's files (checked on all 22 of its sample jobs): BST's `Pet_Midcast.TP` / `.MAB` / `.MACC` / `.Multi` become `Ready_Physical` / `Ready_Magic` / `Ready_Debuff` / `Ready_MultiHit` (they were sets named TP, MAB, MACC and Multi that nothing wears); its base tables that are only copied into other sets (`WS.MAB`, `Midcast.MAB`, `QuickDraw.ACC` / `.DMG` / `.STP`, DRG's `Pet_Midcast.Breath`) and the example `Pet_Midcast['TP Drainkiss']` are left out with a note instead of landing as dead sets. Selindrile's and the maintained fork's files import as before. (untested in game)

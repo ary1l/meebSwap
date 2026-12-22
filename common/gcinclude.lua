@@ -180,7 +180,7 @@ if (hudOk == true) and (type(hudModule) == 'table') then
     gchud = hudModule
 else
     gchud = nil
-    gcinclude.Err('HUD disabled: gchud.lua failed to load.')
+    gcinclude.Err('HUD disabled: gchud.lua failed to load (copy MeebSwap\'s common folder again).')
 end
 local moveOk, moveModule = pcall(gFunc.LoadFile, 'common\\gcmove.lua') -- moving gear between bags (/meeb move, /meeb edit)
 if (moveOk == true) and (type(moveModule) == 'table') then
@@ -188,7 +188,7 @@ if (moveOk == true) and (type(moveModule) == 'table') then
     gcmove.SetEngine(gcinclude)
 else
     gcmove = nil
-    gcinclude.Err('Bag moves disabled: gcmove.lua failed to load: ' .. tostring(moveModule))
+    gcinclude.Err('Bag moves disabled: gcmove.lua failed to load (copy MeebSwap\'s common folder again): ' .. tostring(moveModule))
 end
 local linkOk, linkModule = pcall(gFunc.LoadFile, 'common\\gclink.lua') -- /meeb app: the companion app's link
 if (linkOk == true) and (type(linkModule) == 'table') then
@@ -196,7 +196,7 @@ if (linkOk == true) and (type(linkModule) == 'table') then
     gclink.SetEngine(gcinclude)
 else
     gclink = nil
-    gcinclude.Err('Companion link disabled: gclink.lua failed to load: ' .. tostring(linkModule))
+    gcinclude.Err('Companion link disabled: gclink.lua failed to load (copy MeebSwap\'s common folder again): ' .. tostring(linkModule))
 end
 -- Get gear / Pack (no Packer plugin or Porter addon: MeebSwap's own, gcmoogle.lua): gcinclude.GetGear, gcinclude.Pack
 local moogleOk, moogleModule = pcall(gFunc.LoadFile, 'common\\gcmoogle.lua')
@@ -204,14 +204,14 @@ if (moogleOk == true) and (type(moogleModule) == 'table') then
     gcmoogle = moogleModule
 else
     gcmoogle = nil
-    gcinclude.Err('Get gear / Pack disabled: gcmoogle.lua failed to load: ' .. tostring(moogleModule))
+    gcinclude.Err('Get gear / Pack disabled: gcmoogle.lua failed to load (copy MeebSwap\'s common folder again): ' .. tostring(moogleModule))
 end
 local gearOk, gearModule = pcall(gFunc.LoadFile, 'common\\gcgear.lua') -- /meeb grid, the worn-gear grid
 if (gearOk == true) and (type(gearModule) == 'table') then
     gcgear = gearModule
 else
     gcgear = nil
-    gcinclude.Err('Gear grid (/meeb grid) disabled: gcgear.lua failed to load: ' .. tostring(gearModule))
+    gcinclude.Err('Gear grid (/meeb grid) disabled: gcgear.lua failed to load (copy MeebSwap\'s common folder again): ' .. tostring(gearModule))
 end
 
 -- MeebSwap's own commands: /meeb <word> or /mb <word> (/meeb edit, /mb grid); /mbu <item> uses an enchanted item.
@@ -1368,11 +1368,11 @@ end
 function gcinclude.CompileRules()
     local compiled, problems = gcrules.Compile(gcinclude.Rules)
     gcinclude.RulesCompiled, gcinclude.RuleProblems = compiled, problems
-    for _, p in ipairs(problems) do gcinclude.Err('gcinclude.Rules, ' .. p .. ': left out.') end
+    for _, p in ipairs(problems) do gcinclude.Err('A rule was skipped (' .. p .. '): fix it on the Rules page of /meeb edit.') end
     for _, m in ipairs(missing_spots(compiled)) do
-        gcinclude.Err('gcinclude.Rules: ' .. m.n .. ((m.n == 1) and ' rule goes' or ' rules go') .. " on at code spot '"
-            .. m.spot .. "', but the job file has no gcinclude.RulesAt('" .. m.spot .. "') line: "
-            .. ((m.n == 1) and 'it never goes' or 'they never go') .. ' on. /meeb edit, Rules: Edit, More, Use a layer instead.')
+        gcinclude.Err(m.n .. ((m.n == 1) and ' rule never goes' or ' rules never go') .. " on: the job file has no "
+            .. "spot for them ('" .. m.spot .. "'). Fix: /meeb edit, Rules page, Edit the rule, More options, Use a layer "
+            .. 'instead.')
     end
 end
 function gcinclude.HasRules(phase) return gcrules.Count(gcinclude.RulesCompiled, phase) > 0 end
@@ -1866,7 +1866,7 @@ local function moogle_runner()
         local slipsOk, slips = pcall(gFunc.LoadFile, 'common\\gcslips.lua')
         local augOk, aug = pcall(gFunc.LoadFile, 'common\\gcaugments.lua')
         if (slipsOk ~= true) or (type(slips) ~= 'table') then
-            gcinclude.Err('Get gear / Pack: gcslips.lua failed to load: ' .. tostring(slips))
+            gcinclude.Err('Get gear / Pack: gcslips.lua failed to load (copy MeebSwap\'s common folder again): ' .. tostring(slips))
             return nil
         end
         moogleRunner = gcmoogle.Install(gcinclude, gcmove, slips, ((augOk == true) and (type(aug) == 'table')) and aug or nil,
@@ -3447,7 +3447,7 @@ function gcinclude.AutoSwapCommand(word)
     elseif (word == 'off') or (word == 'gear') then pick = word
     else gcinclude.Err('/meeb swap auto [on|off|gear]'); return false end
     local okF, files = pcall(key_files)
-    if not okF then gcinclude.Err('/meeb swap auto: the settings writer failed to load: ' .. tostring(files)); return false end
+    if not okF then gcinclude.Err('/meeb swap auto: the settings writer failed to load (copy MeebSwap\'s common folder again): ' .. tostring(files)); return false end
     local ok, err = files.Write('own', { AutoSwapOnJob = pick, AutoGearOnJob = files.REMOVE, AutoPackOnJob = files.REMOVE })
     if not ok then gcinclude.Err('/meeb swap auto: not saved: ' .. tostring(err)); return false end
     gcinclude.Say('Swap on job change (this character): ' .. ((pick == 'off') and 'off'
@@ -3797,7 +3797,7 @@ function gcinclude.Help(arg)
         if (helpWindow == nil) then
             local ok, mod = pcall(gFunc.LoadFile, 'common\\gchelp.lua')
             helpWindow = (ok and (type(mod) == 'table')) and mod or false
-            if not helpWindow then gcinclude.Err('/meeb help: common\\gchelp.lua failed to load: ' .. tostring(mod)) end
+            if not helpWindow then gcinclude.Err('/meeb help: common\\gchelp.lua failed to load (copy MeebSwap\'s common folder again): ' .. tostring(mod)) end
         end
         if helpWindow then
             if helpWindow.IsOpen() then helpWindow.Stop() else helpWindow.Open(gcinclude) end
@@ -4671,7 +4671,7 @@ local function loadEditor()
     if (gcinclude.Editor == nil) then
         local ok, mod = pcall(gFunc.LoadFile, 'common\\gcedit.lua')
         if not ok or (type(mod) ~= 'table') then
-            gcinclude.Err('/meeb edit: common\\gcedit.lua failed to load: ' .. tostring(mod)) return false
+            gcinclude.Err('/meeb edit: common\\gcedit.lua failed to load (copy MeebSwap\'s common folder again): ' .. tostring(mod)) return false
         end
         gcinclude.Editor = mod
     end
@@ -4683,7 +4683,7 @@ function gcinclude.BugCommand()
     if not loadEditor() then return end
     if gcinclude.Bug == nil then
         local ok, bug = pcall(gFunc.LoadFile, 'common\\gcbug.lua')
-        if not ok or (type(bug) ~= 'table') then gcinclude.Err('/meeb bug: common\\gcbug.lua failed to load: ' .. tostring(bug)) return end
+        if not ok or (type(bug) ~= 'table') then gcinclude.Err('/meeb bug: common\\gcbug.lua failed to load (copy MeebSwap\'s common folder again): ' .. tostring(bug)) return end
         gcinclude.Bug = bug
     end
     gcinclude.Editor.Bug(gcinclude, gcinclude.Bug)

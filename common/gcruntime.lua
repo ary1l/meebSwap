@@ -518,7 +518,7 @@ do
                 status = gcdisplay.GetCycle('WsSet')
             elseif args[1] == 'rset' then
                 if (gcdisplay.GetCycleValues('RangedSet') == nil) then
-                    gcinclude.Err('no ranged modes: add gcinclude.RangedModes = { \'Acc\' } to the job file')
+                    gcinclude.Err('No ranged modes yet: add them in /meeb edit, MeebSwap settings, This job, Ranged modes.')
                     return
                 end
                 gcinclude.PickCycle('RangedSet', args[2])
@@ -1202,7 +1202,7 @@ do
             local arg = (#words > 0) and table.concat(words, ' ') or nil
             local list = gcinclude.WeaponCycleList(cname)
             if (cname == 'Weapons') and ((type(list) ~= 'table') or (#list == 0)) then
-                gcinclude.Err('No weapon modes: add Weapon_<Name> sets and gcinclude.WeaponModes (/meeb edit + New set does both)')
+                gcinclude.Err('No weapon modes yet: in /meeb edit, + /wm mode (WEAPONS heading) makes one from the weapons you hold.')
                 return
             end
             local before = gcinclude.WeaponLayerKey()
