@@ -1,0 +1,93 @@
+-- common/gceditguide.lua: the set editor's "Next:" line (dev 12-22: new players don't know where to click next).
+-- One plain step at a time, worked out from what the editor shows (no set open, an empty set, unsaved edits, slots
+-- left to fill), with a soft pulsing frame on the place to click. The layout itself does not change. "Hide tips"
+-- turns it off for the character (gcedit-hints-off.txt in the character's folder); Getting started, when shown,
+-- covers the first steps and this line waits for it.
+-- o: { imgui, palette, state (returns the editor's state), ctx, read, write, char_dir }
+return function(o)
+    local imgui, palette, ctx = o.imgui, o.palette, o.ctx
+    local M = { target = nil, text = nil }
+    local off = nil -- nil: not read yet
+
+    local function hidden_file()
+        local d = o.char_dir()
+        return (d ~= nil) and (d .. 'gcedit-hints-off.txt') or nil
+    end
+    local function is_off()
+        if off == nil then
+            local f = hidden_file()
+            off = (f ~= nil) and (o.read(f) ~= nil) or false
+        end
+        return off
+    end
+
+    -- the step for now. set: the open set (nil: none); rules: the Rules page is open; unsaved: edits not saved;
+    -- fill: slots To fill lists; starting: Getting started is shown
+    function M.Compute(set, rules, unsaved, fill, starting)
+        M.target, M.text = nil, nil
+        if is_off() or ((o.state() or {}).ui or {}).saving then return end
+        if rules then
+            M.target, M.text = nil, 'Rules: + New rule (or a start beside it), pick when and what it wears, Save rule. '
+                .. '"<  SETS" goes back to your sets.'
+        elseif (unsaved or 0) > 0 then
+            M.target, M.text = 'save', 'Your changes are not in use yet: press Save + reload (top right) when done. '
+                .. 'It shows what changes first.'
+        elseif starting then
+            return -- Getting started has the steps
+        elseif set == nil then
+            M.target, M.text = 'sets', 'Click a set in the list on the left to open it. Idle (standing still) and '
+                .. 'Tp_Default (fighting) are good first ones.'
+        elseif next(set.slots or {}) == nil then
+            M.target, M.text = 'slots', 'This set is empty: click a slot square to pick its gear from your bags, or '
+                .. 'More > Use worn to copy what you are wearing now.'
+        elseif (fill or 0) > 0 then
+            M.target, M.text = 'fill', fill .. ' slot' .. ((fill == 1) and '' or 's') .. ' still need gear: the '
+                .. 'To fill tab on the right lists them, one click each.'
+        else
+            M.target, M.text = 'sets', 'Click another set on the left, or a slot here to change its gear. "What goes '
+                .. 'on" on the right shows when this set is worn.'
+        end
+    end
+
+    -- the line itself, with its Hide tips button
+    function M.Draw()
+        if M.text == nil then return end
+        imgui.TextColored(palette.blue, 'Next:')
+        imgui.SameLine()
+        imgui.PushTextWrapPos(math.max(200, (imgui.GetWindowWidth() or 600) - 110))
+        imgui.TextUnformatted(M.text)
+        imgui.PopTextWrapPos()
+        imgui.SameLine()
+        if imgui.SmallButton('Hide tips##gcguide_off') then
+            off = true
+            local f = hidden_file()
+            if f ~= nil then o.write(f, 'hidden\n') end
+            if ctx.feedback ~= nil then ctx.feedback('Tips hidden. The Editor menu (top right) brings them back.') end
+        end
+    end
+
+    -- a pulsing frame around the item just drawn, when it is where the step says to click
+    function M.Mark(id)
+        if (M.target ~= id) or (imgui.GetItemRectMin == nil) or (imgui.GetColorU32 == nil) then return end
+        local xy = ctx.xy
+        local x1, y1 = xy(imgui.GetItemRectMin())
+        local x2, y2 = xy(imgui.GetItemRectMax())
+        if (x1 == nil) or (x2 == nil) then return end
+        local dl = (imgui.GetForegroundDrawList ~= nil) and imgui.GetForegroundDrawList()
+            or ((imgui.GetWindowDrawList ~= nil) and imgui.GetWindowDrawList()) or nil
+        if (dl == nil) or (type(dl) == 'boolean') then return end
+        local a = 0.45 + 0.4 * math.sin(os.clock() * 4)
+        local c = palette.blue or { 0.4, 0.7, 1, 1 }
+        dl:AddRect({ x1 - 3, y1 - 3 }, { x2 + 3, y2 + 3 }, imgui.GetColorU32({ c[1], c[2], c[3], a }), 6, 0, 2.5)
+    end
+
+    -- the Editor menu: tips back on
+    function M.TurnOn()
+        off = false
+        local f = hidden_file()
+        if f ~= nil then os.remove(f) end
+    end
+    function M.IsOff() return is_off() end
+
+    return M
+end

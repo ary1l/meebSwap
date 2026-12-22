@@ -833,6 +833,11 @@ local function dirty_count()
 end
 
 ctx.dirty_count = dirty_count -- Get gear / Pack ask to save first (gceditinspect)
+-- the "Next:" line and the pulse on where to click (common/gceditguide.lua; dev 12-22)
+ctx.feedback = ctx.feedback or feedback
+ctx.guide = gFunc.LoadFile('common\\gceditguide.lua')({ imgui = imgui, palette = palette, ctx = ctx,
+    state = function() return editorState end, read = read_file,
+    write = function(path, text) return fileWriter.Write(path, text) end, char_dir = char_dir })
 
 local function unsaved_set_count()
     local cache, document = editorState.cache, editorState.document
@@ -2916,6 +2921,10 @@ local function body()
         imgui.Spacing()
         theme_menu()
         imgui.Separator()
+        if ctx.guide.IsOff() then
+            if imgui.SmallButton('Show tips again##gct_tips') then ctx.guide.TurnOn() end
+            if imgui.IsItemHovered() then set_tip('The "Next:" line under the top bar: what to click next.') end
+        end
         imgui.TextColored(palette.dim, 'MeebSwap ' .. shown_version())
         imgui.EndPopup()
     end
@@ -2965,6 +2974,7 @@ local function body()
     if imgui.Button(editorState.document.inactive and 'Save file##gcedit' or 'Save + reload##gcedit') and canSave then
         imgui.OpenPopup('##save_preview')
     end
+    ctx.guide.Mark('save')
     if editorState.ui.openSave then -- Getting started's Save + reload: opened here, where the popup lives
         editorState.ui.openSave = nil
         if canSave then imgui.OpenPopup('##save_preview') end
@@ -3022,6 +3032,13 @@ local function body()
         imgui.PopTextWrapPos()
     end
     local starting = ctx.draw_start() -- Getting started: the example line below is then its first step
+    do -- Next: one plain step, and a pulse on where to click (gceditguide)
+        local sel = editorState.selection
+        local open = (sel.setName ~= nil) and editorState.document.model.byName[sel.setName] or nil
+        local okG = pcall(ctx.guide.Compute, open, sel.rules and (ctx.rules ~= nil), dirty_count(), fill_list().n,
+            starting)
+        if okG then ctx.guide.Draw() end
+    end
     if editorState.document.example and not editorState.document.inactive and not starting then -- /meeb build: live job
         imgui.TextColored(
             palette.blue,
@@ -3102,6 +3119,7 @@ local function body()
         imgui.BeginChild('##gcedit_left', { lay.left, 0 }, CHILD_BORDERS)
         draw_sets()
         imgui.EndChild()
+        ctx.guide.Mark('sets')
         imgui.SameLine(0, lay.gap)
     end
     -- on a panel like the two beside it (the Rules page draws its own)
@@ -3128,6 +3146,7 @@ local function body()
         editorInspect.DrawPinned(imgui, palette, editorState, itemTooltip, inspectorHeight, draw_icon)
     end
     imgui.EndChild()
+    ctx.guide.Mark('slots')
     if not rulesPage then
     imgui.SameLine(0, lay.gap)
     -- the reading pane: near solid even when the companion app's backdrop thins the panels (GcEditLook.panelAlpha)
@@ -3282,6 +3301,7 @@ local function body()
         end
     end
     imgui.EndChild()
+    ctx.guide.Mark('fill')
     end
     if editorState.ui.openSetChooser then
         imgui.OpenPopup('##gcedit_copy')
