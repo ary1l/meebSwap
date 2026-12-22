@@ -45,8 +45,8 @@ return function(o)
             M.target, M.text = 'slots', 'This set is empty: click a slot square to pick its gear from your bags, or '
                 .. 'More > Use worn to copy what you are wearing now.'
         elseif (fill or 0) > 0 then
-            M.target, M.text = 'fill', fill .. ' slot' .. ((fill == 1) and '' or 's') .. ' still need gear: the '
-                .. 'To fill tab on the right lists them, one click each.'
+            M.target, M.text = (tab == 'fill') and nil or 'filltab', fill .. ' slot' .. ((fill == 1) and '' or 's')
+                .. ' still need gear: the To fill tab on the right lists them, one click each.'
         else
             M.target, M.text = 'sets', 'Click another set on the left, or a slot here to change its gear. "What goes '
                 .. 'on" on the right shows when this set is worn.'

@@ -400,7 +400,8 @@ end
 
 -- padding: the frame padding in use ({ x, y }). One row when it can: each tab's side padding shrinks (to 3px) before
 -- a tab goes to a second row.
-function panels.Tabs(imgui, colors, selected, entries, padding)
+-- after (optional): called with each tab's id right after its button (the editor's Next: frame)
+function panels.Tabs(imgui, colors, selected, entries, padding, after)
     local available = imgui.GetContentRegionAvail()
     local width = type(available) == 'number' and available or (available.x or available[1])
     local found = false
@@ -435,6 +436,7 @@ function panels.Tabs(imgui, colors, selected, entries, padding)
         imgui.PushStyleColor(ImGuiCol_Text, on and colors.blue or colors.dim)
         if imgui.Button(entry[1] .. '###gcedit_tab_' .. entry[2]) then selected = entry[2] end
         imgui.PopStyleColor(3)
+        if after ~= nil then pcall(after, entry[2]) end
         used = used + labelWidth + 1
     end
     if squeezed then imgui.PopStyleVar() end

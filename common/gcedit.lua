@@ -3169,7 +3169,7 @@ local function body()
     tabs[#tabs + 1] = { 'Bags', 'bags' }
     local inCmp = (editorState.selection.tab == 'compare')
     local tab = editorPanels.Tabs(imgui, palette, inCmp and 'summary' or editorState.selection.tab, tabs,
-        editorPanels.Density(ctx.spacing()).padding)
+        editorPanels.Density(ctx.spacing()).padding, function(id) if id == 'fill' then ctx.guide.Mark('filltab') end end)
     if inCmp and (tab == 'summary') then tab = 'compare' end
     if tab ~= editorState.selection.tab then editorState.ui.fromFill = nil end -- a tab of your own choosing
     editorState.selection.tab = tab
