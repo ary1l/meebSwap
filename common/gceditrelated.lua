@@ -561,6 +561,49 @@ local function version_rows(set)
             end
         end
     end
+    -- pet sets (dev 12-22): BST's Ready kinds on PetAction, PUP's /pupmode versions, and a set for each move your pet
+    -- used this session (gcinclude.WearPetAction: PetAction, its Ready kind, then the move's own set, each over the last)
+    local job = (editorState.profile ~= nil) and editorState.profile.job or nil
+    local KINDS = { { 'Physical', 'physical Ready moves (the rest)' }, { 'Magic', 'magic Ready moves' },
+        { 'Debuff', 'debuff Ready moves, over Ready_Magic' }, { 'MultiHit', 'multi-hit Ready moves' },
+        { 'PhysicalDebuff', 'physical moves with a debuff' } }
+    if (l == 'petaction') and (job == 9) then
+        for _, k in ipairs(KINDS) do row('Ready kind (BST)', 'Ready_' .. k[1], k[2] .. ', over PetAction') end
+    end
+    if job == 18 then -- PUP: Tank, Melee, Ranger, Mage (/pupmode; gcruntime's PupMode cycle)
+        local base = (l == 'idle_pet') and 'Idle_Pet' or ((l == 'pet_only_tp') and 'Pet')
+            or ((l == 'pet_ws') and 'Pet_WS') or nil
+        if base ~= nil then
+            for _, m in ipairs({ 'Tank', 'Melee', 'Ranger', 'Mage' }) do
+                row('Pup mode (/pupmode)', base .. '_' .. m, 'with /pupmode ' .. string.lower(m))
+            end
+        end
+    end
+    local kind = string.match(l, '^ready_(.+)$')
+    if (l == 'petaction') or (kind ~= nil) then
+        local lists = nil
+        if kind ~= nil then
+            local ok, t = pcall(gFunc.LoadFile, 'common\\gcpetdata.lua')
+            lists = ok and (type(t) == 'table') and t or nil
+        end
+        local function of_kind(move)
+            if (kind == nil) or (lists == nil) then return true end
+            local function has(list)
+                for _, n in ipairs(list or {}) do if string.lower(n) == string.lower(move) then return true end end
+                return false
+            end
+            if kind == 'physical' then -- the rest: none of the named kinds
+                return not (has(lists.Magic) or has(lists.Debuff) or has(lists.MultiHit) or has(lists.PhysicalDebuff))
+            end
+            for k, list in pairs(lists) do
+                if string.lower(k) == kind then return has(list) end
+            end
+            return false
+        end
+        for _, move in ipairs(GcRecentPetMoves or {}) do
+            if of_kind(move) then row('Moves your pet used', move, 'when your pet uses ' .. move) end
+        end
+    end
     return rows
 end
 

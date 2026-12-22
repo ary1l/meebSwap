@@ -697,6 +697,13 @@ end
 function gcinclude.WearPetAction(pa)
     pa = pa or gData.GetPetAction()
     if (pa == nil) or (type(pa.Name) ~= 'string') then return end
+    -- the moves your pet used this session (the set editor's Create sets from this offers a set for each), newest first
+    GcRecentPetMoves = GcRecentPetMoves or {}
+    for i = #GcRecentPetMoves, 1, -1 do
+        if GcRecentPetMoves[i] == pa.Name then table.remove(GcRecentPetMoves, i) end
+    end
+    table.insert(GcRecentPetMoves, 1, pa.Name)
+    if #GcRecentPetMoves > 30 then GcRecentPetMoves[#GcRecentPetMoves] = nil end
     local base = gcinclude.FindSet('PetAction')
     if (type(base) == 'table') then gFunc.EquipSet(base) end
     local player = gData.GetPlayer()
