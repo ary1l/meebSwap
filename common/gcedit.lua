@@ -471,6 +471,7 @@ ctx.spacing = function()
     local v = GcEditSpacing or settingsFiles.Get('EditorSpacing')
     return (v == 'Comfortable') and 'Comfortable' or 'Compact'
 end
+ctx.undo = gFunc.LoadFile('common\\gceditundo.lua')(function() return editorState end, ctx) -- one Undo for every change
 ctx.words = gFunc.LoadFile('common\\gceditwords.lua')(editorState) -- plain words for set names (the list's hover)
 ctx.newjob = gFunc.LoadFile('common\\gceditnewjob.lua')({ imgui = imgui, palette = palette, set_tip = set_tip, read = read_file,
     feedback = feedback }) -- the file menu's New job file
@@ -2747,6 +2748,19 @@ end
 
 local function body()
     editorPreferences.TickFeedback(editorState, imgui.GetIO().DeltaTime or 0)
+    if ctx.undo ~= nil then
+        ctx.undo.Tick()
+        -- Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too) in the editor, not while typing in a box
+        local io = imgui.GetIO()
+        if (io ~= nil) and io.KeyCtrl and not io.WantTextInput and (ImGuiKey_Z ~= nil) and (ImGuiKey_Y ~= nil)
+            and (imgui.IsWindowFocused == nil or imgui.IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows or 3)) then
+            if imgui.IsKeyPressed(ImGuiKey_Z, false) and not io.KeyShift then
+                if ctx.undo.Undo() then feedback('Undid the last change (Ctrl+Y puts it back).') end
+            elseif imgui.IsKeyPressed(ImGuiKey_Y, false) or (imgui.IsKeyPressed(ImGuiKey_Z, false) and io.KeyShift) then
+                if ctx.undo.Redo() then feedback('Put the change back.') end
+            end
+        end
+    end
     editorState.ui.frame = (editorState.ui.frame or 0) + 1
     -- the slot hovered last frame (a card or its row in What goes on): both light up this frame
     editorState.ui.hoverShown, editorState.ui.hoverSlot = editorState.ui.hoverSlot, nil

@@ -1623,34 +1623,20 @@ local function draw_set(set)
         H.redo.at = #H.entries
         H.redo.top = H.entries[#H.entries]
     end
-    if H.entries and #H.entries > 0 then
-        if sbutton('Undo edit##gcedit', 'ghost') then
-            local u = table.remove(H.entries)
-            local ok, was = put(u, u.previous)
-            if ok then
-                H.redo = H.redo or { list = {} }
-                H.redo.list[#H.redo.list + 1] = { set = u.set, slot = u.slot, value = was }
-                mark()
-                feedback('Undid the last edit to ' .. u.set .. ' / ' .. u.slot .. '.')
-            end
+    -- one Undo / Redo for every change (gceditundo.lua): slot edits, Copy from, Revert, new / deleted / renamed sets,
+    -- rules and settings
+    if (ctx.undo ~= nil) and ctx.undo.CanUndo() then
+        if sbutton('Undo##gcedit', 'ghost') then
+            if ctx.undo.Undo() then feedback('Undid the last change.') end
         end
+        if imgui.IsItemHovered() then set_tip('Take back the last change (Ctrl+Z). Nothing is saved until Save.') end
         editorPanels.SameLineIfFits(imgui, 140)
     end
-    if (H.redo ~= nil) and (#H.redo.list > 0) then
+    if (ctx.undo ~= nil) and ctx.undo.CanRedo() then
         if sbutton('Redo##gcedit_redo', 'ghost') then
-            local r = table.remove(H.redo.list)
-            local doc = editorState.document
-            local before = doc.edits[r.set] and doc.edits[r.set][r.slot]
-            if put(r, r.value) then
-                H.entries[#H.entries + 1] = { set = r.set, slot = r.slot, previous = before }
-                mark()
-                feedback('Redid the edit to ' .. r.set .. ' / ' .. r.slot .. '.')
-            end
+            if ctx.undo.Redo() then feedback('Put the change back.') end
         end
-        local r = (H.redo ~= nil) and H.redo.list[#H.redo.list] or nil -- the next one (none after the last)
-        if (r ~= nil) and imgui.IsItemHovered() then
-            set_tip('Put back what Undo took out: ' .. r.set .. ' / ' .. r.slot .. '.')
-        end
+        if imgui.IsItemHovered() then set_tip('Put back what Undo took (Ctrl+Y).') end
         editorPanels.SameLineIfFits(imgui, 140)
     end
     local winfo = ctx.weapon_set_info(set)
