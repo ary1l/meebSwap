@@ -1345,6 +1345,44 @@ local function draw_save_review()
         editorState.cache.saveReview = cached
     end
     imgui.TextUnformatted('Review changes')
+    -- heads-ups in plain words (dev 12-22): a main set left empty or deleted, one piece taken out of many sets
+    if cached.warn == nil then
+        local doc, warn = editorState.document, {}
+        for _, m in ipairs({ { 'Idle', 'while you stand still' }, { 'Tp_Default', 'while you fight' } }) do
+            local st = doc.model.byName[m[1]]
+            if (st ~= nil) and doc.deleted[st.name] then
+                warn[#warn + 1] = m[1] .. ' is being deleted: nothing of yours goes on ' .. m[2] .. '.'
+            elseif (st ~= nil) and (st.code == nil) and (doc.edits[st.name] ~= nil) then
+                local before, after = 0, 0
+                for _, slot in ipairs(SCREEN) do
+                    if st.slots[slot] ~= nil then before = before + 1 end
+                    local v = current(st, slot)
+                    if (v ~= nil) and (v.kind == 'item') then after = after + 1 end
+                end
+                if (before > 0) and (after == 0) then
+                    warn[#warn + 1] = m[1] .. ' will be empty: nothing goes on ' .. m[2] .. '.'
+                end
+            end
+        end
+        local out = {}
+        for name, ed in pairs(doc.edits) do
+            local st = doc.model.byName[name]
+            if st ~= nil then
+                for slot, e in pairs(ed) do
+                    local was = (st.slots[slot] ~= nil) and st.slots[slot].value or nil
+                    local wn = (was ~= nil) and was.name or nil
+                    if (wn ~= nil) and (e.remove or ((e.name ~= nil) and (string.lower(e.name) ~= string.lower(wn)))) then
+                        out[wn] = (out[wn] or 0) + 1
+                    end
+                end
+            end
+        end
+        for piece, n in pairs(out) do
+            if n >= 5 then warn[#warn + 1] = piece .. ' comes out of ' .. n .. ' sets in this save.' end
+        end
+        cached.warn = warn
+    end
+    for _, w in ipairs(cached.warn) do imgui.TextColored(palette.warn, 'Heads up: ' .. w) end
     if not editorState.document.inactive then
         editorState.ui.reopen = editorState.ui.reopen or { true }
         imgui.Checkbox('Reopen editor after saving', editorState.ui.reopen)
