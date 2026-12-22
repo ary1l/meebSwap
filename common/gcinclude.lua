@@ -4456,7 +4456,9 @@ function gcinclude.Unload()
         end
     end
     gcdisplay.Unload()
-    if (gcinclude.Editor ~= nil) then gcinclude.Editor.Close() end
+    if (gcinclude.Editor ~= nil) then -- unsaved editor edits are kept on disk first (gcedit.Unload)
+        if gcinclude.Editor.Unload ~= nil then gcinclude.Editor.Unload() else gcinclude.Editor.Close() end
+    end
     gcinclude.ClearAlias()
 end
 

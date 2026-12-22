@@ -472,6 +472,7 @@ local function save()
     editorState.ui.saving, editorState.ui.notice, editorState.ui.noticeBad =
         true, 'Saved: reloading the job file...', false -- a second click would find the file changed
     GcEditReopen = nil
+    os.remove(editorState.document.path .. '.gcedit-unsaved') -- saved: nothing left to put back
     if editorState.ui.reopen == nil or editorState.ui.reopen[1] then
         local ok, reopenErr = fileWriter.Write(
             editorState.document.path .. '.gcedit-reopen',

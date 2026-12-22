@@ -1,3 +1,9 @@
+## MeebSwap next
+
+**Fixed**
+- Set editor never loses unsaved edits: a job change, `/lac reload` or a crash keeps them beside the job file, and the editor puts them back the next time it opens on that job (a plain `/lac reload` opens it again by itself). If the job file changed in the meantime they're kept in `<JOB>.lua.gcedit-unsaved.old` instead of being put back. (untested)
+- Set editor: the X with unsaved edits asks every time (Save first / Discard them / Keep editing); a second X no longer throws them away. (untested)
+
 ## MeebSwap 0.99.18
 
 **New**

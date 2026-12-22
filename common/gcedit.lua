@@ -2908,9 +2908,15 @@ local function body()
                 (editorState.ui.confirm == 'close') and 'Closing'
                     or (editorState.ui.confirm == 'switch' and ('Opening ' .. editorState.ui.nextFile.name)
                         or 'Reloading'),
-                n, (n == 1) and '' or 's', (editorState.ui.confirm == 'close') and ' (X again: close anyway).' or '.'
+                n, (n == 1) and '' or 's', '.'
             )
         )
+        if (editorState.ui.confirm == 'close') and canSave then
+            imgui.SameLine()
+            if make_button('Save first##gcedit_cf_save') then
+                editorState.ui.confirm, editorState.ui.openSave = nil, true -- the Save review, then close if you like
+            end
+        end
         imgui.SameLine()
         if red_button('Discard them##gcedit_cf', true) then
             local what = editorState.ui.confirm
@@ -3463,13 +3469,14 @@ local function render()
             local copy = {}
             for k, v in pairs(editorState) do copy[k] = v end
             rescued = { path = editorState.document.path, state = copy }
+            pcall(ctx.unsaved.keep) -- and on disk, so a reload or job change doesn't lose them either
         end
         gcedit.Close()
         gearEngine.Err('/meeb edit closed after an error: ' .. tostring(err)
             .. (kept and ' Unsaved edits kept: /meeb edit to reopen them.' or ''))
     elseif editorState.open and (editorState.ui.open[1] == false) then
-        -- X again while asked: close, dropping them
-        if editorState.ui.force or (dirty_count() == 0) or (editorState.ui.confirm == 'close') then
+        -- the X with unsaved changes asks every time: only Discard drops them
+        if editorState.ui.force or (dirty_count() == 0) then
             gcedit.Close()
         else
             editorState.ui.open[1], editorState.ui.confirm = true, 'close' -- the X with unsaved changes: ask first
@@ -3481,6 +3488,117 @@ end
 
 -- draft (from /meeb build): { src = <JOB>.proposed.lua (read), target = the job file Save writes, reload = the command
 -- after Save ('/lac reload' when target is the loaded file, else '/lac load') }.
+-- == Unsaved edits kept on disk (<file>.gcedit-unsaved) ==
+-- A job change, /lac reload or a crash unloads the editor with its edits only in memory. They are written next to
+-- the job file first and put back the next time the editor opens on that file (the job file unchanged since).
+ctx.unsaved = {} -- in ctx: gcedit.lua's main chunk is at Lua's 200-locals limit
+function ctx.unsaved.path(path) return (path or '') .. '.gcedit-unsaved' end
+function ctx.unsaved.hash(t) -- a quick check that the job file is the one the edits were made on
+    local h = #t
+    for i = 1, #t, 64 do
+        local a, b, c, d = string.byte(t, i, i + 3)
+        h = (h * 31 + (a or 0) * 7 + (b or 0) * 3 + (c or 0) + (d or 0) * 11) % 4294967291
+    end
+    return h
+end
+function ctx.unsaved.copy(v, depth) -- data only: no functions, no shared tables
+    if type(v) ~= 'table' then return (type(v) ~= 'function') and v or nil end
+    if (depth or 0) > 12 then return nil end
+    local out = {}
+    for k, x in pairs(v) do
+        if type(k) ~= 'table' and type(k) ~= 'function' then out[k] = ctx.unsaved.copy(x, (depth or 0) + 1) end
+    end
+    return out
+end
+-- Write the open file's unsaved edits beside it (nil: nothing to keep, or not kept); true when written.
+function ctx.unsaved.keep()
+    local doc = editorState.open and editorState.document or nil
+    if (doc == nil) or editorState.ui.saving or doc.draft or doc.inactive or (doc.model == nil)
+        or (type(doc.model.text) ~= 'string') or (dirty_count() == 0) then
+        return nil
+    end
+    ctx.unsaved.serial = ctx.unsaved.serial or gFunc.LoadFile('common\\gcserial.lua')
+    local news = {}
+    for i, ns in ipairs(doc.newSets or {}) do
+        news[i] = { name = ns.name, parent = ns.parentName, key = ns.key, after = ns.after }
+    end
+    local keep = {
+        v = 1, at = os.time(), hash = ctx.unsaved.hash(doc.model.text), count = dirty_count(),
+        newSets = news, newModes = ctx.unsaved.copy(doc.newModes), edits = ctx.unsaved.copy(doc.edits),
+        deleted = ctx.unsaved.copy(doc.deleted), renames = ctx.unsaved.copy(doc.renames), jobSettings = ctx.unsaved.copy(doc.jobSettings),
+        dropNotes = doc.dropNotes and true or nil,
+        set = editorState.selection.setName, slot = editorState.selection.slot,
+    }
+    local ok, text = pcall(ctx.unsaved.serial.Value, keep)
+    if not ok then return nil end
+    if not fileWriter.Write(ctx.unsaved.path(doc.path), text) then return nil end
+    -- /lac reload of this same file opens the editor again by itself (gcinclude's .gcedit-reopen, 2 minutes)
+    fileWriter.Write(doc.path .. '.gcedit-reopen', tostring(os.time()) .. '\n' .. (keep.set or '') .. '\n'
+        .. (keep.slot or ''))
+    return true
+end
+-- After the editor opened on a file: put back the edits kept for it. Returns how many were restored, or nil.
+function ctx.unsaved.restore()
+    local doc = editorState.document
+    if (doc == nil) or doc.draft or doc.inactive or (doc.model == nil) then return nil end
+    local file = ctx.unsaved.path(doc.path)
+    local text = read_file(file)
+    if text == nil then return nil end
+    ctx.unsaved.serial = ctx.unsaved.serial or gFunc.LoadFile('common\\gcserial.lua')
+    local keep = ctx.unsaved.serial.Read(text)
+    if (type(keep) ~= 'table') or (keep.v ~= 1) then
+        os.remove(file)
+        return nil
+    end
+    if keep.hash ~= ctx.unsaved.hash(doc.model.text) then
+        -- the file changed since (saved elsewhere, edited by hand): the old edits may not fit it; kept, not applied
+        os.remove(file .. '.old')
+        os.rename(file, file .. '.old')
+        gearEngine.Say('/meeb edit: ' .. tostring(keep.count or 0) .. ' unsaved change(s) from before were NOT put back: '
+            .. doc.file .. ' changed since. They are kept in ' .. string.match(file, '[^\\/]+$') .. '.old.')
+        return nil
+    end
+    local model = doc.model
+    for _, ns in ipairs(keep.newSets or {}) do
+        if (type(ns.name) == 'string') and (model.byName[ns.name] == nil) then
+            local parent = (ns.parent ~= nil) and model.byName[ns.parent] or nil
+            if (ns.parent == nil) or (parent ~= nil) then
+                pcall(make_set, ns.name, nil, true, parent, ns.key)
+                local made = model.byName[ns.name]
+                if (made ~= nil) and (ns.after ~= nil) then made.after = ns.after end
+            end
+        end
+    end
+    doc.edits = {}
+    for name, e in pairs(keep.edits or {}) do
+        if (model.byName[name] ~= nil) and (type(e) == 'table') and (next(e) ~= nil) then doc.edits[name] = e end
+    end
+    for name in pairs(keep.deleted or {}) do
+        if model.byName[name] ~= nil then doc.deleted[name], doc.edits[name] = true, nil end
+    end
+    for old, new in pairs(keep.renames or {}) do
+        if (model.byName[old] ~= nil) and (type(new) == 'string') then pcall(ctx.stage_rename, old, new) end
+    end
+    for _, m in ipairs(keep.newModes or {}) do doc.newModes[#doc.newModes + 1] = m end
+    if (type(keep.jobSettings) == 'table') and (next(keep.jobSettings) ~= nil) then doc.jobSettings = keep.jobSettings end
+    if keep.dropNotes then doc.dropNotes = true end
+    doc.revision = doc.revision + 1
+    os.remove(file)
+    if (keep.set ~= nil) and (model.byName[keep.set] ~= nil) then editorState.selection.setName = keep.set end
+    if keep.slot ~= nil then editorState.selection.slot = keep.slot end
+    return dirty_count()
+end
+-- gcinclude.Unload (job change, /lac reload): keep unsaved edits on disk, then close.
+function gcedit.Unload()
+    local ok, kept = pcall(ctx.unsaved.keep)
+    local n = (ok and kept) and dirty_count() or 0
+    gcedit.Close()
+    if n > 0 and gearEngine ~= nil then
+        gearEngine.Say('/meeb edit: ' .. n .. ' unsaved change' .. ((n == 1) and '' or 's')
+            .. ' kept. They come back the next time the editor opens on this job.')
+    end
+end
+
 function gcedit.Open(include, setName, slot, draft)
     gearEngine = include
     ctx.gearEngine = include
@@ -3564,6 +3682,18 @@ function gcedit.Open(include, setName, slot, draft)
     end
     editorState.selection.setName = want or (model.byName.Idle and 'Idle') or (model.list[1] and model.list[1].name)
     editorState.selection.slot = slot
+    if draft == nil then -- edits a job change, reload or crash closed with: back, unsaved
+        local rok, back = pcall(ctx.unsaved.restore)
+        if rok and (back ~= nil) and (back > 0) then
+            if (setName ~= nil) and (want ~= nil) then editorState.selection.setName = want end
+            rescan()
+            local line = 'Put back ' .. back .. ' unsaved change' .. ((back == 1) and '' or 's') .. ' from last time. Save keeps them.'
+            gearEngine.Say('/meeb edit: ' .. line)
+            editorState.ui.notice, editorState.ui.noticeBad = line, false
+        elseif not rok then
+            gearEngine.Err('/meeb edit: could not put back the unsaved changes: ' .. tostring(back))
+        end
+    end
     ashita.events.register('d3d_present', 'gcedit_render', (gearEngine.Guard or function(_, f) return f end)('Set editor', render))
     ctx.watch_bags(true)
 end
