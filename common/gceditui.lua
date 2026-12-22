@@ -152,8 +152,42 @@ function state.Load(path)
     return GcEditSession[key]
 end
 
+-- The last edit's message: shown in the middle of the screen (state.DrawToast) for a few seconds, longer for long
+-- ones, and kept in a short list (the Messages button) so a missed one can still be read.
 function state.Feedback(editor, text)
-    editor.ui.feedback = { text = text, remaining = 3.5 }
+    text = tostring(text)
+    local secs = math.min(12, 4 + #text / 20)
+    editor.ui.feedback = { text = text, remaining = secs, total = secs }
+    local log = editor.ui.feedbackLog or {}
+    editor.ui.feedbackLog = log
+    table.insert(log, 1, { text = text, at = os.date('%H:%M') })
+    while #log > 20 do table.remove(log) end
+end
+
+-- The message on a small box in the middle of the game screen, over everything; clicks go through it.
+function state.DrawToast(editor, imgui, color)
+    local f = editor.ui.feedback
+    if (f == nil) or (imgui.SetNextWindowPos == nil) then return end
+    local io = imgui.GetIO and imgui.GetIO() or nil
+    local d = io and io.DisplaySize
+    if d == nil then return end
+    local w, h = d.x or d[1], d.y or d[2]
+    if (w == nil) or (h == nil) then return end
+    local alpha = math.max(0, math.min(1, f.remaining / 0.6, (f.total - f.remaining) / 0.15))
+    imgui.SetNextWindowPos({ w / 2, h * 0.42 }, 0, { 0.5, 0.5 })
+    if imgui.SetNextWindowBgAlpha then imgui.SetNextWindowBgAlpha(0.88 * alpha) end
+    -- no title, no inputs (clicks go through), sized to the text, never saved or focused
+    local flags = bit.bor(ImGuiWindowFlags_NoDecoration or 43, ImGuiWindowFlags_NoInputs or 786944,
+        ImGuiWindowFlags_NoMove or 4, ImGuiWindowFlags_AlwaysAutoResize or 64, ImGuiWindowFlags_NoSavedSettings or 256,
+        ImGuiWindowFlags_NoFocusOnAppearing or 4096)
+    if imgui.Begin('##gcedit_toast', { true }, flags) then
+        imgui.PushTextWrapPos(math.min(560, w * 0.6))
+        imgui.PushStyleColor(ImGuiCol_Text, { color[1], color[2], color[3], alpha })
+        imgui.TextUnformatted(f.text)
+        imgui.PopStyleColor()
+        imgui.PopTextWrapPos()
+    end
+    imgui.End()
 end
 
 function state.TickFeedback(editor, elapsed)

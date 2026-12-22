@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Set editor: its messages show in the middle of the screen for a few seconds (longer ones stay longer), and a Messages button on the top bar lists the last 20 (dev 12-22: they were small, at the top right). (untested)
 - Set editor: one Undo / Redo for every change, with Ctrl+Z and Ctrl+Y: slot edits, Copy from, Use worn, Revert set, new / deleted / renamed sets, rules and settings staged for this job (100 steps; a Save or reload starts it over). Undo slot stays for one slot. (untested)
 - The MeebSwap bar is on by default, with an **Edit** button that opens the set editor in one click. Anyone who turned the bar off (`/meeb bar`, or `DisplayBar = false` in char.lua) keeps it off. On the example file (a new player), the set editor opens by itself once per character. (untested)
 - BST: Call Beast and Bestial Loyalty put a jug in Ammo by themselves (your set's jug when you carry it, else the one `/jug` picked, else the first carried), and Reward puts in your best carried pet food. With none carried the ability is stopped with "no jug in your bags" instead of failing. `/jug` cycles carried jugs, `/jug furious` picks one. Reward, Ready, Repair and Maintenance with no pet out are stopped with a line saying so. A jug of your own not on MeebSwap's list: `gcinclude.Jugs = { 'My Broth' }`; turn it all off with `gcinclude.PetItemAuto = false`. (untested)

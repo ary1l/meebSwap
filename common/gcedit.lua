@@ -2748,6 +2748,7 @@ end
 
 local function body()
     editorPreferences.TickFeedback(editorState, imgui.GetIO().DeltaTime or 0)
+    pcall(editorPreferences.DrawToast, editorState, imgui, palette.ok)
     if ctx.undo ~= nil then
         ctx.undo.Tick()
         -- Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too) in the editor, not while typing in a box
@@ -2832,17 +2833,22 @@ local function body()
     -- in the app, Save only: MeebSwap settings is the strip's Settings (the same window, always there)
     local need = inApp and (text_w(saveLabel) + 2 * d.padding[1])
         or (text_w('MeebSwap settings') + text_w('Editor') + text_w(saveLabel) + 6 * d.padding[1] + 2 * d.spacing[1])
-    -- the last edit's message (a few seconds) between saved and the buttons, when it has room; else its own line below
-    local message = editorState.ui.feedback and editorState.ui.feedback.text
-    local messageShown = false
-    if message then
+    -- the last edit's message shows in the middle of the screen (DrawToast); Messages lists the recent ones
+    local log = editorState.ui.feedbackLog
+    if (log ~= nil) and (#log > 0) then
         imgui.SameLine(0, 14)
-        local room = imgui.GetContentRegionAvail()
-        room = ((type(room) == 'number') and room or (room.x or room[1])) - need - 20
-        if room >= 160 then
-            imgui.TextColored(palette.ok, cardText.Fit(message, room, text_w))
-            if imgui.IsItemHovered() then set_tip(message) end
-            messageShown = true
+        if imgui.SmallButton('Messages (' .. #log .. ')##gcfeedlog') then imgui.OpenPopup('##gcfeedlog_pop') end
+        if imgui.IsItemHovered() then set_tip('The editor\'s last messages, newest first.') end
+        if imgui.BeginPopup('##gcfeedlog_pop') then
+            imgui.PushTextWrapPos(520)
+            for i, m in ipairs(log) do
+                imgui.TextColored(palette.dim, m.at)
+                imgui.SameLine()
+                imgui.TextUnformatted(m.text)
+                if i < #log then imgui.Separator() end
+            end
+            imgui.PopTextWrapPos()
+            imgui.EndPopup()
         end
     end
     imgui.SameLine()
@@ -3064,10 +3070,6 @@ local function body()
                     .. 'put it back on while you trade it.')
             end
         end
-    end
-    if message and not messageShown then -- no room on the top bar
-        imgui.TextColored(palette.ok, cardText.Fit(message, imgui.GetWindowWidth() - 40, text_w))
-        if imgui.IsItemHovered() then set_tip(message) end
     end
     imgui.Separator()
 
