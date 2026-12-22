@@ -115,6 +115,95 @@ return function(o)
                 .. 'handlers and rules with no gear: fill each set here with Use worn or Gear.'))
         end
         if off then imgui.EndDisabled() end
+        M.DrawImport()
+    end
+
+    -- == From a GearSwap file (/meeb import, without typing) ==
+    -- Looks in the character's folder, luashitacast\, luashitacast\gearswap\ and a Windower GearSwap data folder at
+    -- the usual places (and its <character> folder) for .lua files that look like GearSwap job files.
+    local found, typed = nil, { '' }
+    local WINDOWER = { 'C:\\Windower\\', 'C:\\Windower4\\', 'C:\\Program Files (x86)\\Windower\\',
+        'C:\\Program Files (x86)\\Windower4\\', 'C:\\Program Files\\Windower\\', 'D:\\Windower\\', 'D:\\Windower4\\' }
+    local function looks_gearswap(text)
+        if (text == nil) or string.find(text, 'gcinclude', 1, true) or string.find(text, 'gFunc', 1, true) then return false end
+        -- a file that makes sets (Name_BST_Gear.lua), not one with only the job's logic (Selindrile's BST.lua)
+        return string.find(text, '\n%s*sets%.[%a_]') ~= nil
+    end
+    local function scan()
+        local root = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\'
+        local _, _, dir = paths('WAR')
+        local dirs = { dir, root, root .. 'gearswap\\' }
+        for _, w in ipairs(WINDOWER) do
+            local data = w .. 'addons\\GearSwap\\data\\'
+            dirs[#dirs + 1] = data
+            dirs[#dirs + 1] = data .. gState.PlayerName .. '\\'
+        end
+        local out, seen = {}, {}
+        for _, d in ipairs(dirs) do
+            local ok, names = pcall(ashita.fs.get_directory, d, '.*')
+            if ok and (type(names) == 'table') then
+                for _, n in pairs(names) do
+                    local full = d .. tostring(n)
+                    if string.match(string.lower(tostring(n)), '%.lua$') and not seen[string.lower(full)]
+                        and not string.match(string.lower(tostring(n)), '%.proposed%.lua$') then
+                        seen[string.lower(full)] = true
+                        if looks_gearswap(read(full)) then
+                            out[#out + 1] = { path = full, name = tostring(n), where = d }
+                        end
+                    end
+                    if #out >= 80 then break end
+                end
+            end
+        end
+        table.sort(out, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
+        return out
+    end
+    local function import(path)
+        local ok, mod = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
+        local okF, setFile = pcall(gFunc.LoadFile, 'common\\gcsetfile.lua')
+        if (not ok) or (type(mod) ~= 'table') or not okF then
+            feedback('common\\gcgsimport.lua failed to load.')
+            return
+        end
+        local args = { path }
+        if mod.JobOf(path) == nil then args[2] = pick end -- the file's name says no job: the job picked above
+        local job, proposed, dir = mod.Run(args, gcinclude.Say, function(t) gcinclude.Err(t) feedback(t) end, setFile)
+        if job ~= nil then
+            imgui.CloseCurrentPopup()
+            gcinclude.EditorDraft(job, proposed, dir, '/meeb import')
+        end
+    end
+    function M.DrawImport()
+        imgui.Separator()
+        imgui.TextUnformatted('Coming from GearSwap?')
+        imgui.SameLine()
+        if imgui.SmallButton((found == nil) and 'Find my GearSwap files##newjob_gsfind' or 'Look again##newjob_gsfind') then
+            found = scan()
+        end
+        if imgui.IsItemHovered() then
+            set_tip('Finds GearSwap files that make sets (Name_BST_Gear.lua, Mote\'s or your own job file) in your '
+                .. 'character\'s folder, luashitacast\\, '
+                .. 'luashitacast\\gearswap\\ and Windower\'s GearSwap\\data folder. Import makes <JOB>.proposed.lua with '
+                .. 'its sets under MeebSwap\'s names, opened here to check: nothing is changed until you Save '
+                .. '(/meeb import <file>).')
+        end
+        if found ~= nil then
+            if #found == 0 then
+                imgui.TextColored(palette.dim, 'None found. Copy your GearSwap file (and its _Gear file) into your '
+                    .. 'character\'s luashitacast folder, or type its whole path below.')
+            else
+                for i, f in ipairs(found) do
+                    if imgui.SmallButton('Import##newjob_gs' .. i) then import(f.path) end
+                    imgui.SameLine()
+                    imgui.TextUnformatted(f.name)
+                    if imgui.IsItemHovered() then set_tip(f.path) end
+                end
+            end
+            imgui.SetNextItemWidth(320)
+            imgui.InputTextWithHint('##newjob_gspath', 'or its whole path: C:\\...\\Name_BST.lua', typed, 512)
+            imgui.SameLine()
+            if imgui.SmallButton('Import##newjob_gstyped') and (typed[1] ~= '') then import(typed[1]) end
+        end
     end
     return M
 end

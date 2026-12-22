@@ -619,7 +619,8 @@ local function load_model(document)
         -- a Windower GearSwap file (Mote's / Selindrile's init_gear_sets, get_sets): /meeb import makes a draft of it
         if string.find(text, 'function%s+init_gear_sets') or string.find(text, 'function%s+get_sets') then
             err = tostring(err) .. '. It looks like a GearSwap file: /meeb import '
-                .. (string.match(document.path or '', '([^\\/]+)$') or '<file>') .. ' makes a MeebSwap draft of it'
+                .. (string.match(document.path or '', '([^\\/]+)$') or '<file>') .. ' makes a MeebSwap draft of it '
+                .. '(or + New job file, Find my GearSwap files)'
         end
         return nil, err
     end
