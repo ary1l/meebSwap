@@ -88,6 +88,7 @@ local sets = {
         Legs = 'Taeon Tights',
         Feet = 'Gleti\'s Boots',
     },
+    Tp_Pet = {}, -- you and your pet both fighting: over your Tp set (empty: your Tp set alone)
     Pet_Only_Tp_Default = {
         Ammo = 'Voluspa Tathlum',
         Head = 'Taeon Chapeau',
@@ -276,6 +277,7 @@ profile.HandleDefault = function()
     end
     if (player.Status == 'Engaged') then
         gcinclude.EquipMode('Tp');
+        if (pet ~= nil) and (pet.Status == 'Engaged') then ByName('Tp_Pet') end -- you and your pet both fighting
     elseif (player.Status == 'Resting') then
         gFunc.EquipSet(sets.Resting);
     elseif (player.IsMoving == true) then

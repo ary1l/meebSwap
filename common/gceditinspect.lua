@@ -1654,9 +1654,18 @@ local function draw_set(set)
         editorPanels.SameLineIfFits(imgui, 140)
     end
     local winfo = ctx.weapon_set_info(set)
-    if sbutton('Get gear##gcedit_gear', 'plain') then -- as the settings window's Get gear now (gcmoogle.lua)
+    -- Get gear and Pack read the saved job file: with unsaved edits they open Save instead (dev 12-22: no running
+    -- them on the old sets by mistake)
+    local unsavedRun = (ctx.dirty_count ~= nil) and (ctx.dirty_count() > 0)
+    local function save_first(what)
+        editorState.ui.openSave = true
+        feedback(what .. ' uses your saved sets: save first, then press ' .. what .. ' again.')
+    end
+    if sbutton((unsavedRun and 'Get gear (save first)' or 'Get gear') .. '##gcedit_gear', 'plain') then -- as the settings window's Get gear now (gcmoogle.lua)
         local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
-        if (engine == nil) or (engine.GetGear == nil) then
+        if unsavedRun then
+            save_first('Get gear')
+        elseif (engine == nil) or (engine.GetGear == nil) then
             feedback('Get gear needs a MeebSwap job file loaded (/lac load).')
         elseif engine.GetGear() then
             feedback('Get gear: fetching your sets\' gear and the Packer lists\' supplies (/meeb swap stop to stop).')
@@ -1671,9 +1680,11 @@ local function draw_set(set)
             .. 'It reads the loaded job file: Save first. /meeb swap stop stops it.')
     end
     editorPanels.SameLineIfFits(imgui, 140)
-    if sbutton('Pack##gcedit_pack', 'plain') then
+    if sbutton((unsavedRun and 'Pack (save first)' or 'Pack') .. '##gcedit_pack', 'plain') then
         local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
-        if (engine == nil) or (engine.Pack == nil) then
+        if unsavedRun then
+            save_first('Pack')
+        elseif (engine == nil) or (engine.Pack == nil) then
             feedback('Pack needs a MeebSwap job file loaded (/lac load).')
         elseif engine.Pack() then
             feedback('Pack: storing the gear this job file does not use on your slips (/meeb swap stop to stop).')

@@ -827,6 +827,8 @@ local function dirty_count()
     return n
 end
 
+ctx.dirty_count = dirty_count -- Get gear / Pack ask to save first (gceditinspect)
+
 local function unsaved_set_count()
     local cache, document = editorState.cache, editorState.document
     if cache.unsavedRevision ~= document.revision then
