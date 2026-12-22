@@ -947,7 +947,23 @@ end
 local tickErr = false
 -- Filled each frame (gcauto / gchud / gcgear can load after this file), not built anew: no garbage per frame.
 local tickFns = { false, false, false }
+-- Wear it now (the set editor, dev 12-22): a set put on and its slots held for a few seconds, to look at it in the
+-- game's equipment and status screens; then the hold ends and MeebSwap swaps as before.
+function gcinclude.TryOn(set, secs)
+    if type(set) ~= 'table' then return false end
+    if not gcinclude.HoldSet('tryon', set) then return false end
+    gcinclude.TryOnUntil = os.clock() + (secs or 15)
+    return true
+end
+function gcinclude.TryOnEnd(quiet)
+    if gcinclude.TryOnUntil == nil then return end
+    gcinclude.TryOnUntil = nil
+    gcinclude.ReleaseHold('tryon')
+    if not quiet then gcinclude.Say('Wear it now: done, gear swaps as before.') end
+end
+
 function gcinclude.Tick()
+    if (gcinclude.TryOnUntil ~= nil) and (os.clock() > gcinclude.TryOnUntil) then pcall(gcinclude.TryOnEnd) end
     local t0 = (gcinclude.Perf ~= nil) and perfNow() or nil
     tickFns[1] = (gcauto ~= nil) and gcauto.Tick or false
     tickFns[2] = (gchud ~= nil) and gchud.Tick or false

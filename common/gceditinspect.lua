@@ -1760,6 +1760,35 @@ local function draw_set(set)
             set_tip('The layered sets this one can have (Midshot_<gun>, Tp_Acc, Cure_Self, Idle_Refresh...), each '
                 .. 'named and checked: tick, Make. Or an ending of your own.')
         end
+        local G = ctx.gearEngine
+        if (set.code == nil) and not set.extra and not editorState.document.inactive and (G ~= nil)
+            and (G.TryOn ~= nil) then
+            if item('Wear it now (15 seconds)##gctryon') then
+                -- as saved when it has no unsaved edits (augments and all), else its pieces by name
+                local eng = (editorState.document.edits[set.name] == nil) and G.FindSet(set.name) or nil
+                local t = (type(eng) == 'table') and eng or {}
+                if type(eng) ~= 'table' then
+                    for _, slot in ipairs(SCREEN) do
+                        local v = current(set, slot)
+                        if (v ~= nil) and (v.kind == 'item') and (v.name ~= nil) and not is_slot_word(v) then
+                            t[slot] = v.name
+                        end
+                    end
+                end
+                if next(t) == nil then
+                    feedback(set.name .. ' has no gear to put on yet.')
+                elseif G.TryOn(t, 15) then
+                    feedback(set.name .. ' is on for 15 seconds: open your equipment or status screen to look. '
+                        .. 'Then gear swaps as before.')
+                else
+                    feedback('Could not put ' .. set.name .. ' on: its slots are locked (/lock or a hold).')
+                end
+            end
+            if imgui.IsItemHovered() then
+                set_tip('Puts this set on now and holds it 15 seconds, so you can see it in the game\'s equipment '
+                    .. 'and stats screens. Unsaved pieces go on by name.')
+            end
+        end
         if (set.code == nil) and not set.extra then
             if item('Copy set as text##gcshare_copy') and (ctx.share ~= nil) then ctx.share.Copy(set) end
             if imgui.IsItemHovered() then
