@@ -1851,6 +1851,72 @@ function G.ItemsFile(path, open)
     return t, char .. '-Items.lua'
 end
 
+-- A set named after an action with a typo (Mirdain's sample BRD: sets.WS["Eviceration"]) is never worn: renamed to
+-- the game's spelling when one action name is that close (one or two letters off, names of 6+ letters). names: the
+-- game's spell / ability / weapon skill names. Set names the example uses, or with _ or a digit, are left alone.
+local function edits(a, b) -- Levenshtein distance, stopping at 3
+    if math.abs(#a - #b) > 2 then return 3 end
+    local prev = {}
+    for j = 0, #b do prev[j] = j end
+    for i = 1, #a do
+        local cur, best = { [0] = i }, i
+        for j = 1, #b do
+            local c = (string.byte(a, i) == string.byte(b, j)) and 0 or 1
+            cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + c)
+            if cur[j] < best then best = cur[j] end
+        end
+        if best > 2 then return 3 end
+        prev = cur
+    end
+    return prev[#b]
+end
+G.Edits = edits
+function G.FixActionNames(imported, names, template)
+    local known, lower = {}, {}
+    for _, n in ipairs(names or {}) do known[n] = true; lower[#lower + 1] = { n, string.lower(n) } end
+    local fixed = {}
+    for i, n in ipairs(imported.order) do
+        if (not known[n]) and (#n >= 6) and not string.find(n, '[_%d]')
+            and not string.find(template or '', "'" .. n .. "'", 1, true) then
+            local ln, hit, count = string.lower(n), nil, 0
+            for _, k in ipairs(lower) do
+                if k[2] == ln then hit, count = k[1], 1 break end -- only the case differs
+                if edits(ln, k[2]) <= 2 then hit, count = k[1], count + 1 end
+            end
+            if (count == 1) and (hit ~= n) and (imported.sets[hit] == nil) then
+                imported.sets[hit], imported.sets[n] = imported.sets[n], nil
+                if imported.from ~= nil then imported.from[hit], imported.from[n] = imported.from[n], nil end
+                imported.order[i] = hit
+                for _, r in ipairs(imported.rules or {}) do
+                    if r[1] == n then
+                        r[1] = hit
+                        r[2] = string.gsub(r[2], "'" .. n:gsub('%p', '%%%0') .. "'", "'" .. hit:gsub('%%', '%%%%') .. "'")
+                    end
+                end
+                fixed[#fixed + 1] = n .. ' -> ' .. hit
+            end
+        end
+    end
+    if #fixed > 0 then
+        imported.notes[#imported.notes + 1] = 'set names spelled as the game does (a set named with a typo is never '
+            .. 'worn): ' .. table.concat(fixed, ', ')
+    end
+    return fixed
+end
+
+-- The game's spell, ability and weapon skill names (resources), for G.FixActionNames
+local function action_names()
+    local out, seen = {}, {}
+    local res = AshitaCore:GetResourceManager()
+    local function add(r)
+        local n = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
+        if (type(n) == 'string') and (n ~= '') and not seen[n] then seen[n] = true; out[#out + 1] = n end
+    end
+    for i = 1, 0x400 do add(res:GetSpellById(i)) end
+    for i = 0x200, 0x600 do add(res:GetAbilityById(i)) end
+    return out
+end
+
 -- == /meeb import <file> [JOB] ==
 local JOBS = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN',
     'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' }
@@ -1913,6 +1979,14 @@ function G.Run(args, say, err, setFile)
     if ef == nil then err('/meeb import: no luashitacast\\examples\\' .. job .. '.lua: copy MeebSwap\'s examples folder there.') return end
     local template = ef:read('*a')
     ef:close()
+    -- names MeebSwap's engine wears (Preshot, Midshot...) are never "typos": the example and gcinclude.lua's text
+    local gi = io.open(root .. 'common\\gcinclude.lua', 'rb')
+    local engineText = (gi ~= nil) and gi:read('*a') or ''
+    if gi ~= nil then gi:close() end
+    local okAct, whyAct = pcall(function() return G.FixActionNames(imported, action_names(), template .. engineText) end)
+    if not okAct then
+        imported.notes[#imported.notes + 1] = 'set names not checked against the game\'s actions (' .. tostring(whyAct) .. ')'
+    end
     local draft, counts = G.Draft(template, imported, { file = string.match(path, '[^\\/]+$'), date = os.date('%Y-%m-%d') }, setFile)
     if draft == nil then err('/meeb import: ' .. tostring(counts)) return end
     local file = job .. '.proposed.lua'

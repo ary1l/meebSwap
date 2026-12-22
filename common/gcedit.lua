@@ -2717,6 +2717,20 @@ ctx.draw_start = function()
             if st.act == 'build' then
                 start_right('Keep only gear I own')
                 ctx.build_button('gcstart_build')
+                -- coming from GearSwap (Selindrile's, Mote's, Mirdain's...): its sets imported, one click away
+                imgui.Indent(16)
+                imgui.TextColored(palette.dim, 'Coming from GearSwap?')
+                imgui.SameLine()
+                if imgui.SmallButton('Import my GearSwap file##gcstart_gs') then imgui.OpenPopup('##gcstart_gs_pop') end
+                if imgui.IsItemHovered() then
+                    set_tip('Finds your GearSwap files and makes a MeebSwap draft of the one you pick (its sets under '
+                        .. 'MeebSwap\'s names), to check here before Save.')
+                end
+                if imgui.BeginPopup('##gcstart_gs_pop') then
+                    ctx.newjob.DrawImport()
+                    imgui.EndPopup()
+                end
+                imgui.Unindent(16)
             elseif st.act == 'fill' then
                 start_right('To fill')
                 if imgui.SmallButton('To fill##gcstart_fill') then editorState.selection.tab = 'fill' end
