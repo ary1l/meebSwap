@@ -267,7 +267,15 @@ local MIRDAIN_UNDER = { -- Midcast.<kind>.<x>
         enmity = 'BluEnmity' } }
 -- the sample SMN's pact classes (its pet_midcast_custom): MeebSwap SMN's BloodPact (physical) and BloodPact_<kind>
 local MIRDAIN_PET = { physical_bp = 'BloodPact', magic_bp = 'BloodPact_Magical', flamingcrush = 'Flaming Crush',
-    summoningmagic = 'BloodPact_Skill' }
+    summoningmagic = 'BloodPact_Skill',
+    -- BST (its pet_midcast_custom: Ready_TP / Ready_Magic / Ready_Debuff / Ready_Multi lists): MeebSwap's Ready kinds
+    -- (gcinclude.WearPetAction, common/gcpetdata.lua). TP: its TP-based moves, physical ones in MeebSwap's lists
+    tp = 'Ready_Physical', mab = 'Ready_Magic', macc = 'Ready_Debuff', multi = 'Ready_MultiHit' }
+-- Mirdain's bases: tables its sample files only copy into other sets (sets.WS['Aeolian Edge'] =
+-- set_combine(sets.WS.MAB, ...), each Quick Draw shot from QuickDraw.DMG, each breath from Pet_Midcast.Breath); its
+-- include never wears them by name. Dropped with a note (dev 12-22: imports with no dead set names).
+local MIRDAIN_BASES = { ['ws.mab'] = true, ['quickdraw.acc'] = true, ['quickdraw.dmg'] = true, ['quickdraw.stp'] = true,
+    ['pet_midcast.breath'] = true, ['midcast.mab'] = true }
 -- song kinds its equip_song_gear picks by name (the first a song's name has, in this order)
 local MIRDAIN_SONGS = { 'Finale', 'Lullaby', 'Threnody', 'Elegy', 'Requiem', 'March', 'Minuet', 'Madrigal', 'Ballad',
     'Scherzo', 'Mazurka', 'Paeon', 'Carol', 'Minne', 'Mambo', 'Etude', 'Prelude', 'Dirge', 'Sirvente', 'Aria' }
@@ -461,6 +469,12 @@ function G.MirdainPost(out, modes)
             drop(n, 'under each ability\'s set now (Mirdain wears it under sets.JA[name])')
         elseif n == 'Geomancy_Base' then
             drop(n, 'never worn: Mirdain wears Geomancy[spell], .Indi or .Geo')
+        elseif MIRDAIN_BASES[string.lower(out.from[n] or '')] and not (string.match(string.lower(out.from[n]), '^ws%.')
+            and modes[string.lower(string.match(out.from[n], '%.([^%.]+)$') or '')]) then -- (WS[mode] is worn)
+            drop(n, 'a base the file copies into other sets (each weapon skill, Quick Draw shot or breath has its own '
+                .. 'copy): Mirdain never wears it by itself')
+        elseif string.match(string.lower(out.from[n] or ''), '^pet_midcast%.tp ') then
+            drop(n, 'not a pet move\'s name (Mirdain\'s example of a move\'s own set): make a set named after the move')
         elseif string.match(n, '^Jugs_') then
             drop(n, "jug pets by its JobMode: put the jug in Call Beast / Bestial Loyalty")
         elseif string.match(n, '^Weapon_Songs') then
