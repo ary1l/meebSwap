@@ -5,6 +5,8 @@
 - Set editor, + New set: a typed name MeebSwap never wears no longer gets a plain Make. It says so, offers the near-miss as one click (`Tp_Acurracy` -> Make `Tp_Accuracy` instead) and keeps a small "Make anyway (only my own code wears it)". "from..." is now "Copy of...". (untested)
 - Set editor, Rename: a buff set's new name must be the game's buff name(s), as + Buff checks. (untested)
 - Rules: Wear has a Pick set list beside the box, and Save rule refuses a set you don't have (or, ticked, its _weapon / _mode versions). (untested)
+- `/meeb import` of a Selindrile / Mote BRD file: its song precast sets get names MeebSwap wears (`SongDebuff_Precast` -> `Wind_Precast`, `DaurdablaDummy_Precast` -> `Dummy_Precast`, `Lullaby_Precast` -> `Foe Lullaby_Precast`, each worn by a rule; `Mazurka_Precast` by a rule) and its FullLength `Daurdabla` set becomes `Harp` (`/forcestring`). CastingMode AoE / Resistant precast sets, a tier's precast that is the same as its family's (`Horde Lullaby II_Precast`) and the unused `SongRecast` are left out with a note, instead of sitting in the file as sets nothing wears. (untested)
+- BRD example: Pining Nocturne and Maiden's Virelai (enemy songs, bg-wiki) wear Wind like the other enemy songs. Only new files and imports get it; your BRD.lua is not changed. (untested)
 - Set editor: the X with unsaved edits asks every time (Save first / Discard them / Keep editing); a second X no longer throws them away. (untested)
 
 ## MeebSwap 0.99.18

@@ -662,7 +662,7 @@ profile.OnLoad = function()
             { when = { name = { has = { "Army's Paeon", 'Goblin Gavotte' } } }, wear = 'Dummy', exact = true },
             { wear = 'Buff', exact = true },
         } },
-        { on = 'Midcast', at = 'Midcast 1', when = { name = { has = { 'Requiem', 'Elegy', 'Threnody', 'Finale', 'Lullaby' } }, skill = 'Singing' }, wear = 'Wind', exact = true },
+        { on = 'Midcast', at = 'Midcast 1', when = { name = { has = { 'Requiem', 'Elegy', 'Threnody', 'Finale', 'Lullaby', 'Nocturne', 'Virelai' } }, skill = 'Singing' }, wear = 'Wind', exact = true },
         { on = 'Midcast', at = 'Midcast 1', when = { skill = 'Singing' }, first = {
             { when = { name = { has = 'Horde Lullaby' } }, wear = 'Horde', exact = true },
             { when = { name = { has = 'Foe Lullaby' } }, wear = 'Foe', exact = true },

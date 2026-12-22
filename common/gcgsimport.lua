@@ -1487,6 +1487,53 @@ function G.Draft(template, imported, info, setFile)
     if #preferred > 0 then
         imported.notes[#imported.notes + 1] = 'as the example names them: ' .. table.concat(preferred, ', ')
     end
+    -- Selindrile's / Mote's BRD precast and CastingMode sets, as names the BRD example wears (dev 12-22: imports
+    -- should leave no set a new player can't tell is dead). Its precast classes follow its song classes: SongDebuff
+    -- (a song on an enemy), DaurdablaDummy, Lullaby (Foe: Horde has its own), Mazurka; FullLength's sets.midcast.Daurdabla
+    -- is the example's Harp (/forcestring); CastingMode AoE / Resistant precast sets have no MeebSwap mode.
+    if string.find(template, "wear%s*=%s*'Wind'") then
+        local function same(a, b)
+            if type(a) ~= type(b) then return false end
+            if type(a) ~= 'table' then return a == b end
+            for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+            for k in pairs(b) do if a[k] == nil then return false end end
+            return true
+        end
+        local moved, gone = {}, {}
+        local function ren(from, to, need)
+            if (imported.sets[from] ~= nil) and (imported.sets[to] == nil) and ((need == nil) or has[need]) then
+                imported.sets[to], imported.from[to], imported.sets[from] = imported.sets[from], imported.from[from], nil
+                for i, n in ipairs(imported.order) do if n == from then imported.order[i] = to end end
+                moved[#moved + 1] = from .. ' -> ' .. to
+            end
+        end
+        ren('SongDebuff_Precast', 'Wind_Precast')
+        ren('DaurdablaDummy_Precast', 'Dummy_Precast')
+        ren('Lullaby_Precast', 'Foe Lullaby_Precast')
+        ren('Daurdabla', 'Harp', 'Harp')
+        local keep = {}
+        for _, n in ipairs(imported.order) do
+            local drop = string.match(n, '_[Aa][Oo][Ee]$') or string.match(n, '_[Aa][Oo][Ee]_Precast$')
+                or string.match(n, '_[Rr]esistant_Precast$') or (n == 'SongRecast')
+            -- Horde Lullaby II_Precast: MeebSwap's precast takes the family's (Horde Lullaby_Precast); the same gear
+            local fam = string.match(n, '^(.-) [IVX]+_Precast$')
+            if (fam ~= nil) and same(imported.sets[n], imported.sets[fam .. '_Precast']) then drop = true end
+            if drop then
+                gone[#gone + 1] = n
+                imported.sets[n] = nil
+            else
+                keep[#keep + 1] = n
+            end
+        end
+        imported.order = keep
+        if #moved > 0 then
+            imported.notes[#imported.notes + 1] = 'BRD song precast as MeebSwap wears it: ' .. table.concat(moved, ', ')
+        end
+        if #gone > 0 then
+            imported.notes[#imported.notes + 1] = 'BRD sets left out (CastingMode AoE / Resistant precast, a tier\'s '
+                .. 'precast that is the same as its family\'s, or unused by its code): ' .. table.concat(gone, ', ')
+        end
+    end
     -- Mote's / Selindrile's BRD wears a buff song's class set (SongEffect) and then the song's own set over it
     -- (job_midcast, then the default handler), so its March is only the pieces March adds. The example wears one
     -- set per buff song (its Singing rule's `first`): those sets get the SongEffect gear under them.
@@ -1710,6 +1757,14 @@ local SET_RULES = {
     { 'MeleeCureSolace', "{ on = 'Midcast', when = { family = 'Cure', buff = 'Afflatus Solace', mode = { wm = { isnt "
         .. "= 'None' } } }, wear = 'MeleeCureSolace' }," },
     { 'Precast_DT', "{ on = 'Precast', when = { toggle = { dt = true }, combat = true }, wear = 'Precast_DT' }," },
+    -- its BRD's precast song classes (renamed in G.Draft): a song on an enemy; a dummy song (the example's Dummy rule's
+    -- songs: low Paeons, Goblin Gavotte); Mazurka by its spell map
+    { 'Wind_Precast', "{ on = 'Precast', when = { skill = 'Singing', name = { has = { 'Requiem', 'Elegy', 'Threnody', "
+        .. "'Finale', 'Lullaby', 'Nocturne', 'Virelai' } } }, wear = 'Wind_Precast' }," },
+    { 'Dummy_Precast', "{ on = 'Precast', when = { skill = 'Singing', name = { has = { \"Army's Paeon\", 'Goblin Gavotte' }, "
+        .. "isnt = { \"Army's Paeon III\", \"Army's Paeon IV\", \"Army's Paeon V\", \"Army's Paeon VI\" } } }, wear = 'Dummy_Precast' }," },
+    { 'Mazurka_Precast', "{ on = 'Precast', when = { skill = 'Singing', name = { has = 'Mazurka' } }, wear = "
+        .. "'Mazurka_Precast' }," },
     -- its BST (job_pet_midcast; later rules win, as its if/else picks): /mset acc over PetAction, then the move's
     -- kind (a debuff move: DebuffReady over MagicReady), then TPBonus on a TP move under 1900 pet TP (its 2400 for
     -- a non-Warrior pet left out); Ready's recast set while dual wielding; Spur's axes
