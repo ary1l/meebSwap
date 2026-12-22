@@ -701,8 +701,11 @@ function G.Import(text, items)
         { '^Dt_%u+Reraise$', 'DefenseMode Reraise versions: /dt with /idleset reraise' },
         { '^Dt_%u+_HP$', 'DefenseMode HP versions: MeebSwap has one Dt (/dt) and one mdt (/mdt)' },
         { '^Idle_Kite', 'idle modes for kiting: /kite wears Movement' },
-        { '^Bestial Loyalty_', 'jug pets by its JugMode: put the jug you use in Bestial Loyalty / Call Beast' },
-        { '^Call Beast_', 'jug pets by its JugMode: put the jug you use in Bestial Loyalty / Call Beast' } }
+        { '^Bestial Loyalty_', 'jug pets by its JugMode: MeebSwap puts a carried jug in Ammo for Bestial Loyalty / '
+            .. 'Call Beast by itself (/jug picks which)' },
+        { '^Call Beast_', 'jug pets by its JugMode: MeebSwap puts a carried jug in Ammo for Bestial Loyalty / Call '
+            .. 'Beast by itself (/jug picks which)' },
+        { '^Reward_', 'its RewardMode (pet food by kind): MeebSwap puts your best carried pet food in Ammo for Reward' } }
     local LIGHT = { "cures in Light day or weather (MeebSwap's CureObi puts the obi on)" }
     local IDLEDT = { '/dt and /mdt put Dt and mdt over idle' }
     local PROC = { 'proc modes (/proc wears Proc engaged, Ws_Proc on a weapon skill)' }
@@ -1417,6 +1420,9 @@ function G.Draft(template, imported, info, setFile)
         { 'BloodPactRage_Precast', 'BP_Delay' }, { 'BloodPactWard_Precast', 'BP_Delay' },
         -- its BST: Pet.WS every Ready move, Pet.ReadyRecast on using Ready
         { 'Pet_WS', 'PetAction' }, { 'Pet_ReadyRecast', 'Ready_Delay' },
+        -- its Ready kinds: MeebSwap's own Ready_ kind sets (gcinclude.WearPetAction), when the example has them
+        { 'Pet_MagicReady', 'Ready_Magic' }, { 'Pet_DebuffReady', 'Ready_Debuff' },
+        { 'Pet_PhysicalDebuffReady', 'Ready_PhysicalDebuff' }, { 'Pet_MultiHitReady', 'Ready_MultiHit' },
         { 'Utsusemi_Precast', 'Precast_Utsusemi' } } -- NIN's
     -- a spell the example's rules wear under another name ({ name = { has = 'Honor March' } }, wear = 'Honor'): the
     -- file's set named for that spell. Spell names of two words or more only (RDM's Poison rule wears Int_Enfeebling)
@@ -1694,45 +1700,7 @@ local SPELL_GROUPS = {
 }
 -- Selindrile's BST Ready moves by kind (data/BST.lua: tp_based_ready_moves, magic_ready_moves...), for the rules
 -- that wear its Pet.MagicReady, DebuffReady... sets over PetAction
-local BST_READY = {
-    TP = {
-            'Sic', 'Somersault', 'Dust Cloud', 'Foot Kick', 'Sheep Song', 'Sheep Charge', 'Lamb Chop', 'Rage', 'Head Butt',
-            'Scream', 'Dream Flower', 'Wild Oats', 'Leaf Dagger', 'Claw Cyclone', 'Razor Fang', 'Roar', 'Gloeosuccus',
-            'Palsy Pollen', 'Soporific', 'Cursed Sphere', 'Geist Wall', 'Numbing Noise', 'Frog Kick', 'Nimble Snap',
-            'Cyclotail', 'Spoil', 'Rhino Guard', 'Rhino Attack', 'Hi-Freq Field', 'Sandpit', 'Sandblast',
-            'Mandibular Bite', 'Metallic Body', 'Bubble Shower', 'Bubble Curtain', 'Scissor Guard', 'Grapple',
-            'Spinning Top', 'Double Claw', 'Filamented Hold', 'Spore', 'Blockhead', 'Secretion', 'Fireball', 'Tail Blow',
-            'Plague Breath', 'Brain Crush', 'Infrasonics', 'Needleshot', 'Chaotic Eye', 'Blaster', 'Ripper Fang',
-            'Intimidate', 'Recoil Dive', 'Water Wall', 'Snow Cloud', 'Wild Carrot', 'Sudden Lunge', 'Noisome Powder',
-            'Wing Slap', 'Beak Lunge', 'Suction', 'Drainkiss', 'Acid Mist', 'Back Heel', 'Jettatura', 'Choke Breath',
-            'Fantod', 'Charged Whisker', 'Purulent Ooze', 'Corrosive Ooze', 'Tortoise Stomp', 'Harden Shell',
-            'Aqua Breath', 'Sensilla Blades', 'Tegmina Buffet', 'Sweeping Gouge', 'Zealous Snort', 'Tickling Tendrils',
-            'Pecking Flurry', 'Pestilent Plume', 'Foul Waters', 'Spider Web', 'Crossthrash', 'Venom Shower',
-            'Mega Scissors', 'Fluid Toss', 'Fluid Spread', 'Digest', 'Rhinowrecker', 'Disembowel', 'Extirpating Salvo',
-            'Frenzied Rage'
-    },
-    Magic = {
-            'Dust Cloud', 'Sheep Song', 'Scream', 'Dream Flower', 'Roar', 'Gloeosuccus', 'Palsy Pollen', 'Soporific',
-            'Cursed Sphere', 'Venom', 'Geist Wall', 'Toxic Spit', 'Numbing Noise', 'Spoil', 'Hi-Freq Field', 'Sandpit',
-            'Sandblast', 'Venom Spray', 'Bubble Shower', 'Filamented Hold', 'Silence Gas', 'Spore', 'Dark Spore',
-            'Fireball', 'Plague Breath', 'Infrasonics', 'Chaotic Eye', 'Blaster', 'Intimidate', 'Snow Cloud',
-            'Noisome Powder', 'TP Drainkiss', 'Jettatura', 'Charged Whisker', 'Purulent Ooze', 'Corrosive Ooze',
-            'Aqua Breath', 'Molting Plumage', 'Stink Bomb', 'Nectarous Deluge', 'Nepenthic Plunge', 'Pestilent Plume',
-            'Foul Waters', 'Spider Web', 'Nihility Song', 'Venom Shower', 'Digest'
-    },
-    Debuff = {
-            'Dust Cloud', 'Sheep Song', 'Scream', 'Dream Flower', 'Roar', 'Gloeosuccus', 'Palsy Pollen', 'Soporific',
-            'Geist Wall', 'Numbing Noise', 'Spoil', 'Hi-Freq Field', 'Sandpit', 'Sandblast', 'Filamented Hold', 'Spore',
-            'Fireball', 'Infrasonics', 'Chaotic Eye', 'Blaster', 'Intimidate', 'Noisome Powder', 'TP Drainkiss',
-            'Jettatura', 'Purulent Ooze', 'Corrosive Ooze', 'Pestilent Plume', 'Spider Web', 'Nihility Song'
-    },
-    MultiHit = {
-            'Pentapeck', 'Tickling Tendrils', 'Sweeping Gouge', 'Chomp Rush', 'Wing Slap', 'Pecking Flurry'
-    },
-    PhysicalDebuff = {
-            'Sudden Lunge', 'Extirpating Salvo', 'Choke Breath'
-    },
-}
+local BST_READY = gFunc.LoadFile('common\\gcpetdata.lua') -- one list for import and the engine
 local function ready(kind) -- a BST_READY list, as the rule's text
     local q = {}
     for _, n in ipairs(BST_READY[kind]) do q[#q + 1] = "'" .. string.gsub(n, "'", "\\'") .. "'" end

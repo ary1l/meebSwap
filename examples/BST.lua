@@ -135,7 +135,14 @@ local sets = {
     Ready_Delay = { -- worn when you use a Ready move
         Legs = 'Gleti\'s Breeches',
     },
-    PetAction = { -- default for pet moves; add a set named after a move to override
+    -- Ready moves by kind (MeebSwap knows each move's kind), over PetAction; a set named after a move goes over these.
+    -- Empty ones change nothing.
+    Ready_Physical = {},
+    Ready_Magic = {}, -- magic moves (Dust Cloud, Fireball...)
+    Ready_Debuff = {}, -- magic moves that debuff (Sheep Song, Spider Web...), over Ready_Magic
+    Ready_MultiHit = {}, -- Pentapeck, Sweeping Gouge...
+    Ready_PhysicalDebuff = {}, -- Sudden Lunge, Extirpating Salvo, Choke Breath
+    PetAction = { -- every pet move first; Ready_ kinds and a set named after a move go over it
         Ammo = 'Voluspa Tathlum',
         Head = 'Nyame Helm',
         Neck = 'Shulmanu Collar',
@@ -257,7 +264,7 @@ end
 profile.HandleDefault = function()
     local petAction = gData.GetPetAction(); -- pet actions arrive here, not in HandleAbility
     if (petAction ~= nil) then
-        if not ByName(petAction.Name) then gFunc.EquipSet(sets.PetAction) end
+        gcinclude.WearPetAction(petAction); -- PetAction, then (BST) its Ready_ kind, then a set named after the move, each over the last
         return;
     end
     local player = gData.GetPlayer();

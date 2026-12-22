@@ -690,6 +690,44 @@ function gcinclude.JugCommand(arg)
     return gcinclude.Jug .. ' (' .. #carried .. ' carried)'
 end
 
+-- A pet's move (HandleDefault with gData.GetPetAction(): LuAshitacast has no pet handler), each layer over the one
+-- before: PetAction, then on BST the move's kind (Ready_Magic, then Ready_Debuff over it for a debuff move;
+-- Ready_PhysicalDebuff; Ready_MultiHit; else Ready_Physical; common/gcpetdata.lua's lists), then the move's own set
+-- (['Sweeping Gouge']). Empty or missing sets change nothing.
+function gcinclude.WearPetAction(pa)
+    pa = pa or gData.GetPetAction()
+    if (pa == nil) or (type(pa.Name) ~= 'string') then return end
+    local base = gcinclude.FindSet('PetAction')
+    if (type(base) == 'table') then gFunc.EquipSet(base) end
+    local player = gData.GetPlayer()
+    if (player ~= nil) and (player.MainJob == 'BST') then
+        if gcinclude.ReadyKinds == nil then
+            local ok, t = pcall(gFunc.LoadFile, 'common\\gcpetdata.lua')
+            gcinclude.ReadyKinds = {}
+            for kind, list in pairs(ok and (type(t) == 'table') and t or {}) do
+                gcinclude.ReadyKinds[kind] = {}
+                for _, n in ipairs(list) do gcinclude.ReadyKinds[kind][string.lower(n)] = true end
+            end
+        end
+        local k, n = gcinclude.ReadyKinds, string.lower(pa.Name)
+        local function wear(name)
+            local set = gcinclude.FindSet(name)
+            if (type(set) == 'table') then gFunc.EquipSet(set) end
+        end
+        if (k.Magic or {})[n] then
+            wear('Ready_Magic')
+            if (k.Debuff or {})[n] then wear('Ready_Debuff') end
+        elseif (k.PhysicalDebuff or {})[n] then
+            wear('Ready_PhysicalDebuff')
+        elseif (k.MultiHit or {})[n] then
+            wear('Ready_MultiHit')
+        else
+            wear('Ready_Physical')
+        end
+    end
+    gcinclude.ByName(pa.Name)
+end
+
 -- HandleAbility, after the job file and its rules: the jug / pet food the ability needs, or stop it.
 function gcinclude.WearPetItem()
     local action = gData.GetAction()

@@ -232,7 +232,7 @@ end
 profile.HandleDefault = function()
     local petAction = gData.GetPetAction(); -- pet actions arrive here, not in HandleAbility
     if (petAction ~= nil) then
-        if not ByName(petAction.Name) then gFunc.EquipSet(sets.PetAction) end
+        gcinclude.WearPetAction(petAction); -- PetAction, then (BST) its Ready_ kind, then a set named after the move, each over the last
         return;
     end
     local player = gData.GetPlayer();

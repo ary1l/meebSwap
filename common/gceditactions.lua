@@ -832,6 +832,18 @@ function actionModel.New(context)
         doomed = { 'doomed (Doom, Bane)', "While doomed (Doom or Bane), over everything (MeebSwap's own Doomed set "
             .. 'when this one is empty).' },
         lightbonus = { 'Healing Magic', 'Healing Magic spells as they go off (midcast), over your midcast sets.' },
+        petaction = { 'your pet uses a move', 'When your pet uses a move (Ready, an automaton or wyvern move...): the first '
+            .. 'layer; on BST its Ready_ kind and then the move\'s own set go over it.' },
+        ready_physical = { 'BST: a physical Ready move', 'BST: when your pet uses a physical Ready move, over PetAction '
+            .. '(the move\'s own set goes over it).' },
+        ready_magic = { 'BST: a magic Ready move', 'BST: when your pet uses a magic Ready move (Dust Cloud, Fireball...), '
+            .. 'over PetAction.' },
+        ready_debuff = { 'BST: a debuff Ready move', 'BST: when your pet uses a magic Ready move that debuffs (Sheep '
+            .. 'Song, Spider Web...), over Ready_Magic.' },
+        ready_multihit = { 'BST: a multi-hit Ready move', 'BST: when your pet uses a multi-hit Ready move (Pentapeck, '
+            .. 'Sweeping Gouge...), over PetAction.' },
+        ready_physicaldebuff = { 'BST: a physical debuff Ready move', 'BST: when your pet uses Sudden Lunge, Extirpating '
+            .. 'Salvo or Choke Breath, over PetAction.' },
     }
     -- What MeebSwap also wears by itself below a threshold (SetRegenRefreshGear), over your sets: { short, sentence }.
     local AUTO_WHEN = {
