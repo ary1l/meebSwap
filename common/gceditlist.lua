@@ -826,6 +826,32 @@ end
 -- Simple view's headings (the rest show with Show everything, a filter or a search)
 local SIMPLE_GROUPS = { Idle = true, Defense = true, Melee = true, ['Weapon skills'] = true, Weapons = true, Casting = true,
     Pet = true }
+-- The modes on now, as the word in a set's name each one adds (Acc for /mset Acc), cached a frame; ctx.mode_word(name):
+-- '/mset Acc' when name has that word as a part (Tp_Acc, Idle_Chango_Refresh), else nil
+local MODE_CYCLES = { { 'Weapons', '/wm' }, { 'MeleeSet', '/mset' }, { 'IdleSet', '/idleset' }, { 'RangedSet', '/rset' },
+    { 'MagicSet', '/magset' }, { 'ShotSet', '/shotset' }, { 'QdSet', '/qdset' } }
+local MODE_OFF = { default = true, unknown = true, off = true, none = true, damage = true, base = true }
+local modesNow = { at = nil, list = {} }
+ctx.mode_word = function(name)
+    local now = os.clock()
+    if (modesNow.at == nil) or (now - modesNow.at > 0.5) then
+        modesNow.at, modesNow.list = now, {}
+        for _, c in ipairs(MODE_CYCLES) do
+            local ok, v = pcall(function() return gcdisplay.GetCycle(c[1]) end)
+            if ok and (type(v) == 'string') and (v ~= '') and not MODE_OFF[string.lower(v)]
+                and ((c[1] ~= 'Weapons') or ((gcinclude ~= nil) and gcinclude.IsWeaponValue(v))) then
+                modesNow.list[#modesNow.list + 1] = { string.lower(v), c[2] .. ' ' .. v }
+            end
+        end
+    end
+    if #modesNow.list == 0 then return nil end
+    local parts = {}
+    for w in string.gmatch(string.lower(name), '[^_]+') do parts[w] = true end
+    for _, m in ipairs(modesNow.list) do
+        if parts[m[1]] then return m[2] end
+    end
+    return nil
+end
 -- the word the main sets show beside their name in the list (when they're on)
 local LIST_CAPTION = { idle = 'standing', tp_default = 'fighting', ws_default = 'weapon skills', precast = 'fast cast',
     midcast = 'casting', dt = 'with /dt', movement = 'running', petaction = 'pet moves', idle_pet = 'pet out, you idle',
@@ -1533,6 +1559,17 @@ local function draw_sets()
                     if cap ~= nil then
                         imgui.SameLine(0, 8)
                         imgui.TextColored(palette.dim, cap)
+                    end
+                    -- a mode that's on (/mset Acc, /wm Chango...) and this set is its version (Tp_Acc, Idle_Chango):
+                    -- marked, so you can see what the mode changes (dev 12-22)
+                    local modeOn = (not gone) and (set.parentName == nil) and ctx.mode_word(set.name) or nil
+                    if modeOn ~= nil then
+                        imgui.SameLine(0, 8)
+                        pill(modeOn, palette.ok, palette.chipBg)
+                        if imgui.IsItemHovered() then
+                            set_tip(modeOn .. ' is on now, and this set is that mode\'s: it goes on with it (a version like '
+                                .. 'Tp_Acc goes over its base set, Tp_Default).')
+                        end
                     end
                     local nGap = ((gaps ~= nil) and (#gaps > 0)) and #gaps or nil
                     local no = not_owned(set)

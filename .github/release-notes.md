@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Set editor: while /wm, /mset, /idleset, /rset, /magset, /shotset or /qdset has a mode on, the sets made for that mode (Tp_Acc, Idle_Chango, Nuke_Macc...) show a green "/mset Acc"-style pill in the list, so you can see what the mode changes. (untested)
 - Set editor: the set search box finds more than sets. Under it, "Also:" offers Settings with "<what you typed>" (opens MeebSwap settings searched for it) and up to 4 matching commands from /meeb help (hover for the line, click for it in chat). (untested)
 - Set editor, New job file: "From a friend's MeebSwap file" (its whole path) takes only that file's sets, checked to be plain gear (anything that runs code is refused), puts them in MeebSwap's own example code for the job picked, and opens it as a draft; their rules and code are not copied, and nothing changes until Save. (untested)
 - Set editor: the first time it shows BST, PUP, COR, RNG, BRD, THF or SMN for a character, a short card says what MeebSwap does by itself on that job (jugs and pet food, /pupmode auto, Quick Draw, True Shot, songs, TH, Blood Pacts), until Got it. (untested)
