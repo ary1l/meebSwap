@@ -1241,7 +1241,7 @@ local function draw_rename()
         end
         imgui.PopTextWrapPos()
         local from = set.name
-        if imgui.Button((set.new and 'Rename' or 'Rename on Save') .. '##gcedit_rename') and not problem then
+        if imgui.Button('Rename##gcedit_rename') and not problem then
             for old, to in pairs(plan) do ctx.stage_rename(old, to) end
             feedback((set.new and 'Renamed: ' or 'Rename staged: ') .. from .. ' -> ' .. new .. ' (unsaved).')
             imgui.CloseCurrentPopup()
@@ -1354,7 +1354,7 @@ local function draw_save_review()
     end
     local gone = wm.removal()
     if (#gone.remove > 0) or (#gone.flags > 0) then
-        imgui.TextColored(palette.blue, 'Weapon cycle removals on Save')
+        imgui.TextColored(palette.blue, 'Weapon modes removed on Save')
         imgui.PushTextWrapPos(0)
         wm.draw(gone)
         for _, l in ipairs(gone.left) do
@@ -1371,10 +1371,10 @@ local function draw_save_review()
         for _, name in ipairs(names) do
             local e = staged[name]
             if (name == 'Rules') and (not e.remove) and (ctx.rules ~= nil) then -- a rule a line, in words
-                imgui.TextUnformatted('  gcinclude.Rules: ' .. #e.value .. ((#e.value == 1) and ' rule' or ' rules'))
+                imgui.TextUnformatted('  Rules: ' .. #e.value .. ((#e.value == 1) and ' rule' or ' rules'))
                 for i, rule in ipairs(e.value) do
                     imgui.TextColored(palette.dim, '    ' .. i .. '. ' .. tostring(rule.on) .. ': '
-                        .. ctx.rules.R.Say(rule) .. ((rule.layer == 'top') and ' (over everything)' or '')
+                        .. ctx.rules.R.Say(rule) .. ((rule.layer == 'top') and ' (always wins)' or '')
                         .. (rule.off and ' (off)' or ''))
                 end
             else
@@ -2360,6 +2360,15 @@ local function draw_job_files()
         imgui.OpenPopup('##job_file_picker')
     end
     if imgui.IsItemHovered() then set_tip('Browse this character\'s job files.\n' .. editorState.document.path) end
+    -- a new job file in one click from the top (dev 12-22: it was only inside the file list above)
+    imgui.SameLine(0, 4)
+    if imgui.SmallButton('+ New job file##job_new') then imgui.OpenPopup('##job_new_popup') end
+    if imgui.IsItemHovered() then set_tip('Make a job file for any job: from the gear you own, the example, or the '
+        .. 'example\'s set names with no gear.') end
+    if imgui.BeginPopup('##job_new_popup') then
+        ctx.newjob.Draw()
+        imgui.EndPopup()
+    end
     if not imgui.BeginPopup('##job_file_picker') then return false end
     imgui.TextUnformatted('Job files for ' .. (gState.PlayerName or 'this character'))
     imgui.TextColored(palette.dim, 'Browse and edit; your active job stays loaded.')
@@ -2570,12 +2579,12 @@ do -- (in a block: the main chunk is at Lua's 200 locals)
 ctx.build_button = function(id)
     imgui.PushStyleColor(ImGuiCol_Button, palette.save)
     imgui.PushStyleColor(ImGuiCol_ButtonHovered, palette.saveHi)
-    local go = imgui.SmallButton('Keep only my gear (/meeb build)##' .. id)
+    local go = imgui.SmallButton('Keep only gear I own##' .. id)
     imgui.PopStyleColor(2)
     if imgui.IsItemHovered() then
         set_tip(
             wrap(
-                'Opens a draft here:\n- the example, with every piece you do not own commented out\n- your own +N of an item kept\nTo fill lists the gaps. Save writes it as your '
+                '/meeb build. Opens a draft here:\n- the example, with every piece you do not own commented out\n- your own +N of an item kept\nTo fill lists the gaps. Save writes it as your '
                     .. editorState.document.file .. '.', 60
             )
         )
@@ -2681,7 +2690,7 @@ ctx.draw_start = function()
         imgui.TextColored(st.done and palette.dim or palette.text, st.text)
         if not st.done then
             if st.act == 'build' then
-                start_right('Keep only my gear (/meeb build)')
+                start_right('Keep only gear I own')
                 ctx.build_button('gcstart_build')
             elseif st.act == 'fill' then
                 start_right('To fill')
@@ -2766,11 +2775,11 @@ local function body()
     end
     if doc.dropNotes then
         imgui.SameLine(0, 10)
-        if imgui.SmallButton('Keep /meeb build notes##gct_n') then doc.dropNotes, doc.revision = nil, doc.revision + 1 end
+        if imgui.SmallButton('Keep the build notes##gct_n') then doc.dropNotes, doc.revision = nil, doc.revision + 1 end
         if imgui.IsItemHovered() then set_tip('They go on Save. Click to keep them.') end
     elseif (doc.notesN or 0) > 0 then
         imgui.SameLine(0, 10)
-        if imgui.SmallButton('Remove /meeb build notes (' .. doc.notesN .. ')##gct_n') then
+        if imgui.SmallButton('Remove the build notes (' .. doc.notesN .. ')##gct_n') then
             doc.dropNotes, doc.revision = true, doc.revision + 1
             feedback('/meeb build notes go on Save (' .. doc.notesN .. ').')
         end

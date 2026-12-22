@@ -9,6 +9,9 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- Set editor, plain words: "Keep only my gear (/meeb build)" -> "Keep only gear I own", "Set displaced rule" -> "Leave empty (2-handed weapon)", "Drop commented line" -> "Clear this slot", "Rename on Save" -> "Rename", "/meeb build notes" -> "build notes", "Weapon cycle removals" -> "Weapon modes removed"; Rules: "Job layer / Over everything" -> "Normal / Always wins", "with its weapon and /mset versions" -> "also its weapon and Acc versions", "More: layer, cancel it, note" -> "More options", "(Lua pattern)" -> "a pattern (advanced)"; the Save review says "Rules: N" instead of code. Commands stay in the hover text. (untested)
+- Set editor, set list: a set name with a likely typo shows a "typo?" mark and one nothing ever puts on shows "never worn", on the row itself (hover for what to do), not only in the hover or the filters. (untested)
+- Set editor: a "+ New job file" button beside the file name (it was inside the file list). (untested)
 - Set editor, + New set: shot sets (Preshot, Midshot, Midshot_Acc, Buffs_Preshot, Buffs_Midshot, Buffs_Midshot_TrueShot) and a buff row's Shot button are offered only on RNG and COR or a file whose Preshot / Midshot sets have gear; Buffs_MultiShot_TP / _Dmg only on RNG and COR. (dev 12-22: an RDM file was offered them) (untested)
 - Set editor: pet sets have a Pet heading of their own (PetAction, Pet_*, Idle_Pet, Ready_*, Tp_Pet, BloodPact*, BP_Delay), so a BST / PUP / SMN player finds them in one place. Your own heading order is kept; Pet joins it. (untested)
 - Set editor: Get gear and Pack with unsaved edits read "(save first)" and open Save instead of running on your old sets. (untested)

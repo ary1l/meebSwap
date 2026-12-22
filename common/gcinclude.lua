@@ -4899,7 +4899,7 @@ function gcinclude.InitStep(tries)
     if (GcEditReopen == nil) and (GoomSwapFallback == nil) and (gcinclude.UnchangedExample() ~= nil) then -- a new user's first load: say what to do
         gcinclude.Say('This is MeebSwap\'s ' .. gcinclude.UnchangedExample()
             .. ' example, as is: its sets name gear you may not own. '
-            .. '/meeb edit, then "Keep only my gear" (or /meeb build), to start from what you own.')
+            .. '/meeb edit, then "Keep only gear I own" (or /meeb build), to start from what you own.')
     end
     GoomSwapFallback = nil
     -- A job with no <JOB>.lua: LuAshitacast loads its DefaultProfile (LAC state.lua AutoLoadProfile). Set once to

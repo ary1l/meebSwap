@@ -156,8 +156,7 @@ local function set_completion_tip(set, status)
     if status.edited then detail = detail .. '\nIncludes unsaved edits.' end
     local word, meant = name_hint(set)
     if word ~= nil then
-        detail = detail .. '\nNothing reads "' .. word .. '" in this name: did you mean ' .. meant .. '? (Set names: '
-            .. 'docs/set-naming.md)'
+        detail = detail .. '\nNothing reads "' .. word .. '" in this name: did you mean ' .. meant .. '?'
     end
     local win, twins = gun_clash(set)
     if win ~= nil then
@@ -1338,6 +1337,29 @@ local function draw_sets()
                     if set.code ~= nil then
                         imgui.SameLine(0, 10)
                         pill('code', palette.dim, palette.chipBg)
+                    end
+                    -- a name with a typo, or one nothing wears: said on the row, not only in its hover (dev 12-22:
+                    -- players don't hover or filter)
+                    if not gone then
+                        local word, meant = name_hint(set)
+                        if word ~= nil then
+                            imgui.SameLine(0, 10)
+                            pill('typo?', palette.warn, palette.warnBg or palette.chipBg)
+                            if imgui.IsItemHovered() then
+                                set_tip('Nothing reads "' .. word .. '" in this name: did you mean ' .. meant .. '?\n'
+                                    .. 'Right-click the set, Rename.')
+                            end
+                        elseif (set.code == nil) and (ctx.actions ~= nil) and (ctx.actions.Unused ~= nil) then
+                            local ok, unused = pcall(is_unused, set)
+                            if ok and unused then
+                                imgui.SameLine(0, 10)
+                                pill('never worn', palette.dim, palette.chipBg)
+                                if imgui.IsItemHovered() then
+                                    set_tip('MeebSwap and your job file never put this set on. Rename it to a name '
+                                        .. 'that is worn, or delete it.')
+                                end
+                            end
+                        end
                     end
                     local nGap = ((gaps ~= nil) and (#gaps > 0)) and #gaps or nil
                     local no = not_owned(set)

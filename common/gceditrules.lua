@@ -38,7 +38,7 @@ return function(o)
     function M.IsBuff(name) return (type(name) == 'string') and ((buff_index()[string.lower(name)] or 0) > 0) end
 
     local OP_WORDS = { is = 'is', isnt = 'is not', has = 'has', hasall = 'has all of', start = 'starts with', ends = 'ends with',
-        pattern = 'matches (Lua pattern)',
+        pattern = 'matches a pattern (advanced)',
         lt = '<', le = '<=', gt = '>', ge = '>=', eq = '=', ne = 'not' }
     local CYCLE_NAMES = { 'wm', 'mset', 'idleset', 'wsset', 'rset', 'magset', 'tankset', 'qdset', 'shotset', 'weapon', 'pupmode', 'hoxne', 'mw',
         'subw', 'rw', 'ammoset' }
@@ -437,7 +437,7 @@ return function(o)
             chip(spot_label(rule.at), palette.ok, palette.okBg)
             if imgui.IsItemHovered() then set_tip(spot_tip(rule.at)) end
         elseif rule.layer == 'top' then
-            chip('over everything', palette.warn, palette.warnBg)
+            chip('always wins', palette.warn, palette.warnBg)
             if imgui.IsItemHovered() then set_tip(TOP_NOTE) end
         end
         if rule.stop then chip('cancels it', palette.bad, palette.chipBg) end
@@ -643,7 +643,7 @@ return function(o)
             elseif meta.kind ~= 'list' then
                 local op = W.Pick(id .. '_op', OP_WORDS[r.op or 'is'], { { 'is', 'is' }, { 'isnt', 'is not' },
                     { 'has', 'has' }, { 'hasall', 'has all of' }, { 'start', 'starts with' }, { 'ends', 'ends with' },
-                    { 'pattern', 'matches (Lua pattern)' } }, 120)
+                    { 'pattern', 'matches a pattern (advanced)' } }, 120)
                 if op ~= nil then r.op = op end
             end
             if meta.kind ~= 'list' then imgui.SameLine() end
@@ -821,7 +821,7 @@ return function(o)
             imgui.TextColored(palette.warn, 'no set by that name yet')
         end
         imgui.SameLine()
-        imgui.Checkbox('with its weapon and /mset versions##rb_versions', e.versions)
+        imgui.Checkbox('also its weapon and Acc versions##rb_versions', e.versions)
         if imgui.IsItemHovered() then
             set_tip('Ticked: as a set worn by name (Savage Blade, then Savage Blade_Naegling, Savage Blade_Acc...). '
                 .. 'Unticked: that set only.')
@@ -863,7 +863,7 @@ return function(o)
             e.more = (e.rule.layer == 'top') or (e.rule.stop == true) or ((e.rule.note or '') ~= '') or (e.rule.at ~= nil)
         end
         imgui.Spacing()
-        if button((e.more and 'Less' or 'More: layer, cancel it, note') .. '##rb_more', 'ghost') then e.more = not e.more end
+        if button((e.more and 'Less' or 'More options') .. '##rb_more', 'ghost') then e.more = not e.more end
         if not e.more then
             -- nothing more shown
         elseif (e.member == nil) and (e.rule.at ~= nil) and not e.unspot then
@@ -874,15 +874,15 @@ return function(o)
             imgui.SameLine()
             if imgui.SmallButton('Use a layer instead##rb_unspot') then e.unspot = true end
             if imgui.IsItemHovered() then
-                set_tip('The rule then goes on with the other rules (job layer or over everything), not at its spot.')
+                set_tip('The rule then goes on with the other rules (Normal or Always wins), not at its spot.')
             end
         elseif e.member == nil then
             imgui.TextColored(palette.dim, 'Layer')
             imgui.SameLine(90)
-            if button('Job layer##rb_job', (not e.top[1]) and 'accent' or 'plain') then e.top[1] = false end
+            if button('Normal##rb_job', (not e.top[1]) and 'accent' or 'plain') then e.top[1] = false end
             if imgui.IsItemHovered() then set_tip(JOB_NOTE) end
             imgui.SameLine()
-            if button('Over everything##rb_top', e.top[1] and 'accent' or 'plain') then e.top[1] = true end
+            if button('Always wins##rb_top', e.top[1] and 'accent' or 'plain') then e.top[1] = true end
             if imgui.IsItemHovered() then set_tip(TOP_NOTE) end
             if e.top[1] then
                 imgui.PushTextWrapPos(0)

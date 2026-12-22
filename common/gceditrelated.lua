@@ -562,7 +562,7 @@ local function draw_versions()
         imgui.TextColored(palette.section, 'Create sets from ' .. V.base.name)
         imgui.PushTextWrapPos(540)
         imgui.TextColored(palette.dim, 'Each goes on over ' .. V.base.name .. ' when its mode or buff is on. Tick the ones '
-            .. 'whose gear should differ, then Make. Nothing is written until Save + reload. Names: docs/set-naming.md.')
+            .. 'whose gear should differ, then Make. Nothing is written until Save + reload.')
         imgui.PopTextWrapPos()
         imgui.Checkbox('Start as a copy of ' .. V.base.name .. '##gcv_copy', V.copy)
         if imgui.IsItemHovered() then
@@ -1969,8 +1969,8 @@ local function draw_picker(set)
     end
     local gh = (now == nil) and ghost_of(set, editorState.selection.slot) or nil -- read once: the click below drops it
     if gh ~= nil then
-        if actionShown then editorPanels.SameLineIfFits(imgui, text_w('Drop commented line') + 24) end
-        if red_button('Drop commented line##gcedit', true) then edit(set, editorState.selection.slot, nil) end
+        if actionShown then editorPanels.SameLineIfFits(imgui, text_w('Clear this slot') + 24) end
+        if red_button('Clear this slot##gcedit', true) then edit(set, editorState.selection.slot, nil) end
         if imgui.IsItemHovered() then
             set_tip(wrap('Empties the slot. Save deletes its commented-out ' .. gh.name .. ' line from the file.', 60))
         end
@@ -2829,7 +2829,7 @@ local function draw_context_menu()
             end
             imgui.Separator()
             local defined = current(set, slot)
-            if menu_button('Set displaced rule##context', editable
+            if menu_button('Leave empty (2-handed weapon)##context', editable
                 and not (defined and defined.name and string.lower(defined.name) == 'displaced')) then
                 edit(set, slot, { name = 'displaced', augs = {} })
                 feedback('Set ' .. set.name .. ' / ' .. slot .. ' to displaced (unsaved).')

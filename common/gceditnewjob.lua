@@ -88,7 +88,7 @@ return function(o)
         end
         if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
             set_tip(exists and ('You have ' .. pick .. '.lua already.') or ('The ' .. pick .. ' example as it is, as your '
-                .. pick .. '.lua: its sets name gear you may not own (Keep only my gear sorts that out).'))
+                .. pick .. '.lua: its sets name gear you may not own (Keep only gear I own sorts that out).'))
         end
         imgui.SameLine()
         if imgui.SmallButton('Empty sets##newjob_empty') and not exists then
