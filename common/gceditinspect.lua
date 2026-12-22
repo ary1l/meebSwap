@@ -1145,7 +1145,7 @@ end
 -- Revert / Rename / Delete rows. part 'edit': Revert and Rename; 'drop': Delete (Discard for a new set); nil: all.
 -- The moment a rule wearing a set most likely means, by the set's heading (the builder lets you change it).
 local RULE_MOMENT = { ['Weapon skills'] = 'Weaponskill', ['Named weapon skills'] = 'Weaponskill',
-    ['Job abilities'] = 'Ability', Casting = 'Midcast', ['Spells (by name)'] = 'Midcast' }
+    ['Job abilities'] = 'Ability', Casting = 'Midcast', ['Spells (by name)'] = 'Midcast', Pet = 'Pet' }
 -- The pieces a set names that sit in a bag you can't equip from (Satchel, Safe...): the copies it names, once each.
 local function gear_away(set)
     local out, seen = {}, {}
