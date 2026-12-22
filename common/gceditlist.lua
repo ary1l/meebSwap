@@ -728,6 +728,10 @@ local function make_listed(s, from)
     editorState.ui.addTo = nil
     imgui.CloseCurrentPopup()
 end
+-- the word the main sets show beside their name in the list (when they're on)
+local LIST_CAPTION = { idle = 'standing', tp_default = 'fighting', ws_default = 'weapon skills', precast = 'fast cast',
+    midcast = 'casting', dt = 'with /dt', movement = 'running', petaction = 'pet moves', idle_pet = 'pet out, you idle',
+    preshot = 'snapshot', midshot = 'ranged shots' }
 -- When a listed set goes on, for its hover (the Used for sentence); false: nothing by its name wears it.
 local function when_of(s)
     if (s.when == nil) and (ctx.actions ~= nil) and (ctx.actions.When ~= nil) then
@@ -1360,6 +1364,12 @@ local function draw_sets()
                                 end
                             end
                         end
+                    end
+                    -- the main sets say in a word when they're on (dev 12-22: new players don't know where to start)
+                    local cap = (not gone) and LIST_CAPTION[string.lower(set.name)] or nil
+                    if cap ~= nil then
+                        imgui.SameLine(0, 8)
+                        imgui.TextColored(palette.dim, cap)
                     end
                     local nGap = ((gaps ~= nil) and (#gaps > 0)) and #gaps or nil
                     local no = not_owned(set)
