@@ -423,6 +423,9 @@ end
 ctx.ability_kinds = ability_kinds
 local function builtin_group(n)
     local l = string.lower(n)
+    -- pet sets in one heading (Idle_Pet too, not under Idle): PetAction, Pet_Dt, Pet_<pupmode>, Ready_ kinds, BloodPact
+    if (l == 'petaction') or string.match(l, '^pet_') or string.match(l, '^idle_pet') or (l == 'tp_pet')
+        or string.match(l, '^ready_') or string.match(l, '^bloodpact') or (l == 'bp_delay') then return 'Pet' end
     if string.match(l, '^idle') or (l == 'resting') or (l == 'town') then return 'Idle' end
     if DEFENSE[n] then return 'Defense' end
     if string.match(l, '^tp_') then return 'Melee' end

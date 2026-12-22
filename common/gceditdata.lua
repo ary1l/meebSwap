@@ -28,6 +28,7 @@ data.GROUPS = {
     'Weapons',
     'Casting',
     'Job abilities',
+    'Pet', -- pet sets (PetAction, Pet_*, Idle_Pet, Ready_*, Tp_Pet, BloodPact*): dev 12-22, one place for pet jobs
     'Named weapon skills',
     'Spells (by name)',
     'Received',

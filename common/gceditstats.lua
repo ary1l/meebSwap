@@ -1044,6 +1044,8 @@ local function focus_kind(set, elementalWS)
     end
     if (g == 'Melee') or string.match(l, '^hoxne_tp') or (l == 'buffs_tp') then return 'tp' end
     if g == 'Idle' then return 'idle' end
+    if (g == 'Pet') and string.match(l, '^idle_pet') then return 'idle' end -- under the Pet heading since 12-22
+    if (g == 'Pet') and (l == 'tp_pet') then return 'tp' end
     if g == 'Job abilities' then
         if lb == 'quick draw' then return string.match(l, '_tp$') and 'quickdrawtp' or 'quickdraw' end
         if string.match(lb, ' roll$') or (lb == 'double-up') then return 'roll' end
