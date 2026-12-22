@@ -1473,6 +1473,9 @@ local function draw_sets()
                     end
                     -- the main sets say in a word when they're on (dev 12-22: new players don't know where to start)
                     local cap = (not gone) and LIST_CAPTION[string.lower(set.name)] or nil
+                    local wmName = (not gone) and (set.parentName == nil) and string.match(set.name, '^[Ww]eapon_([%w]+)$')
+                        or nil
+                    if (cap == nil) and (wmName ~= nil) then cap = '/wm ' .. string.lower(wmName) end
                     if cap ~= nil then
                         imgui.SameLine(0, 8)
                         imgui.TextColored(palette.dim, cap)

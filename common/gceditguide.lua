@@ -78,6 +78,10 @@ return function(o)
         elseif set == nil then
             M.target, M.text = 'sets', 'Click a set in the list on the left to open it. Idle (standing still) and '
                 .. 'Tp_Default (fighting) are good first ones.'
+        elseif (next(set.slots or {}) ~= nil) and string.match(set.name or '', '^[Ww]eapon_([%w]+)$') then
+            local w = string.match(set.name, '^[Ww]eapon_([%w]+)$')
+            M.target, M.text = 'sets', 'A weapon set: /wm ' .. string.lower(w) .. ' puts these weapons on. Only Main, '
+                .. 'Sub, Range and Ammo go in it. Pick another set on the left when done.'
         elseif next(set.slots or {}) == nil then
             M.target, M.text = 'slots', 'This set is empty: click a slot square to pick its gear from your bags, or '
                 .. 'More > Use worn to copy what you are wearing now.'
