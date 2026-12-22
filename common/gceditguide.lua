@@ -23,12 +23,16 @@ return function(o)
 
     -- the step for now. set: the open set (nil: none); rules: the Rules page is open; unsaved: edits not saved;
     -- fill: slots To fill lists; starting: Getting started is shown
-    function M.Compute(set, rules, unsaved, fill, starting)
+    -- slot / tab: the slot picked and the right pane's tab
+    function M.Compute(set, rules, unsaved, fill, starting, slot, tab)
         M.target, M.text = nil, nil
         if is_off() or ((o.state() or {}).ui or {}).saving then return end
         if rules then
             M.target, M.text = nil, 'Rules: + New rule (or a start beside it), pick when and what it wears, Save rule. '
                 .. '"<  SETS" goes back to your sets.'
+        elseif (set ~= nil) and (slot ~= nil) and (tab == 'gear') and ((set.slots or {})[slot] == nil) then
+            M.target, M.text = 'fill', 'Now pick the gear for ' .. tostring(slot) .. ' in the list on the right: click '
+                .. 'a piece to put it in (the box at its top finds one by name or stat).'
         elseif (unsaved or 0) > 0 then
             M.target, M.text = 'save', 'Your changes are not in use yet: press Save + reload (top right) when done. '
                 .. 'It shows what changes first.'

@@ -3036,7 +3036,7 @@ local function body()
         local sel = editorState.selection
         local open = (sel.setName ~= nil) and editorState.document.model.byName[sel.setName] or nil
         local okG = pcall(ctx.guide.Compute, open, sel.rules and (ctx.rules ~= nil), dirty_count(), fill_list().n,
-            starting)
+            starting, sel.slot, sel.tab)
         if okG then ctx.guide.Draw() end
     end
     if editorState.document.example and not editorState.document.inactive and not starting then -- /meeb build: live job
