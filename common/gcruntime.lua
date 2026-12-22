@@ -752,6 +752,9 @@ do
                     end
                 end
             end
+            if (player.MainJob == 'BST') and (args[1] == 'jug') then -- /jug [name]: the jug Call Beast / Bestial Loyalty use
+                gcinclude.Say('Jug: ' .. gcinclude.JugCommand(args[2])) -- always said: the answer is the point
+            end
             if player.MainJob == 'PUP' then
                 if args[1] == 'pupmode' then
                     gcinclude.PickCycle('PupMode', args[2])

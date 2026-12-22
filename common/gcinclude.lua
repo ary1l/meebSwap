@@ -221,7 +221,7 @@ gcinclude.MeebWords = T{'messages','hud','help','key','perf','bar','build','impo
 gcinclude.AliasList = T{'meeb','mb','mbu','wsdistance','dt','mdt','th','kite','mset','wsset','rset','magset','nukeset',
     'burst','weapon','death','sir','tankset','qdset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','lock','unlock',
     'hoxne','def','checksets','smartswap','autogear','forcestring','songlock','siphon','warpring','mea','holla','dem',
-    'capacity','jubilee','abyproc','dw','dynamisrp','idleset','trueshot','shotset'}
+    'capacity','jubilee','abyproc','dw','dynamisrp','idleset','trueshot','shotset','jug'}
 gcinclude.CommandList = T{'gce'} -- what HandleCommands runs: the short ones above, gce and gc<word>
 for _, v in ipairs(gcinclude.AliasList) do
     if (v ~= 'meeb') and (v ~= 'mb') and (v ~= 'mbu') then table.insert(gcinclude.CommandList, v) end
@@ -624,6 +624,104 @@ function gcinclude.CarriedPick(key)
         if (neck ~= nil) then return 'Neck', neck end
     end
     return nil
+end
+
+-- == BST: jugs and pet food (dev 12-22: players don't read, so Call Beast / Reward must just work) ==
+-- Call Beast and Bestial Loyalty need a jug in the Ammo slot, Reward needs pet food there (BG-Wiki Call Beast,
+-- Bestial Loyalty, Reward). A set by the ability's name that already puts a carried one in Ammo is left alone;
+-- otherwise the jug picked with /jug (else the first carried one) goes in Ammo for that use only. None carried:
+-- the ability is stopped with a line saying why, instead of the game's refusal. Jug names: a maintained public BST
+-- GearSwap file's Bestial Loyalty table (in-game short names); a jug of your own can be added to gcinclude.Jugs.
+gcinclude.KnownJugs = T{ 'Airy Broth', 'Auroral Broth', 'B. Carrion Broth', 'Blackwater Broth', 'Briny Broth',
+    'Bubbly Broth', 'Bug-Ridden Broth', 'C. Grass. Broth', 'C. Plasma Broth', 'Cl. Wheat Broth', 'Cng. Brain Broth',
+    'Crackling Broth', 'Creepy Broth', 'Crumbly Soil', 'D. Herbal Broth', 'Decaying Broth', 'Deepbed Soil',
+    'Deepwater Broth', 'Dire Broth', 'Electrified Broth', 'Feculent Broth', 'Ferm. Broth', 'Fish Oil Broth',
+    'Fizzy Broth', 'Frizzante Broth', 'Furious Broth', 'Gassy Sap', 'Glazed Broth', 'Gob. Bug Broth', 'Heavenly Broth',
+    'Insipid Broth', 'L. Carrot Broth', 'Livid Broth', 'Lucky Broth', 'Lyrical Broth', 'Meaty Broth', 'Mlw. Bird Broth',
+    'Muddy Broth', 'Pale Sap', 'Poisonous Broth', 'Pungent Broth', 'Putrescent Broth', 'Rancid Broth', 'Rapid Broth',
+    'Rzr. Brain Broth', 'Saline Broth', 'Salubrious Broth', 'Seedbed Soil', 'Shadowy Broth', 'Shimmering Broth',
+    'Slimy Webbing', 'Spicy Broth', 'Spumante Broth', 'Sticky Webbing', 'Sugary Broth', 'Sun Water', 'Svg. Mole Broth',
+    'Swirling Broth', 'Tant. Broth', 'Trans. Broth', 'Turpid Broth', 'Venomous Broth', 'Vermihumus', 'Vis. Broth',
+    'Wetlands Broth', 'Windy Greens', 'Wispy Broth', 'Wool Grease', 'Zestul Sap', 'Zestful Sap', 'Aged Humus',
+    'Pristine Sap', 'T. Pristine Sap' }
+-- Pet food, best first (BG-Wiki Pet Food: Alpha..Theta Biscuit, Pet Poultice; short names as job files write them)
+gcinclude.KnownPetFoods = T{ 'Pet Food Theta', 'Pet Food Eta', 'Pet Food Zeta', 'Pet Food Epsilon', 'Pet Food Delta',
+    'Pet Food Gamma', 'Pet Food Beta', 'Pet Food Alpha', 'Pet Poultice' }
+gcinclude.Jug = nil -- /jug's pick (a name), this session
+gcinclude.PetItemAuto = true -- false (the job file's OnLoad): MeebSwap leaves Ammo on Call Beast / Reward to your sets
+
+-- The carried items of a list, in the list's order (one walk of the equip bags).
+function gcinclude.CarriedOf(list)
+    local want, have, res = {}, {}, AshitaCore:GetResourceManager()
+    for _, n in ipairs(list or {}) do want[string.lower(n)] = n end
+    gcinclude.EachItem(equipBags(), function(it)
+        local r = res:GetItemById(it.Id)
+        local n = (r ~= nil) and string.lower(r.Name[1]) or nil
+        if (n ~= nil) and (want[n] ~= nil) then have[n] = true end
+    end)
+    local out = {}
+    for _, n in ipairs(list or {}) do
+        if have[string.lower(n)] then out[#out + 1] = n; have[string.lower(n)] = nil end
+    end
+    return out
+end
+
+function gcinclude.JugList() -- yours first (gcinclude.Jugs), then the known ones
+    local out = {}
+    for _, n in ipairs(gcinclude.Jugs or {}) do out[#out + 1] = n end
+    for _, n in ipairs(gcinclude.KnownJugs) do out[#out + 1] = n end
+    return out
+end
+
+-- /jug: the next carried jug; /jug <part of a name>: that one. Returns what to say.
+function gcinclude.JugCommand(arg)
+    local carried = gcinclude.CarriedOf(gcinclude.JugList())
+    if #carried == 0 then gcinclude.Jug = nil; return 'none in your bags' end
+    if (arg ~= nil) and (arg ~= '') then
+        local a = string.lower(arg)
+        for _, n in ipairs(carried) do
+            if string.find(string.lower(n), a, 1, true) then gcinclude.Jug = n; return n end
+        end
+        return 'no carried jug matches ' .. arg .. ' (carried: ' .. table.concat(carried, ', ') .. ')'
+    end
+    local at = 0
+    for i, n in ipairs(carried) do if n == gcinclude.Jug then at = i end end
+    gcinclude.Jug = carried[(at % #carried) + 1]
+    return gcinclude.Jug .. ' (' .. #carried .. ' carried)'
+end
+
+-- HandleAbility, after the job file and its rules: the jug / pet food the ability needs, or stop it.
+function gcinclude.WearPetItem()
+    local action = gData.GetAction()
+    local name = (action ~= nil) and action.Name or nil
+    if name == nil then return end
+    local isJug, isFood = (name == 'Call Beast') or (name == 'Bestial Loyalty'), (name == 'Reward')
+    if isFood and (gData.GetPet() == nil) then
+        gFunc.CancelAction(); gcinclude.Say('Reward: no pet out.'); return
+    end
+    if ((action.Type == 'Ready') or (name == 'Repair') or (name == 'Maintenance')) and (gData.GetPet() == nil) then
+        gFunc.CancelAction(); gcinclude.Say(name .. ': no pet out.'); return
+    end
+    if not (isJug or isFood) or (gcinclude.PetItemAuto == false) then return end
+    local set = gcinclude.FindSet(name)
+    local own = (type(set) == 'table') and (set.Ammo or set.ammo) or nil
+    if (type(own) == 'table') then own = own.Name end
+    if (type(own) == 'string') and (carriedName(own) ~= nil) then return end -- your set's, carried: it goes on
+    local pick = nil
+    if isJug then
+        local carried = gcinclude.CarriedOf(gcinclude.JugList())
+        for _, n in ipairs(carried) do if n == gcinclude.Jug then pick = n end end
+        pick = pick or carried[1]
+    else
+        pick = gcinclude.CarriedOf(gcinclude.PetFoods or gcinclude.KnownPetFoods)[1]
+    end
+    if pick == nil then
+        gFunc.CancelAction()
+        gcinclude.Say(name .. ': no ' .. (isJug and 'jug' or 'pet food') .. ' in your bags'
+            .. ((type(own) == 'string') and (' (your set names ' .. own .. ')') or '') .. '.')
+        return
+    end
+    gFunc.Equip('Ammo', pick)
 end
 
 function gcinclude.CarriedCommand(key, arg)
@@ -1304,6 +1402,7 @@ function gcinclude.WrapHoldHandlers()
                     gcinclude.CheckElementGear()
                     gcinclude.CheckSIR()
                 elseif (name == 'HandleAbility') then
+                    gcinclude.WearPetItem() -- BST: jug / pet food in Ammo, or stopped with why; no pet: Ready / Repair stopped
                     gcinclude.WearQuickDrawMode()
                     gcinclude.CheckElementGear() -- Quick Draw
                 elseif (name == 'HandlePrecast') then

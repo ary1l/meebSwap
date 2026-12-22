@@ -1,5 +1,8 @@
 ## MeebSwap next
 
+**New**
+- BST: Call Beast and Bestial Loyalty put a jug in Ammo by themselves (your set's jug when you carry it, else the one `/jug` picked, else the first carried), and Reward puts in your best carried pet food. With none carried the ability is stopped with "no jug in your bags" instead of failing. `/jug` cycles carried jugs, `/jug furious` picks one. Reward, Ready, Repair and Maintenance with no pet out are stopped with a line saying so. A jug of your own not on MeebSwap's list: `gcinclude.Jugs = { 'My Broth' }`; turn it all off with `gcinclude.PetItemAuto = false`. (untested)
+
 **Fixed**
 - Set editor never loses unsaved edits: a job change, `/lac reload` or a crash keeps them beside the job file, and the editor puts them back the next time it opens on that job (a plain `/lac reload` opens it again by itself). If the job file changed in the meantime they're kept in `<JOB>.lua.gcedit-unsaved.old` instead of being put back. (untested)
 - Set editor, + New set: a typed name MeebSwap never wears no longer gets a plain Make. It says so, offers the near-miss as one click (`Tp_Acurracy` -> Make `Tp_Accuracy` instead) and keeps a small "Make anyway (only my own code wears it)". "from..." is now "Copy of...". (untested)
