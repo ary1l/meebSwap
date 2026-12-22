@@ -1672,9 +1672,59 @@ local function draw_set(set)
             save_first('Pack')
         elseif (engine == nil) or (engine.Pack == nil) then
             feedback('Pack needs a MeebSwap job file loaded (/lac load).')
-        elseif engine.Pack() then
-            feedback('Pack: storing the gear this job file does not use on your slips (/meeb swap stop to stop).')
+        elseif engine.PackPlan == nil then
+            if engine.Pack() then
+                feedback('Pack: storing the gear this job file does not use on your slips (/meeb swap stop to stop).')
+            end
+        else
+            -- what it would store first, with Pack these / Cancel (dev 12-22: nothing moves on one click)
+            local ok, res, why = pcall(engine.PackPlan)
+            if not ok then why, res = res, nil end
+            if res == nil then
+                feedback('Pack: ' .. tostring(why))
+            else
+                local n = 0
+                for _, sl in ipairs(res.pack or {}) do n = n + #(sl.items or {}) end
+                if n == 0 then
+                    feedback('Pack: nothing to store (it needs a storage slip you carry and gear on it this job does '
+                        .. 'not use).')
+                else
+                    editorState.ui.packAsk = { list = res.pack, n = n }
+                    imgui.OpenPopup('##gcedit_packask')
+                end
+            end
         end
+    end
+    if imgui.BeginPopup('##gcedit_packask') then
+        local ask = editorState.ui.packAsk or { list = {}, n = 0 }
+        imgui.TextUnformatted('Pack stores ' .. ask.n .. ' piece' .. ((ask.n == 1) and '' or 's')
+            .. ' this job file does not use on your storage slips:')
+        imgui.PushTextWrapPos(520)
+        for _, sl in ipairs(ask.list) do
+            if #(sl.items or {}) > 0 then
+                imgui.TextColored(palette.dim, tostring(sl.name) .. ':')
+                imgui.SameLine()
+                imgui.TextUnformatted(table.concat(sl.items, ', '))
+            end
+        end
+        imgui.PopTextWrapPos()
+        imgui.TextColored(palette.dim, 'Gear you want kept out: "Pack: never store" in MeebSwap settings.')
+        local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
+        if imgui.Button('Pack these##gcedit_packgo') then
+            imgui.CloseCurrentPopup()
+            editorState.ui.packAsk = nil
+            if (engine ~= nil) and engine.Pack() then
+                feedback('Pack: storing ' .. ask.n .. ' pieces on your slips (/meeb swap stop to stop).')
+            else
+                feedback('Pack did not start: stand by a Porter Moogle (the chat line says why).')
+            end
+        end
+        imgui.SameLine()
+        if imgui.Button('Cancel##gcedit_packno') then
+            imgui.CloseCurrentPopup()
+            editorState.ui.packAsk = nil
+        end
+        imgui.EndPopup()
     end
     if imgui.IsItemHovered() then
         set_tip('/meeb pack, by a Porter Moogle: gear this job file does not use that one of your storage slips can '

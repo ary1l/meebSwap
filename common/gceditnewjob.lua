@@ -62,7 +62,12 @@ return function(o)
             imgui.SameLine()
             imgui.TextColored(palette.dim, '(you have ' .. pick .. '.lua)')
         end
-        if imgui.SmallButton('From my gear##newjob_gear') then
+        -- From my gear reads the gear you carry for the job you're on: another job's is greyed, saying so
+        local otherJob = (current_job() ~= pick)
+        local greyed = otherJob and (imgui.BeginDisabled ~= nil)
+        if greyed then imgui.BeginDisabled() end
+        if imgui.SmallButton((otherJob and ('From my gear (change to ' .. pick .. ' first)') or 'From my gear')
+            .. '##newjob_gear') and not otherJob then
             local ok, build = pcall(gFunc.LoadFile, 'common\\gcbuild.lua')
             if (not ok) or (type(build) ~= 'table') then
                 feedback('common\\gcbuild.lua failed to load.')
@@ -74,10 +79,13 @@ return function(o)
                 end
             end
         end
-        if imgui.IsItemHovered() then
-            set_tip('The ' .. pick .. ' example with only the gear you own, as ' .. pick .. '.proposed.lua: it opens here '
-                .. 'to fill (on ' .. pick .. '), and its Save makes it your ' .. pick .. '.lua (/meeb build).')
+        if imgui.IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled or 0) then
+            set_tip(otherJob and ('Change your job to ' .. pick .. ' first: this reads the gear you carry for it. '
+                .. 'The example or Empty sets work from any job.')
+                or ('The ' .. pick .. ' example with only the gear you own, as ' .. pick .. '.proposed.lua: it opens here '
+                .. 'to fill, and its Save makes it your ' .. pick .. '.lua (/meeb build).'))
         end
+        if greyed then imgui.EndDisabled() end
         imgui.SameLine()
         local off = exists and (imgui.BeginDisabled ~= nil)
         if off then imgui.BeginDisabled() end

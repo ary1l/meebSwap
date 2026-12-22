@@ -12,6 +12,8 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- Set editor: Pack first shows what it would store on which storage slip, with Pack these / Cancel; nothing moves on one click. (untested)
+- Set editor, New job file: "From my gear" for a job you're not on is greyed and says "change to BST first" (it reads the gear you carry for that job), instead of a chat line after the click. (untested)
 - Rules: Buff up / Buffs all up / Buff not up get a "+ Buff" pick list from the game's buffs, Action name a "+ Pick" list of the spells and abilities you know; a typed buff, action or item (One item) the game doesn't know is said under the box ("this never matches"). (untested)
 - Set editor: when Save finds the job file changed on disk, "Save mine anyway" keeps the other version as a backup and saves your edits (before, the only choice dropped them). (untested)
 - Set editor: 10 backups kept per job file by default (was 3); a number you set in EditorBackupKeep is kept. (untested)

@@ -1944,6 +1944,16 @@ function gcinclude.Pack(quiet)
     return runner.Start('Pack', { 'pack' })
 end
 
+-- Pack's plan (the editor shows it before Pack runs): runner.Preview()'s { pack = { { name, items }... }, ... },
+-- or nil and why. Moves nothing.
+function gcinclude.PackPlan()
+    local ok, why = gcinclude.PackerReady()
+    if not ok then return nil, 'Pack needs ' .. why end
+    local runner = moogle_runner()
+    if runner == nil then return nil, 'the moogle runner did not load' end
+    return runner.Preview()
+end
+
 -- /meeb swap preview: what /meeb swap would do now, in a run's order (Pack, off the slips, into your bags), moving and
 -- trading nothing. Works away from a Porter Moogle; only slips you carry in a bag you can open there count.
 function gcinclude.PackPreview()
