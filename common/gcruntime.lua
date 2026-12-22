@@ -345,10 +345,11 @@ do
                 gcdisplay.CreateCycle('TankSet', { [1] = 'None', [2] = 'Main', [3] = 'MEVA' })
             end
             gcdisplay.CreateToggle('PROC', false) -- /proc: every job (Proc / Ws_Proc sets, worn by the engine)
-            -- /shotset: Double Shot / Triple Shot / Overkill sets by mode (dev 12-22), opt-in: only with a job file
+            -- /shotset: Double Shot / Triple Shot / Overkill sets by mode (dev 12-22): RNG / COR main always (Default,
+            -- Dmg, TP: nothing changes until a Buffs_MultiShot_<mode> set exists); other jobs only with a job file
             -- gcinclude.ShotModes list or a Buffs_MultiShot_<mode> set (gcinclude.ShotModeList); none: no cycle, no pill
             do
-                local sm = gcinclude.ShotModeList()
+                local sm = gcinclude.ShotModeList(mJob)
                 if #sm > 1 then gcdisplay.CreateCycle('ShotSet', sm) end
             end
             if mJob == 'COR' then -- /qdset: Quick Draw's own mode (dev 12-18), COR main only

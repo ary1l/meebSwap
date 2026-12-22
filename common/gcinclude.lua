@@ -2168,9 +2168,10 @@ function gcinclude.IsMultiShotKey(parts)
     end
     return false
 end
--- The /shotset values: Default, then the job file's gcinclude.ShotModes, else each Buffs_MultiShot_<mode> set's mode
--- (A-Z). Only Default: no /shotset (nothing for it to wear).
-function gcinclude.ShotModeList()
+-- The /shotset values: Default, then the job file's gcinclude.ShotModes, else (RNG / COR main: Dmg and TP first, dev
+-- 12-22: the pill always there on those jobs) each Buffs_MultiShot_<mode> set's mode (A-Z). Only Default: no /shotset.
+gcinclude.ShotModeJobs = { RNG = true, COR = true }
+function gcinclude.ShotModeList(job)
     local out, seen = { 'Default' }, { default = true, unknown = true }
     local function add(m)
         if (type(m) ~= 'string') or (m == '') then return end
@@ -2181,6 +2182,7 @@ function gcinclude.ShotModeList()
         for _, m in ipairs(gcinclude.ShotModes) do add(m) end
         return out
     end
+    if (job ~= nil) and gcinclude.ShotModeJobs[job] then add('Dmg'); add('TP') end
     local found = {}
     if (gProfile ~= nil) and (type(gProfile.Sets) == 'table') then
         for key, set in pairs(gProfile.Sets) do
