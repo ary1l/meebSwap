@@ -614,8 +614,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         local ui = editorState.ui
         if target == 'job' then
             files.StageJob('settings.' .. key, value, tMeta)
-            feedback(key .. ((value == files.REMOVE) and ' taken out of ' or ' set in ') .. job_name()
-                .. ': written by Save.')
+            feedback('"' .. nice(key) .. '"' .. ((value == files.REMOVE) and ' taken out of ' or ' set in ') .. job_name()
+                .. ': Save writes it.')
             ui.settingsEdit[key] = nil
             return true
         end
@@ -625,10 +625,11 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         end
         local ok, err = files.Write(target, changes)
         if ok then
-            feedback(key .. ((value == files.REMOVE) and ' cleared' or ' saved') .. ' in ' .. target_name(target)
-                .. ': /lac reload to use it everywhere.')
+            feedback('"' .. nice(key) .. '"' .. ((value == files.REMOVE) and ' cleared' or ' saved') .. ' in '
+                .. target_name(target) .. ': press Reload now (top of this window) to use it.')
+            ui.settingsReload = true -- the Reload now button
         else
-            feedback(key .. ' not saved: ' .. tostring(err) .. '.')
+            feedback('"' .. nice(key) .. '" not saved: ' .. tostring(err) .. '.')
         end
         ui.settingsEdit[key] = nil -- its box shows the new value
         return ok
@@ -1858,6 +1859,19 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             if imgui.IsItemHovered() then
                 set_tip('Shows what changes first, then writes ' .. job_name() .. ' and reloads it in game (the same as '
                     .. 'Save + reload at the editor\'s top right). Ctrl+S in the app.')
+            end
+        end
+        -- a setting saved in char.lua / the shared file is used after a reload: one button for it, not a typed command
+        if ui.settingsReload then
+            imgui.SameLine(0, 16)
+            imgui.TextColored(palette.warn, 'Saved:')
+            imgui.SameLine()
+            if W.Button('Reload now##set_reload', 'primary', true, false) then
+                ui.settingsReload = nil
+                AshitaCore:GetChatManager():QueueCommand(1, '/lac reload')
+            end
+            if imgui.IsItemHovered() then
+                set_tip('Puts the settings you saved to use now (/lac reload). Unsaved set edits are kept and put back.')
             end
         end
         -- Applies to: one switch, the names in it
