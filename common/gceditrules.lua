@@ -1417,6 +1417,27 @@ return function(o)
         end
         imgui.SameLine(0, 10)
         imgui.TextColored(palette.dim, 'A rule puts gear on at a moment, when its conditions hold.')
+        -- ready-made starts (dev 12-22: most players want one of a few rules): each opens the builder filled in, to
+        -- change the values and pick the set
+        imgui.TextColored(palette.dim, 'Or start from:')
+        local STARTS = {
+            { 'HP low', { on = 'Default', when = { hpp = { lt = 50 } } }, 'While your HP is under 50%.' },
+            { 'A buff is up', { on = 'Default', when = { buff = 'Haste' } }, 'While a buff (Haste here: change it) is on you.' },
+            { 'Asleep', { on = 'Default', when = { buff = 'Sleep' } }, 'While you are asleep (wake-up gear).' },
+            { 'In a zone', { on = 'Default', when = { zone = { has = 'Escha' } } }, 'While you are in a zone whose name has '
+                .. 'these words (Escha here: change it).' },
+            { 'One spell', { on = 'Midcast', when = { name = 'Cure IV' } }, 'When you cast one spell (Cure IV here: change '
+                .. 'it). A set named after the spell works with no rule.' },
+            { 'Pet HP low', { on = 'Default', when = { pet = true, pethpp = { lt = 50 } } }, 'While your pet\'s HP is under 50%.' },
+        }
+        for i, st in ipairs(STARTS) do
+            imgui.SameLine(0, 6)
+            if button(st[1] .. '##rules_start' .. i, 'ghost') then
+                M.Edit(nil, nil, st[2])
+                if (view == 'code') or (view == 'stays') then editorState.ui.rulesView = 'all'; view = 'all' end
+            end
+            if imgui.IsItemHovered() then set_tip(st[3] .. ' Then pick the set it wears and Save rule.') end
+        end
         if how == 'staged' then
             imgui.SameLine(0, 10)
             imgui.TextColored(palette.warn, 'unsaved')

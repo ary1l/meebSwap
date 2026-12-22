@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Rules: "Or start from:" buttons beside + New rule (HP low, A buff is up, Asleep, In a zone, One spell, Pet HP low) open the rule builder filled in: change the value, pick the set, Save rule. (untested)
 - Set editor, + New job file: "Find my GearSwap files" lists the GearSwap files that make sets (Selindrile's `Name_BST_Gear.lua`, Mote's, your own) in your character's folder, luashitacast\, luashitacast\gearswap\ and Windower's `addons\GearSwap\data` (and its folder for your character) at the usual install places, each with an Import button, plus a box for a file's whole path. Import is `/meeb import` without typing: a `<JOB>.proposed.lua` draft to check, nothing changed until Save. (untested)
 - Set editor: its messages show in the middle of the screen for a few seconds (longer ones stay longer), and a Messages button on the top bar lists the last 20 (dev 12-22: they were small, at the top right). (untested)
 - Set editor: one Undo / Redo for every change, with Ctrl+Z and Ctrl+Y: slot edits, Copy from, Use worn, Revert set, new / deleted / renamed sets, rules and settings staged for this job (100 steps; a Save or reload starts it over). Undo slot stays for one slot. (untested)
