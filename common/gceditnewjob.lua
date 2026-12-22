@@ -124,6 +124,96 @@ return function(o)
         end
         if off then imgui.EndDisabled() end
         M.DrawImport()
+        M.DrawFriend()
+    end
+
+    -- == From a friend's MeebSwap file (dev 12-22) ==
+    -- Their sets only, put into the example's own code (their rules and code are not copied): the sets block must be
+    -- a plain table (nothing that runs), checked in an empty sandbox. Written as <JOB>.proposed.lua and opened here as
+    -- a draft; nothing changes until Save.
+    local friend = { '' }
+    function M.FriendSets(text) -- the sets block's text, or nil and why (no imgui: tested offline)
+        local setFile = gFunc.LoadFile('common\\gcsetfile.lua')
+        local model = (text ~= nil) and setFile.Parse(text) or nil
+        if (model == nil) or (model.open == nil) or (model.close == nil) then
+            return nil, 'That file has no MeebSwap sets in it.'
+        end
+        local block = string.sub(text, model.open, model.close)
+        -- words that run something, outside strings (an item's name) and comments
+        local parts, i, n = {}, 1, #block
+        while i <= n do -- one pass, left to right: a quote inside a comment or the other quote doesn't fool it
+            local c = string.sub(block, i, i)
+            if (c == "'") or (c == '"') then
+                local j = i + 1
+                while j <= n do
+                    local d = string.sub(block, j, j)
+                    if d == '\\' then j = j + 1 elseif (d == c) or (d == '\n') then break end
+                    j = j + 1
+                end
+                parts[#parts + 1] = ' '
+                i = j + 1
+            elseif string.sub(block, i, i + 3) == '--[[' then
+                local e = string.find(block, ']]', i + 4, true)
+                i = (e or n) + 2
+            elseif string.sub(block, i, i + 1) == '--' then
+                local e = string.find(block, '\n', i, true)
+                i = e or (n + 1)
+            elseif string.sub(block, i, i + 1) == '[[' then -- a long string: code reading it is still refused below
+                parts[#parts + 1] = ' function '
+                i = i + 2
+            else
+                parts[#parts + 1] = c
+                i = i + 1
+            end
+        end
+        local bare = table.concat(parts)
+        for _, w in ipairs({ 'function', 'while', 'repeat', 'for', 'goto', 'loadstring', 'load', 'dofile', 'require',
+            'setmetatable', 'setfenv', 'getfenv', 'rawset', 'io', 'os', 'gFunc', 'gcinclude', 'AshitaCore' }) do
+            if string.find(bare, '%f[%w_]' .. w .. '%f[^%w_]') then
+                return nil, 'Its sets use code (' .. w .. '): copy them one at a time with Paste gear instead.'
+            end
+        end
+        local f = loadstring('return ' .. block)
+        if f == nil then return nil, 'Its sets could not be read.' end
+        setfenv(f, {})
+        local ok, t = pcall(f)
+        if (not ok) or (type(t) ~= 'table') then
+            return nil, 'Its sets use code: copy them one at a time with Paste gear instead.'
+        end
+        return block
+    end
+    local function from_friend(path)
+        path = string.gsub(path, '^%s*"?(.-)"?%s*$', '%1')
+        local text = read(path)
+        if text == nil then feedback('Could not open ' .. path .. '.') return end
+        local block, why = M.FriendSets(text)
+        if block == nil then feedback(why) return end
+        local example, _, dir = paths(pick)
+        local ex = read(example)
+        local setFile = gFunc.LoadFile('common\\gcsetfile.lua')
+        local model = (ex ~= nil) and setFile.Parse(ex) or nil
+        if model == nil then feedback('No luashitacast\\examples\\' .. pick .. '.lua to start from.') return end
+        local out = io.open(dir .. pick .. '.proposed.lua', 'wb')
+        if out == nil then feedback('Could not write ' .. dir .. pick .. '.proposed.lua.') return end
+        out:write(string.sub(ex, 1, model.open - 1) .. block .. string.sub(ex, model.close + 1))
+        out:close()
+        imgui.CloseCurrentPopup()
+        gcinclude.EditorDraft(pick, dir .. pick .. '.proposed.lua', dir, '/meeb import')
+    end
+    function M.DrawFriend()
+        imgui.TextUnformatted('From a friend\'s MeebSwap file:')
+        imgui.SameLine()
+        imgui.SetNextItemWidth(260)
+        imgui.InputTextWithHint('##newjob_friend', 'its whole path: C:\\...\\' .. tostring(pick) .. '.lua', friend, 512)
+        imgui.SameLine()
+        if imgui.SmallButton('Use as ' .. tostring(pick) .. '##newjob_friendgo') and (friend[1] ~= '') then
+            from_friend(friend[1])
+        end
+        if imgui.IsItemHovered() then
+            set_tip('Takes only the sets from a friend\'s ' .. tostring(pick) .. ' file and puts them in MeebSwap\'s own '
+                .. tostring(pick) .. ' file (their rules and code are not copied). It opens here as a draft to check: '
+                .. 'gear you don\'t own shows red, and nothing changes until you Save.')
+        end
     end
 
     -- == From a GearSwap file (/meeb import, without typing) ==

@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Set editor, New job file: "From a friend's MeebSwap file" (its whole path) takes only that file's sets, checked to be plain gear (anything that runs code is refused), puts them in MeebSwap's own example code for the job picked, and opens it as a draft; their rules and code are not copied, and nothing changes until Save. (untested)
 - Set editor: the first time it shows BST, PUP, COR, RNG, BRD, THF or SMN for a character, a short card says what MeebSwap does by itself on that job (jugs and pet food, /pupmode auto, Quick Draw, True Shot, songs, TH, Blood Pacts), until Got it. (untested)
 - Set editor: Simple view shows only the main headings (Idle, Defense, Melee, Weapon skills, Weapons, Casting, Pet), on a new job file until you turn it off; "Show everything" beside the filters brings the rest, a search or filter always finds every set, and the open set's heading always shows. (untested)
 - Set editor: gear you got since the editor first opened this game session shows "NEW" in the gear list, and Check my file lists new pieces that no set has yet. (untested)
