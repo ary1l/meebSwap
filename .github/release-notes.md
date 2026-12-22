@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Set editor: a quick tour, three steps on the Next: line, each pulsing its pane (your sets on the left, the slots in the middle, the gear on the right and Save + reload), with Next and Skip tour. It runs once per character on a new job file (when Getting started shows); the Editor menu's "Quick tour" runs it again any time. (untested)
 - Set editor, an imported draft (/meeb import, Find my GearSwap files): "From your import:" at the top lists what the import renamed, merged or left out, how many sets your file didn't have, and a button to each set it names, until "Done, hide this". (untested)
 - Set editor, a set's More menu: "Copy set as text" puts its gear on the clipboard (as a job file has it) to send a friend; "Paste gear from text..." opens a box to paste a set into the open set, MeebSwap / LuAshitacast or GearSwap text (`sets.engaged = { head=... }` works too). Unsaved until Save; gear you don't own shows in To fill. (untested)
 - Set editor: an "On now" line under Next: shows the sets your last action put on, in order (Engaged: Tp_Default, Tp_Acc...; a weapon skill: its sets), with how long ago; click one to open it. Hidden with the tips. (untested)

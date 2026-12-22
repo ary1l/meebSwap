@@ -2928,7 +2928,10 @@ local function body()
         if ctx.guide.IsOff() then
             if imgui.SmallButton('Show tips again##gct_tips') then ctx.guide.TurnOn() end
             if imgui.IsItemHovered() then set_tip('The "Next:" line under the top bar: what to click next.') end
+            imgui.SameLine()
         end
+        if imgui.SmallButton('Quick tour##gct_tour') then ctx.guide.TourAgain(); imgui.CloseCurrentPopup() end
+        if imgui.IsItemHovered() then set_tip('Three steps: where your sets, their slots and the gear are.') end
         imgui.TextColored(palette.dim, 'MeebSwap ' .. shown_version())
         imgui.EndPopup()
     end

@@ -21,12 +21,49 @@ return function(o)
         return off
     end
 
+    -- Quick tour (dev 12-22): the first time the editor opens for a character, three steps naming the panes, each
+    -- with its pulse, Next / Skip; gcedit-tour-done.txt in the character's folder after
+    local TOUR = {
+        { 'sets', 'Quick tour 1 of 3: on the left are your sets. Each one is the gear for a moment (standing, fighting, '
+            .. 'a weapon skill...). Click one to open it.' },
+        { 'slots', 'Quick tour 2 of 3: in the middle are the open set\'s 16 slots. Click a slot to change what goes '
+            .. 'there.' },
+        { 'fill', 'Quick tour 3 of 3: on the right you pick the gear for that slot. When you\'re done, Save + reload '
+            .. '(top right) puts your changes to use.' },
+    }
+    local tour = nil -- nil: not read yet; false: done; a number: the step shown
+    local function tour_file()
+        local d = o.char_dir()
+        return (d ~= nil) and (d .. 'gcedit-tour-done.txt') or nil
+    end
+    local function tour_done()
+        tour, forced = false, false
+        local f = tour_file()
+        if f ~= nil then o.write(f, 'done\n') end
+    end
+    local function tour_step()
+        if tour == nil then
+            local f = tour_file()
+            tour = ((f ~= nil) and (o.read(f) == nil)) and 1 or false
+        end
+        return tour
+    end
+    local forced = false -- the Editor menu's Quick tour: shown on any file
+    function M.TourAgain() tour, forced = 1, true end
+
     -- the step for now. set: the open set (nil: none); rules: the Rules page is open; unsaved: edits not saved;
     -- fill: slots To fill lists; starting: Getting started is shown
     -- slot / tab: the slot picked and the right pane's tab
     function M.Compute(set, rules, unsaved, fill, starting, slot, tab)
-        M.target, M.text = nil, nil
-        if is_off() or ((o.state() or {}).ui or {}).saving then return end
+        M.target, M.text, M.touring = nil, nil, nil
+        if ((o.state() or {}).ui or {}).saving then return end
+        -- the tour: on a new job file (Getting started shown) the first time, or when asked for
+        local t = tour_step()
+        if t and (starting or forced) then
+            M.target, M.text, M.touring = TOUR[t][1], TOUR[t][2], t
+            return
+        end
+        if is_off() then return end
         if rules then
             M.target, M.text = nil, 'Rules: + New rule (or a start beside it), pick when and what it wears, Save rule. '
                 .. '"<  SETS" goes back to your sets.'
@@ -62,6 +99,14 @@ return function(o)
         imgui.TextUnformatted(M.text)
         imgui.PopTextWrapPos()
         imgui.SameLine()
+        if M.touring ~= nil then
+            if imgui.SmallButton(((M.touring < #TOUR) and 'Next' or 'Got it') .. '##gctour_next') then
+                if M.touring < #TOUR then tour = M.touring + 1 else tour_done() end
+            end
+            imgui.SameLine()
+            if imgui.SmallButton('Skip tour##gctour_skip') then tour_done() end
+            return
+        end
         if imgui.SmallButton('Hide tips##gcguide_off') then
             off = true
             local f = hidden_file()
