@@ -9,6 +9,9 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- Set editor: when Save finds the job file changed on disk, "Save mine anyway" keeps the other version as a backup and saves your edits (before, the only choice dropped them). (untested)
+- Set editor: 10 backups kept per job file by default (was 3); a number you set in EditorBackupKeep is kept. (untested)
+- Set editor: Getting started's Hide (and finishing it) is remembered after a game restart, per character and file, and Getting started also shows on a job file whose sets are all empty (New job file, Empty sets). (untested)
 - Set editor, plain words: "Keep only my gear (/meeb build)" -> "Keep only gear I own", "Set displaced rule" -> "Leave empty (2-handed weapon)", "Drop commented line" -> "Clear this slot", "Rename on Save" -> "Rename", "/meeb build notes" -> "build notes", "Weapon cycle removals" -> "Weapon modes removed"; Rules: "Job layer / Over everything" -> "Normal / Always wins", "with its weapon and /mset versions" -> "also its weapon and Acc versions", "More: layer, cancel it, note" -> "More options", "(Lua pattern)" -> "a pattern (advanced)"; the Save review says "Rules: N" instead of code. Commands stay in the hover text. (untested)
 - Set editor, set list: a set name with a likely typo shows a "typo?" mark and one nothing ever puts on shows "never worn", on the row itself (hover for what to do), not only in the hover or the filters. (untested)
 - Set editor: a "+ New job file" button beside the file name (it was inside the file list). (untested)

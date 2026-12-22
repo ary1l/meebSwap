@@ -1442,7 +1442,7 @@ local function make_dir(dir)
 end
 function backups.Keep(value)
     value = tonumber(value)
-    if not value or value ~= value or value < 0 or value == math.huge then return 3 end
+    if not value or value ~= value or value < 0 or value == math.huge then return 10 end -- (3 before 12-22)
     return math.min(1000, math.floor(value)) -- zero explicitly keeps every backup
 end
 function backups.Path(path, exists, stamp) -- in the backups folder (made now); beside the file if it can't be

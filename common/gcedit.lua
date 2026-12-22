@@ -1398,7 +1398,7 @@ local function draw_save_review()
     imgui.TextColored(palette.dim, keep == 0 and 'Backup cleanup off: keep all editor backups.'
         or ('Keep newest ' .. keep .. ' editor backups for this file.'))
     help('Backups go in the backups folder beside the job file.\n'
-        .. 'EditorBackupKeep in char.lua settings controls retention (default 3; 0 keeps all).\n'
+        .. 'EditorBackupKeep in char.lua settings controls retention (default 10; 0 keeps all).\n'
         .. 'Only this job file\'s dated .gcedit.bak files are pruned, after a successful save.\n'
         .. 'The backup just created is always kept. Host/addset backups are untouched.')
     if imgui.Button(editorState.document.inactive and 'Confirm save file' or 'Confirm save + reload')
@@ -2651,8 +2651,29 @@ end
 ctx.draw_start = function()
     local doc, p = editorState.document, editorState.preferences
     if doc.inactive or (p == nil) or (p.start == 'off') then return false end
+    -- hidden or finished before (a game restart forgets the session): kept on disk per character and file
+    local hiddenFile = (char_dir() ~= nil) and (char_dir() .. 'gcedit-start-off.txt') or nil
+    local function remember_off()
+        if hiddenFile == nil then return end
+        local t = read_file(hiddenFile) or ''
+        if not string.find('\n' .. t, '\n' .. string.lower(tostring(doc.file)) .. '\n', 1, true) then
+            fileWriter.Write(hiddenFile, t .. string.lower(tostring(doc.file)) .. '\n')
+        end
+    end
     if p.start == nil then -- only a new job file starts it: not one you already set up
-        if not (doc.example or (doc.sourcePath ~= nil)) then return false end
+        local t = (hiddenFile ~= nil) and read_file(hiddenFile) or nil
+        if (t ~= nil) and string.find('\n' .. t, '\n' .. string.lower(tostring(doc.file)) .. '\n', 1, true) then
+            p.start = 'off'
+            return false
+        end
+        local fresh = doc.example or (doc.sourcePath ~= nil)
+        if not fresh then -- a file of empty sets (New job file, Empty sets) is new too
+            fresh = true
+            for _, s in ipairs(doc.model.list) do
+                if (s.code == nil) and ((s.count or 0) > 0) then fresh = false break end
+            end
+        end
+        if not fresh then return false end
         p.start = 'on'
     end
     local steps = start_steps()
@@ -2662,6 +2683,7 @@ ctx.draw_start = function()
     end
     if done == #steps then
         p.start = 'off'
+        remember_off()
         feedback('Getting started: all ' .. #steps .. ' steps done.')
         return false
     end
@@ -2682,6 +2704,7 @@ ctx.draw_start = function()
     start_right('Hide')
     if imgui.SmallButton('Hide##gcstart_hide') then
         p.start = 'off'
+        remember_off()
         feedback('Getting started hidden for ' .. tostring(doc.file) .. '.')
     end
     if imgui.IsItemHovered() then set_tip('Not shown again for ' .. tostring(doc.file) .. '.') end
@@ -2982,6 +3005,23 @@ local function body()
                 editorState.ui.diskChanged = nil
                 gcedit.Reload()
                 feedback('Reloaded from disk: unsaved changes dropped.')
+            end
+            -- or keep yours: the other version goes to a backup first, then the file is the one the edits were made
+            -- on again and Save goes on (dev 12-22: a refusal with only "drop your edits" lost work)
+            imgui.SameLine()
+            if imgui.Button('Save mine anyway##gcedit_disk_mine') then
+                local p = editorState.document.sourcePath or editorState.document.path
+                local other = read_file(p)
+                local bak = (other ~= nil) and fileWriter.Backups.Path(p, ashita.fs.exists) or nil
+                if (bak ~= nil) and fileWriter.Write(bak, other) and fileWriter.Write(p, editorState.document.model.text) then
+                    editorState.ui.diskChanged, editorState.ui.notice, editorState.ui.openSave = nil, nil, true
+                    feedback('The other version is kept as ' .. (string.match(bak, '[^\\/]+$') or bak) .. ': saving yours.')
+                else
+                    feedback('Could not keep a backup of the other version: nothing changed.')
+                end
+            end
+            if imgui.IsItemHovered() then
+                set_tip('Keeps the version on disk as a backup (Backups lists it), then saves your edits over it.')
             end
             if imgui.IsItemHovered() then
                 set_tip('Reads the job file as it is on disk now and drops the unsaved changes made here.')

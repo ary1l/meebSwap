@@ -92,7 +92,7 @@ do
             -- set names hidden from /meeb edit's Related tab, e.g. T{'Singing'}
             EditorIgnoreSuggestions = T{},
             -- newest dated /meeb edit backups kept per job file, after a successful save; 0 = keep all
-            EditorBackupKeep = 3,
+            EditorBackupKeep = 10,
             -- /meeb edit spacing: 'Compact' or 'Comfortable' (its Editor menu sets it here)
             EditorSpacing = 'Compact',
             EditorKeepSize = false, -- the editor and settings windows: true opens them as you left them
@@ -1923,7 +1923,7 @@ return {
         -- Use the same main's name in each box's char.lua.
         -- HUDOwners = { 'YourMain' }, -- replace YourMain with the actual name
         -- Keybinds = {},             -- disable all MeebSwap keybinds
-        -- EditorBackupKeep = 3,      -- newest editor backups per job file; 0 = keep all
+        -- EditorBackupKeep = 10,     -- newest editor backups per job file; 0 = keep all
         -- EditorGroups = { 'Weapons', 'Idle' }, -- /meeb edit heading order; its right-click menus write this
 
         -- For custom binds, use this INSTEAD of Keybinds = {} above.

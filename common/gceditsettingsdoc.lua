@@ -55,7 +55,7 @@ local settings = {
         .. 'open where and as big as you left them.' },
     EditorSpacing = { "The set editor's slot cards: Compact (icons; name and stats on hover) or Comfortable (each piece named). Its Editor menu sets it too.", 'Comfortable' },
     EditorIgnoreSuggestions = { 'Exact set names /meeb edit no longer suggests (the add list, Related tab), any case.', "{ 'Singing' }" },
-    EditorBackupKeep = { 'Newest dated /meeb edit backups kept per job file after a save. 0 = keep all.', '3' },
+    EditorBackupKeep = { 'Newest dated /meeb edit backups kept per job file after a save. 0 = keep all (10 if not set).', '10' },
     EditorGroups = { 'Your /meeb edit headings and their order; the heading menus write it.', "{ 'Weapons', 'Idle', { 'Two-handed', 'Tp_Chango' } }" },
     EditorHidden = { 'Headings /meeb edit hides: on every job (all) or on one job.', "{ all = { 'Received' }, WAR = { 'Hoxne' } }" },
     EditorSort = { "How a heading sorts its sets: 'file' (the default), 'az' or 'own'.", "{ Melee = 'own', Casting = 'az' }" },
