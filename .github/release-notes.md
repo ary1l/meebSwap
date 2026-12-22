@@ -12,6 +12,7 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- Set editor, Create sets from this on a weapon mode's shot set (`Midshot_Gandiva`, `Midshot_Gandiva_PDL`, `Midshot_Gandiva_TrueShot`, Preshot too) offers that weapon's buff sets (`Buffs_Midshot_Gandiva['Aftermath: Lv.3']`...), which were only reachable by typing the whole name. (untested)
 - Set editor, new weapon mode (/wm): the name starts filled in from your main hand (Naegling; Mpu Gandring -> Mpu) when that name is free. New melee mode (/mset): the usual names (Acc, MidAcc, HighAcc, Hybrid, DT, SubtleBlow, Refresh) are one click each, minus the ones you have. (untested)
 - MeebSwap settings: after a setting is saved in char.lua or the shared file, a "Reload now" button at the top puts it to use (it was a typed `/lac reload`), and messages name the setting the way the window does ("Gear on job change", not `AutoSwapOnJob`). (untested)
 - Set editor: Pack first shows what it would store on which storage slip, with Pack these / Cancel; nothing moves on one click. (untested)

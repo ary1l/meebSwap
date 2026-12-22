@@ -474,7 +474,28 @@ local function version_rows(set)
             if (l == string.lower(ph) .. '_' .. lm) or (l == 'midshot_' .. lm .. '_trueshot')
                 or (l == 'midshot_trueshot_' .. lm) then rmode = m end
         end
-        if rmode ~= nil then
+        -- a weapon mode's own shot set (Midshot_Gandiva, Midshot_Gandiva_PDL, Midshot_Gandiva_TrueShot): its buff sets
+        -- go in Buffs_Midshot_Gandiva[_PDL][_TrueShot] (gcinclude.WearShotBuffSets' weapon layers)
+        local wm, wmode, wts = nil, nil, ''
+        for _, w in ipairs(A.WeaponModes()) do
+            local lw, lp = string.lower(w), string.lower(ph) .. '_' .. string.lower(w)
+            if (lw ~= 'none') and (wm == nil) and (string.sub(l, 1, #lp) == lp) then
+                local rest = string.sub(l, #lp + 1)
+                local ts = ''
+                if string.match(rest, '_trueshot$') then ts, rest = '_TrueShot', string.sub(rest, 1, -10)
+                elseif string.match(rest, '^_trueshot_') then ts, rest = '_TrueShot', string.sub(rest, 10) end
+                local m = nil
+                for _, r in ipairs(rsets) do
+                    if rest == ('_' .. string.lower(r)) then m = r end
+                end
+                if (rest == '') or (m ~= nil) then wm, wmode, wts = w, m, ts end
+            end
+        end
+        if wm ~= nil then
+            buff_rows('Buffs_' .. ph .. '_' .. wm .. ((wmode ~= nil) and ('_' .. wmode) or '') .. wts, 'shots with /wm ' .. wm
+                .. ((wmode ~= nil) and (' and /rset ' .. wmode) or '') .. ((wts ~= '') and ' in True Shot range' or ''),
+                'Flurry')
+        elseif rmode ~= nil then
             local ts = string.match(l, '_trueshot') and '_TrueShot' or ''
             buff_rows('Buffs_' .. ph .. '_' .. rmode .. ts, 'shots with /rset ' .. rmode
                 .. ((ts ~= '') and ' in True Shot range' or ''), 'Flurry')
