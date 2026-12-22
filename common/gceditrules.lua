@@ -605,6 +605,86 @@ return function(o)
         return out
     end
 
+    -- Pick lists for rule values (dev 12-22: no typing where a pick works): a filtered list, a click puts the name in
+    -- the box (several: commas). Action names: the spells and abilities you know, read once.
+    local pickFind, actionNames = {}, nil
+    local function action_names()
+        if actionNames ~= nil then return actionNames end
+        actionNames = {}
+        pcall(function()
+            local res, pl = AshitaCore:GetResourceManager(), AshitaCore:GetMemoryManager():GetPlayer()
+            local seen = {}
+            local function add(n) if (type(n) == 'string') and (n ~= '') and not seen[n] then seen[n] = true; actionNames[#actionNames + 1] = n end end
+            for i = 1, 1024 do
+                local r = res:GetSpellById(i)
+                if (r ~= nil) and (r.Name ~= nil) and pl:HasSpell(r.Index or i) then add(r.Name[1]) end
+            end
+            for i = 1, 0x7FF do
+                local r = res:GetAbilityById(i)
+                if (r ~= nil) and (r.Name ~= nil) and pl:HasAbility(r.Id or i) then add(r.Name[1]) end
+            end
+        end)
+        table.sort(actionNames)
+        return actionNames
+    end
+    local function name_picker(id, buf, names, label, tip)
+        if button((label or '+ pick') .. '##np_' .. id, 'plain') then
+            pickFind[id] = { '' }
+            imgui.OpenPopup('##np_list_' .. id)
+        end
+        if imgui.IsItemHovered() and (tip ~= nil) then set_tip(tip) end
+        if imgui.BeginPopup('##np_list_' .. id) then
+            local f = pickFind[id] or { '' }
+            pickFind[id] = f
+            imgui.PushItemWidth(260)
+            if (imgui.IsWindowAppearing ~= nil) and imgui.IsWindowAppearing() and (imgui.SetKeyboardFocusHere ~= nil) then
+                imgui.SetKeyboardFocusHere(0)
+            end
+            imgui.InputTextWithHint('##np_find_' .. id, 'Filter', f, 48)
+            imgui.PopItemWidth()
+            local lf = string.lower(trim(f[1]))
+            imgui.BeginChild('##np_rows_' .. id, { 260, 260 }, ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1)
+            local n = 0
+            for _, name in ipairs(names) do
+                if (lf == '') or (string.find(string.lower(name), lf, 1, true) ~= nil) then
+                    n = n + 1
+                    if n > 400 then break end
+                    if imgui.Selectable(name .. '##np_' .. id .. '_' .. n) then
+                        local cur = trim(buf[1] or '')
+                        buf[1] = (cur == '') and name or (cur .. ', ' .. name)
+                        imgui.CloseCurrentPopup()
+                    end
+                end
+            end
+            if n == 0 then imgui.TextColored(palette.dim, 'Nothing matches.') end
+            imgui.EndChild()
+            imgui.EndPopup()
+        end
+    end
+    -- what in a typed value the game doesn't know (a buff, an action, an item), for a warning under it
+    local function unknown_parts(kind, text)
+        local bad = {}
+        for part in string.gmatch(text or '', '[^,]+') do
+            local t = trim(part)
+            if t ~= '' then
+                local known = true
+                if kind == 'buff' then
+                    local _, b = W.BuffParts(t)
+                    known = (b == nil)
+                else
+                    local ok, hit = pcall(function()
+                        local res = AshitaCore:GetResourceManager()
+                        if kind == 'item' then return res:GetItemByName(t, 0) ~= nil end
+                        return (res:GetSpellByName(t, 0) ~= nil) or (res:GetAbilityByName(t, 0) ~= nil)
+                    end)
+                    known = (not ok) or hit
+                end
+                if not known then bad[#bad + 1] = t end
+            end
+        end
+        return bad
+    end
+
     local function draw_row(e, i, r)
         local meta = R.KEY[r.key] or { label = r.key, kind = 'text' }
         local id = 'rb_' .. i
@@ -656,6 +736,23 @@ return function(o)
                 set_tip(((tip ~= nil) and (tip .. '\n\n') or '') .. ((meta.kind == 'number') and 'A number.'
                     or ('As the game writes it. Several, separated by commas: any of them.'
                     .. ((r.op == 'has' or r.op == 'start' or r.op == 'ends') and ' Upper and lower case count.' or ''))))
+            end
+            -- buffs and action names: picked from the game's lists, and a typed one the game doesn't know is said
+            local isBuff = (r.key == 'buff') or (r.key == 'allbuffs') or (r.key == 'nobuff')
+            local isAction = (r.key == 'name') and ((r.op or 'is') == 'is' or r.op == 'isnt')
+            if isBuff then
+                imgui.SameLine()
+                name_picker(id .. '_buff', r.buf, W.BuffNames(), '+ Buff', "Pick from the game's buff list.")
+            elseif r.key == 'name' then
+                imgui.SameLine()
+                name_picker(id .. '_act', r.buf, action_names(), '+ Pick', 'Pick from the spells and abilities you know.')
+            end
+            if isBuff or isAction then
+                local bad = unknown_parts(isBuff and 'buff' or 'action', r.buf[1])
+                if #bad > 0 then
+                    imgui.TextColored(palette.warn, 'The game has no ' .. (isBuff and 'buff' or 'spell or ability')
+                        .. ' named ' .. table.concat(bad, ', ') .. ': this never matches. Use the pick list.')
+                end
             end
             values = meta.values
             if meta.kind == 'mode' and (gcdisplay ~= nil) and (gcdisplay.GetCycleValues ~= nil) then
@@ -851,6 +948,10 @@ return function(o)
             imgui.PopItemWidth()
             imgui.SameLine()
             if button('x##rb_ix_' .. i, 'danger') then goneItem = i end
+            local badItem = unknown_parts('item', it.buf[1])
+            if #badItem > 0 then
+                imgui.TextColored(palette.warn, 'The game has no item named ' .. badItem[1] .. ' (check the spelling).')
+            end
         end
         if goneItem ~= nil then table.remove(e.items, goneItem) end
         if button('+ one item##rb_additem', 'ghost') then

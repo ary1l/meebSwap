@@ -9,6 +9,7 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- Rules: Buff up / Buffs all up / Buff not up get a "+ Buff" pick list from the game's buffs, Action name a "+ Pick" list of the spells and abilities you know; a typed buff, action or item (One item) the game doesn't know is said under the box ("this never matches"). (untested)
 - Set editor: when Save finds the job file changed on disk, "Save mine anyway" keeps the other version as a backup and saves your edits (before, the only choice dropped them). (untested)
 - Set editor: 10 backups kept per job file by default (was 3); a number you set in EditorBackupKeep is kept. (untested)
 - Set editor: Getting started's Hide (and finishing it) is remembered after a game restart, per character and file, and Getting started also shows on a job file whose sets are all empty (New job file, Empty sets). (untested)
