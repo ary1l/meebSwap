@@ -616,6 +616,17 @@ local function ranged_modes_of(s)
     return out
 end
 
+-- The /shotset modes: the file's gcinclude.ShotModes list, Default left out ({}: none listed; Buffs_MultiShot_<mode>
+-- sets make modes too, gcinclude.ShotModeList).
+local function shot_modes_of(s)
+    local out = {}
+    local list = string.match('\n' .. (s or ''), '\n%s*gcinclude%.ShotModes%s*=%s*T?(%b{})')
+    for _, m in string.gmatch(list or '', "(['\"])(.-)%1") do
+        if (m ~= '') and (string.lower(m) ~= 'default') then out[#out + 1] = m end
+    end
+    return out
+end
+
 -- The /magset modes: the file's gcinclude.MagicModes list, Default left out ({}: none, no /magset).
 local function magic_modes_of(s)
     local out = {}
@@ -1555,6 +1566,7 @@ return {
     ModeMentions = mode_mentions,
     MeleeModes = melee_modes_of,
     RangedModes = ranged_modes_of,
+    ShotModes = shot_modes_of,
     MagicModes = magic_modes_of,
     WeaponVariantOf = weapon_variant_of,
     BuildNotes = build_notes,

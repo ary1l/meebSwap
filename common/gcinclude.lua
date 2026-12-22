@@ -221,7 +221,7 @@ gcinclude.MeebWords = T{'messages','hud','help','key','perf','bar','build','impo
 gcinclude.AliasList = T{'meeb','mb','mbu','wsdistance','dt','mdt','th','kite','mset','wsset','rset','magset','nukeset',
     'burst','weapon','death','sir','tankset','qdset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','lock','unlock',
     'hoxne','def','checksets','smartswap','autogear','forcestring','songlock','siphon','warpring','mea','holla','dem',
-    'capacity','jubilee','abyproc','dw','dynamisrp','idleset','trueshot'}
+    'capacity','jubilee','abyproc','dw','dynamisrp','idleset','trueshot','shotset'}
 gcinclude.CommandList = T{'gce'} -- what HandleCommands runs: the short ones above, gce and gc<word>
 for _, v in ipairs(gcinclude.AliasList) do
     if (v ~= 'meeb') and (v ~= 'mb') and (v ~= 'mbu') then table.insert(gcinclude.CommandList, v) end
@@ -2131,9 +2131,75 @@ function gcinclude.WearShotBuffSets(phase)
     for _, n in ipairs(plain) do wear(n) end
     local any = false
     for _, n in ipairs(ts) do if (gcinclude.FindSet(n) ~= nil) then any = true; break end end
-    if any and gcinclude.InTrueShot() then
-        for _, n in ipairs(ts) do wear(n) end
+    local inTs = nil
+    if any then
+        inTs = gcinclude.InTrueShot()
+        if inTs then for _, n in ipairs(ts) do wear(n) end end
     end
+    -- /shotset <mode> (not Default): Buffs_MultiShot_<mode>, then _TrueShot in True Shot range, over everything above,
+    -- Double Shot / Triple Shot / Overkill keys only (dev 12-22: a TP and a damage Double Shot set, apart from /rset)
+    if (phase == 'Midshot') then
+        local sm = gcinclude.HasShotModes() and gcdisplay.GetCycle('ShotSet') or nil
+        if (sm ~= nil) and (sm ~= 'Default') and (sm ~= 'Unknown') then
+            local function wearMs(name)
+                local set = gcinclude.FindSet(name)
+                if (type(set) == 'table') and not done[set] then
+                    done[set] = true
+                    gcinclude.CheckBuffSets(name, gcinclude.IsMultiShotKey)
+                end
+            end
+            wearMs('Buffs_MultiShot_' .. sm)
+            local tsName = 'Buffs_MultiShot_' .. sm .. '_TrueShot'
+            if (gcinclude.FindSet(tsName) ~= nil) then
+                if inTs == nil then inTs = gcinclude.InTrueShot() end
+                if inTs then wearMs(tsName) end
+            end
+        end
+    end
+end
+
+-- /shotset: a mode for Double Shot, Triple Shot and Overkill alone (dev 12-22), apart from /rset. Its sets are
+-- Buffs_MultiShot_<mode> = { ['Double Shot'] = set, ['Triple Shot'] = set, ['Overkill'] = set } (and _TrueShot),
+-- worn on a Midshot over every Buffs_Midshot layer; Default (or a mode with no holder): the Buffs_Midshot sets alone.
+gcinclude.MultiShotBuffs = { ['double shot'] = true, ['triple shot'] = true, ['overkill'] = true }
+function gcinclude.IsMultiShotKey(parts)
+    for _, b in ipairs(parts or {}) do
+        if (type(b) == 'string') and gcinclude.MultiShotBuffs[string.lower(b)] then return true end
+    end
+    return false
+end
+-- The /shotset values: Default, then the job file's gcinclude.ShotModes, else each Buffs_MultiShot_<mode> set's mode
+-- (A-Z). Only Default: no /shotset (nothing for it to wear).
+function gcinclude.ShotModeList()
+    local out, seen = { 'Default' }, { default = true, unknown = true }
+    local function add(m)
+        if (type(m) ~= 'string') or (m == '') then return end
+        local l = string.lower(m)
+        if not seen[l] then seen[l] = true; out[#out + 1] = m end
+    end
+    if (type(gcinclude.ShotModes) == 'table') and (#gcinclude.ShotModes > 0) then
+        for _, m in ipairs(gcinclude.ShotModes) do add(m) end
+        return out
+    end
+    local found = {}
+    if (gProfile ~= nil) and (type(gProfile.Sets) == 'table') then
+        for key, set in pairs(gProfile.Sets) do
+            if (type(key) == 'string') and (type(set) == 'table') then
+                local m = string.match(key, '^[Bb][Uu][Ff][Ff][Ss]_[Mm][Uu][Ll][Tt][Ii][Ss][Hh][Oo][Tt]_(.+)$')
+                if m ~= nil then
+                    m = string.gsub(m, '_[Tt][Rr][Uu][Ee][Ss][Hh][Oo][Tt]$', '')
+                    if (m ~= '') and not string.find(string.lower(m), 'trueshot', 1, true) then found[#found + 1] = m end
+                end
+            end
+        end
+    end
+    table.sort(found, function(a, b) return string.lower(a) < string.lower(b) end)
+    for _, m in ipairs(found) do add(m) end
+    return out
+end
+-- /shotset exists (a ShotModes list or a Buffs_MultiShot_<mode> set in the job file)
+function gcinclude.HasShotModes()
+    return (gcdisplay ~= nil) and (gcdisplay.GetCycleValues('ShotSet') ~= nil)
 end
 
 -- /trueshot with no word: on/off, the weapon's kind and window, the target's distance (nothing changes)
@@ -3294,6 +3360,7 @@ local VALUE_SET = { IdleSet = function(v) return (v == 'Default') and 'Idle' or 
     MagicSet = function(v) return (v ~= 'Default') and ('Midcast_' .. v) or nil end,
     TankSet = function(v) return (v ~= 'None') and ('Tank_' .. v) or nil end,
     QdSet = function(v) return (v ~= 'Damage') and ('Quick Draw_' .. v) or 'Quick Draw' end,
+    ShotSet = function(v) return (v ~= 'Default') and ('Buffs_MultiShot_' .. v) or 'Buffs_Midshot' end,
     PupMode = function(v) return 'Pet_' .. v end,
     Weapons = function(v) return (v ~= 'None') and ('Weapon_' .. v) or nil end }
 local TOGGLE_SET = { TH = 'TH', DTset = 'Dt', MDTset = 'mdt', Aminon = 'Aminon', SIR = 'SIR', PROC = 'Proc',
@@ -3627,7 +3694,8 @@ local function buffParts(name)
     end
     return parts
 end
-function gcinclude.CheckBuffSets(setName)
+-- only (optional): function(parts) -> true for the keys to wear (Buffs_MultiShot: Double Shot / Triple Shot / Overkill keys)
+function gcinclude.CheckBuffSets(setName, only)
     local buffs = gcinclude.FindSet(setName or 'Buffs')
     if (buffs == nil) then return end
     local order = buffSetOrder[buffs]
@@ -3652,7 +3720,7 @@ function gcinclude.CheckBuffSets(setName)
     end
     for _, e in ipairs(order) do
         local set = buffs[e.name]
-        if (type(set) == 'table') and (#e.parts > 0) then
+        if (type(set) == 'table') and (#e.parts > 0) and ((only == nil) or only(e.parts)) then
             local up = true
             for _, b in ipairs(e.parts) do
                 if (gcinclude.BuffCount(b) == 0) then up = false; break end

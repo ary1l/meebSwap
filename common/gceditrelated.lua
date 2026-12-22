@@ -449,6 +449,33 @@ local function version_rows(set)
         else
             buff_rows('Buffs_' .. ph, 'every shot (' .. string.lower(ph) .. ')', 'Flurry')
         end
+        -- /shotset (gcinclude.WearShotBuffSets, dev 12-22): Buffs_MultiShot_<mode>['Double Shot'] (Triple Shot,
+        -- Overkill), over every Buffs_Midshot layer. Modes: the file's ShotModes, else its Buffs_MultiShot_ holders,
+        -- else Dmg and TP (making one turns /shotset on after the file reloads)
+        if (l == 'midshot') or (l == 'midshot_trueshot') then
+            local smodes, sseen = {}, {}
+            local function sadd(m)
+                if (m ~= nil) and (m ~= '') and not sseen[string.lower(m)] then
+                    sseen[string.lower(m)] = true; smodes[#smodes + 1] = m
+                end
+            end
+            for _, m in ipairs((setFile.ShotModes ~= nil) and setFile.ShotModes(doc.model.text) or {}) do sadd(m) end
+            if #smodes == 0 then
+                for _, s in ipairs(doc.model.list) do
+                    local m = (s.parentName == nil) and string.match(s.name, '^[Bb]uffs_[Mm]ulti[Ss]hot_(.+)$') or nil
+                    if m ~= nil then sadd((string.gsub(m, '_[Tt]rue[Ss]hot$', ''))) end
+                end
+            end
+            if #smodes == 0 then sadd('Dmg'); sadd('TP') end
+            local tsuf = (l == 'midshot_trueshot') and '_TrueShot' or ''
+            for _, m in ipairs(smodes) do
+                local holder = 'Buffs_MultiShot_' .. m .. tsuf
+                for _, b in ipairs({ 'Double Shot', 'Triple Shot', 'Overkill' }) do
+                    row('Double/Triple Shot mode (/shotset)', setFile.ChildName(holder, b), 'with /shotset ' .. m
+                        .. ', while ' .. b .. ' is up' .. ((tsuf ~= '') and ', in True Shot range' or ''), holder, b)
+                end
+            end
+        end
     elseif (ev == 'Midcast') or (ev == 'Precast') then
         if ev == 'Midcast' then
             row('Spell target and state', set.name .. '_Self', 'cast on yourself')

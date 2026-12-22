@@ -8,6 +8,12 @@ return function(
 )
 local BUFF_HOLDERS = { buffs = true, buffs_tp = true, buffs_idle = true, buffs_ws = true, buffs_precast = true,
     buffs_midcast = true, buffs_preshot = true, buffs_midshot = true, buffs_midshot_trueshot = true } -- sets
+-- a Buffs_MultiShot_<mode> key gcinclude wears (gcinclude.IsMultiShotKey): one of its buffs is Double Shot, Triple Shot or Overkill
+local MULTI_SHOT = { ['double shot'] = true, ['triple shot'] = true, ['overkill'] = true }
+local function gcinclude_multishot(parts)
+    for _, b in ipairs(parts or {}) do if MULTI_SHOT[string.lower(b)] then return true end end
+    return false
+end
 -- the engine reads per buff
 local CLEAR = { 0, 0, 0, 0 }
 -- A section heading, as the set list's groups: upper case in the section colour, on a band of its own.
@@ -1487,12 +1493,20 @@ local function draw_set(set)
     -- a set of sets (Buffs = { ['Aftermath: Lv.3'] = {...} }): its sets, and a new one by key
     local holder = (set.children ~= nil) or ((set.parentName == nil) and (set.new or (set.close ~= nil))
         and (set.count == 0) and (BUFF_HOLDERS[set.lname] or string.match(set.lname, '^buffs_ws_')
-            or string.match(set.lname, '^buffs_preshot_') or string.match(set.lname, '^buffs_midshot_')))   -- (weapon / mode / True Shot holders: gcinclude.WearShotBuffSets)
+            or string.match(set.lname, '^buffs_preshot_') or string.match(set.lname, '^buffs_midshot_')
+            or string.match(set.lname, '^buffs_multishot_')))   -- (weapon / mode / True Shot holders: gcinclude.WearShotBuffSets)
     if holder then
         local doc = editorState.document
         imgui.TextColored(palette.dim, 'A set per buff, worn while that buff is up. Click one to edit it.')
         for _, s in ipairs(doc.model.list) do
             if (s.parentName == set.name) and imgui.Button(s.key .. '##gcchild_' .. s.name) then go_to(s.name) end
+        end
+        local multi = string.match(set.lname, '^buffs_multishot_') ~= nil
+        if multi and (set.parentName == nil) then
+            -- /shotset holders (gcinclude.WearShotBuffSets): only Double Shot / Triple Shot / Overkill keys are worn
+            imgui.TextColored(palette.dim, '/shotset ' .. (string.match(set.name, '^[^_]+_[^_]+_(.-)_[Tt]rue[Ss]hot$')
+                or string.match(set.name, '^[^_]+_[^_]+_(.+)$') or '?') .. ': on shots over Buffs_Midshot. '
+                .. 'Only Double Shot, Triple Shot and Overkill sets are worn here.')
         end
         if set.parentName == nil then
             -- the buff picked from the game's list, not typed (dev 12-19: no spelling mismatches); & for all up
@@ -1508,6 +1522,10 @@ local function draw_set(set)
                 make_set(nil, nil, false, set, key)
             end
             if taken then imgui.TextColored(palette.warn, key .. ' exists in ' .. set.name .. '.') end
+            if multi and (key ~= '') and not gcinclude_multishot(parts) then
+                imgui.TextColored(palette.warn, key .. ': never worn here. Pick Double Shot, Triple Shot or Overkill '
+                    .. '(& another buff is fine: Aftermath: Lv.3&Double Shot).')
+            end
         end
         local direct = false
         for _ in pairs(set.slots) do direct = true end

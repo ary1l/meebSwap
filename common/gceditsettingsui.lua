@@ -1416,6 +1416,21 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             add('/rset', vals, 'Preshot_<value> / Midshot_<value> on shots, no Main/Sub/Range/Ammo (Midshot_Acc...)',
                 'RangedSet')
         end
+        -- /shotset: a ShotModes list or Buffs_MultiShot_<mode> sets (gcinclude.ShotModeList, Default first)
+        do
+            local sv = live('ShotSet')
+            local sl = files.Job('ShotModes')
+            if (sv == nil) and (type(sl) == 'table') and (#sl > 0) then
+                sv = { 'Default' }
+                for _, x in ipairs(sl) do
+                    if (type(x) == 'string') and (x ~= '') and not lower_eq(x, 'Default') then sv[#sv + 1] = x end
+                end
+            end
+            if sv ~= nil then
+                add('/shotset', sv, "Buffs_MultiShot_<value>['Double Shot'] (Triple Shot, Overkill) over Buffs_Midshot",
+                    'ShotSet')
+            end
+        end
         -- /magset (casting jobs, or a file with MagicModes): Default, then MagicModes and the old NukeModes (its Power is Default), else Macc and
         -- OccultAcumen (gcinclude.MagicModeList)
         local vals, seen = { 'Default' }, { default = true }

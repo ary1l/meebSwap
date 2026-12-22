@@ -345,6 +345,12 @@ do
                 gcdisplay.CreateCycle('TankSet', { [1] = 'None', [2] = 'Main', [3] = 'MEVA' })
             end
             gcdisplay.CreateToggle('PROC', false) -- /proc: every job (Proc / Ws_Proc sets, worn by the engine)
+            -- /shotset: Double Shot / Triple Shot / Overkill sets by mode (dev 12-22), opt-in: only with a job file
+            -- gcinclude.ShotModes list or a Buffs_MultiShot_<mode> set (gcinclude.ShotModeList); none: no cycle, no pill
+            do
+                local sm = gcinclude.ShotModeList()
+                if #sm > 1 then gcdisplay.CreateCycle('ShotSet', sm) end
+            end
             if mJob == 'COR' then -- /qdset: Quick Draw's own mode (dev 12-18), COR main only
                 gcdisplay.CreateCycle('QdSet', { [1] = 'Damage', [2] = 'TP' })
             end
@@ -517,6 +523,15 @@ do
                 gcinclude.PickCycle('RangedSet', args[2])
                 toggle = 'Ranged mode'
                 status = gcdisplay.GetCycle('RangedSet')
+            elseif args[1] == 'shotset' then
+                if (gcdisplay.GetCycleValues('ShotSet') == nil) then
+                    gcinclude.Err("no shot modes: make Buffs_MultiShot_TP (set editor, + New set) or add "
+                        .. "gcinclude.ShotModes = { 'Dmg', 'TP' } to the job file")
+                    return
+                end
+                gcinclude.PickCycle('ShotSet', args[2])
+                toggle = 'Double/Triple Shot mode'
+                status = gcdisplay.GetCycle('ShotSet')
             elseif (args[1] == 'magset') or (args[1] == 'nukeset') then -- /nukeset: the old name (power = default)
                 if (gcdisplay.GetCycleValues('MagicSet') == nil) then
                     gcinclude.Err((gcinclude.MagicModesOff == true) and 'no /magset on this job: Settings > Job > Your modes, untick No /magset on this job'
@@ -855,7 +870,7 @@ do
         -- settings.Modes[<job>] (char.lua, the bar's right-click menus write it), field by field per mode. A value
         -- left out of an order keeps its place after it; a skipped value is still picked by its command or a menu.
         gcinclude.ModeCycles = T{ 'Weapons', 'Main', 'Sub', 'Range', 'Ammo', 'MeleeSet', 'WsSet', 'RangedSet', 'MagicSet',
-            'IdleSet', 'Weapon', 'TankSet', 'QdSet', 'PupMode' }
+            'IdleSet', 'Weapon', 'TankSet', 'QdSet', 'ShotSet', 'PupMode' }
         -- these commands read the list itself (/wm 2, /mw 3): it is kept in the cycle's order
         local MODE_SOURCE = { Weapons = 'WeaponModes', Main = 'MainModes', Sub = 'SubModes', Range = 'RangeModes',
             Ammo = 'AmmoModes' }

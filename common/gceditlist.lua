@@ -919,9 +919,20 @@ local function draw_addable()
                 key = table.concat(parts, '&')
                 local hs = model.byLower[string.lower(holder)]
                 local full = ((hs ~= nil) and hs.name or holder) .. "['" .. key .. "']"
+                local multi_bad = string.match(string.lower(holder), '^buffs_multishot_') and (bad == nil)
+                if multi_bad then
+                    multi_bad = true
+                    for _, b in ipairs(parts) do
+                        local lb = string.lower(b)
+                        if (lb == 'double shot') or (lb == 'triple shot') or (lb == 'overkill') then multi_bad = false end
+                    end
+                end
                 if bad ~= nil then
                     imgui.TextColored(palette.bad, 'No buff named "' .. bad .. '" in the game. Open ' .. holder
                         .. ' and use + Buff to pick from the game\'s list.')
+                elseif multi_bad then
+                    imgui.TextColored(palette.bad, holder .. ' (/shotset) only wears Double Shot, Triple Shot or '
+                        .. 'Overkill sets: ' .. holder .. "['Double Shot'].")
                 elseif model.byLower[string.lower(full)] ~= nil then
                     imgui.TextColored(palette.bad, full .. ' exists.')
                 else

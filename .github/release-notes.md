@@ -1,5 +1,8 @@
 ## MeebSwap next
 
+**New**
+- `/shotset` (bar pill `shot`): a Double/Triple Shot mode apart from `/rset`. Make `Buffs_MultiShot_TP['Double Shot']` and `Buffs_MultiShot_Dmg['Double Shot']` (also `Triple Shot`, `Overkill`) and `/shotset tp|dmg|default` picks which one goes on over your `Buffs_Midshot` sets; `Default` keeps `Buffs_Midshot` alone. Only on a job file with such a set (or `gcinclude.ShotModes`). Create sets from this on `Midshot` offers them.
+
 **Changed**
 - Set editor: Create sets from this on a /rset mode's shot set (`Midshot_TP`, `Midshot_TP_TrueShot`) offers that mode's buff sets (`Buffs_Midshot_TP['Aftermath: Lv.3']`...), so a Double Shot set for TP and one for damage can sit apart and swap with `/rset`.
 
