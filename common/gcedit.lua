@@ -835,6 +835,7 @@ end
 ctx.dirty_count = dirty_count -- Get gear / Pack ask to save first (gceditinspect)
 -- the "Next:" line and the pulse on where to click (common/gceditguide.lua; dev 12-22)
 ctx.feedback = ctx.feedback or feedback
+ctx.set_tip = ctx.set_tip or set_tip
 ctx.guide = gFunc.LoadFile('common\\gceditguide.lua')({ imgui = imgui, palette = palette, ctx = ctx,
     state = function() return editorState end, read = read_file,
     write = function(path, text) return fileWriter.Write(path, text) end, char_dir = char_dir })
@@ -3038,6 +3039,10 @@ local function body()
         local okG = pcall(ctx.guide.Compute, open, sel.rules and (ctx.rules ~= nil), dirty_count(), fill_list().n,
             starting, sel.slot, sel.tab)
         if okG then ctx.guide.Draw() end
+        if not ctx.guide.IsOff() and not editorState.document.inactive then -- the sets your last action put on
+            pcall(ctx.guide.DrawOnNow, editorState.profile.job, function(n) go_to(n) end,
+                function(n) return editorState.document.model.byName[n] ~= nil end)
+        end
     end
     if editorState.document.example and not editorState.document.inactive and not starting then -- /meeb build: live job
         imgui.TextColored(

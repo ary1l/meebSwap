@@ -85,6 +85,56 @@ return function(o)
         dl:AddRect({ x1 - 3, y1 - 3 }, { x2 + 3, y2 + 3 }, imgui.GetColorU32({ c[1], c[2], c[3], a }), 6, 0, 2.5)
     end
 
+    -- On now: the sets the last recorded action put on (gcaction's GcRecords, the newest for this job), in order,
+    -- each a button to it when the file has that set. job: the editor's job id; go: go_to(name); has: name -> set
+    local onNow = { seq = nil, names = nil, what = nil, at = nil }
+    function M.DrawOnNow(job, go, has)
+        if (GcRecords == nil) or (GcRecords.byKey == nil) then return end
+        if onNow.seq ~= GcRecords.n then
+            onNow.seq = GcRecords.n
+            local best = nil
+            for _, r in pairs(GcRecords.byKey) do
+                if ((job == nil) or (r.job == job)) and ((best == nil) or ((r.seq or 0) > (best.seq or 0))) then best = r end
+            end
+            onNow.names, onNow.what, onNow.at = nil, nil, nil
+            if best ~= nil then
+                local seen, names = {}, {}
+                for _, w in ipairs(best.writes or {}) do
+                    local b = w.by
+                    if (type(b) == 'string') and (b ~= '?') and not seen[b] and (not w.blocked) and (not w.off) then
+                        seen[b] = true
+                        names[#names + 1] = b
+                    end
+                end
+                onNow.names = names
+                onNow.what = (best.event == 'Default') and tostring(best.key or ''):gsub('^%d+ ', '')
+                    or (tostring(best.event) .. ': ' .. tostring(best.action or ''))
+                onNow.at = best.time
+            end
+        end
+        if (onNow.names == nil) or (#onNow.names == 0) then return end
+        local ago = (onNow.at ~= nil) and math.max(0, os.time() - onNow.at) or nil
+        imgui.TextColored(palette.dim, 'On now (' .. tostring(onNow.what) .. ((ago ~= nil) and (', ' .. ago .. 's ago') or '')
+            .. '):')
+        for i, n in ipairs(onNow.names) do
+            if i > 8 then
+                imgui.SameLine()
+                imgui.TextColored(palette.dim, '+' .. (#onNow.names - 8))
+                break
+            end
+            imgui.SameLine()
+            if has(n) then
+                if imgui.SmallButton(n .. '##gconnow' .. i) then go(n) end
+                if imgui.IsItemHovered() and (ctx.set_tip ~= nil) then
+                    ctx.set_tip('Put on by your last ' .. tostring(onNow.what) .. ', in this order (later ones win a '
+                        .. 'shared slot). Click to open it.')
+                end
+            else
+                imgui.TextColored(palette.dim, n)
+            end
+        end
+    end
+
     -- the Editor menu: tips back on
     function M.TurnOn()
         off = false
