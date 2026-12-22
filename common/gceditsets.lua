@@ -14,6 +14,20 @@ local MENU_FOLDER = { ['Phantom Roll'] = true, ['Quick Draw'] = true, Sambas = t
     Steps = true, ['Flourishes I'] = true, ['Flourishes II'] = true, ['Flourishes III'] = true, Stratagems = true,
     Ready = true, ['Rune Enchantment'] = true, Ward = true, Effusion = true, ['Blood Pact: Rage'] = true,
     ['Blood Pact: Ward'] = true }
+-- A job that shoots: RNG or COR, or a file whose Preshot / Midshot sets have gear (a BRD with a bow, a THF...).
+-- strict: RNG or COR only (Double Shot, Triple Shot, Overkill are theirs).
+function ctx.shooter(strict)
+    local job = editorState.profile and editorState.profile.job
+    if (job == 11) or (job == 17) then return true end -- RNG, COR (the game's job ids)
+    if strict then return false end
+    for _, set in ipairs(editorState.document.model.list) do
+        local l = set.lname or string.lower(set.name)
+        if (string.match(l, '^preshot') or string.match(l, '^midshot')) and (next(set.slots or {}) ~= nil) then
+            return true
+        end
+    end
+    return false
+end
 local function suggestions(standard, noSpells)
     local list, seen = {}, {}
     local function add(name, why)
@@ -35,7 +49,12 @@ local function suggestions(standard, noSpells)
         end
     end
     for _, n in ipairs(ENGINE) do
-        add(n, 'engine set')
+        -- shot sets only for a job that shoots (dev 12-22: RDM was offered Buffs_MultiShot_TP); MultiShot: RNG / COR
+        local ln = string.lower(n)
+        local shot = string.match(ln, 'shot') ~= nil
+        if not shot or (ctx.shooter() and (not string.match(ln, '^buffs_multishot') or ctx.shooter(true))) then
+            add(n, 'engine set')
+        end
     end
     -- weapon-mode sets: Tp_<mode> / Ws_<mode> go on over Tp_Default / Ws_Default while /wm <mode> is on
     local wmodes = (not editorState.document.inactive) and ctx.gearEngine.WeaponModes or nil

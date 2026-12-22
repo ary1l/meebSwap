@@ -8,6 +8,7 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- Set editor, + New set: shot sets (Preshot, Midshot, Midshot_Acc, Buffs_Preshot, Buffs_Midshot, Buffs_Midshot_TrueShot) and a buff row's Shot button are offered only on RNG and COR or a file whose Preshot / Midshot sets have gear; Buffs_MultiShot_TP / _Dmg only on RNG and COR. (dev 12-22: an RDM file was offered them) (untested)
 - Set editor: pet sets have a Pet heading of their own (PetAction, Pet_*, Idle_Pet, Ready_*, Tp_Pet, BloodPact*, BP_Delay), so a BST / PUP / SMN player finds them in one place. Your own heading order is kept; Pet joins it. (untested)
 - Set editor: Get gear and Pack with unsaved edits read "(save first)" and open Save instead of running on your old sets. (untested)
 - Set editor never loses unsaved edits: a job change, `/lac reload` or a crash keeps them beside the job file, and the editor puts them back the next time it opens on that job (a plain `/lac reload` opens it again by itself). If the job file changed in the meantime they're kept in `<JOB>.lua.gcedit-unsaved.old` instead of being put back. (untested)

@@ -597,9 +597,11 @@ local function buff_row(name)
     if string.find(name, "'", 1, true) then return nil end
     local model = editorState.document.model
     local opts, missing = {}, false
+    local shoots = (ctx.shooter == nil) or ctx.shooter() or (model.byName.Buffs_Midshot ~= nil)
     for _, b in ipairs(BUFF_HOLDERS) do
         local parent, child = model.byName[b[1]], b[1] .. "['" .. name .. "']"
-        if (parent == nil) or (parent.parentName == nil) then -- not a holder used as a set inside a set
+        -- Shot: only for a job that shoots (or a file with Buffs_Midshot already)
+        if ((b[1] ~= 'Buffs_Midshot') or shoots) and ((parent == nil) or (parent.parentName == nil)) then
             local made = model.byLower[string.lower(child)] ~= nil
             missing = missing or not made
             opts[#opts + 1] = { name = child, parent = b[1], key = name, label = b[2], when = b[3], made = made,
