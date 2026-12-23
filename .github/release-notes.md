@@ -1,6 +1,9 @@
 ## MeebSwap next
 
 **New**
+- Settings, Packer and Get gear lists: one click on a found item adds it (with a stack; change the count in its row). Was a pick, then + Add. (untested)
+- Item tooltips no longer name a color for augments ("In blue"): a theme can change it. (untested)
+- Companion app: the set editor no longer closes when a /wm weapon mode is on (mode pills called a function the app doesn't have). (untested)
 - Bar: right-click Edit to take it off the bar (saved as `edit` in Hidden on the bar, Settings > Bar & HUD, which brings it back); /meeb edit still opens the editor. (untested)
 - Set editor: "Check my file" shows how many things it found, in yellow ("Check my file (3)"), counted again on each edit and every few seconds; new gear doesn't count. Each typo it lists has "Rename to <the name it likely meant>", which opens the rename box filled in. (untested)
 - Set editor: while /wm, /mset, /idleset, /rset, /magset, /shotset or /qdset has a mode on, the sets made for that mode (Tp_Acc, Idle_Chango, Nuke_Macc...) show a green "/mset Acc"-style pill in the list, so you can see what the mode changes. (untested)
