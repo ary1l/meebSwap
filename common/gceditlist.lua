@@ -845,7 +845,8 @@ ctx.mode_word = function(name)
         for _, c in ipairs(MODE_CYCLES) do
             local ok, v = pcall(function() return gcdisplay.GetCycle(c[1]) end)
             if ok and (type(v) == 'string') and (v ~= '') and not MODE_OFF[string.lower(v)]
-                and ((c[1] ~= 'Weapons') or ((gcinclude ~= nil) and gcinclude.IsWeaponValue(v))) then
+                and ((c[1] ~= 'Weapons') or ((v ~= 'None') and (v ~= 'Unknown'))) then -- (gcinclude.IsWeaponValue's
+                -- test, written out: the companion app's gcinclude has no functions)
                 modesNow.list[#modesNow.list + 1] = { string.lower(v), c[2] .. ' ' .. v }
             end
         end
