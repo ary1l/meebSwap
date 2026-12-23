@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Set editor: "Check my file" shows how many things it found, in yellow ("Check my file (3)"), counted again on each edit and every few seconds; new gear doesn't count. Each typo it lists has "Rename to <the name it likely meant>", which opens the rename box filled in. (untested)
 - Set editor: while /wm, /mset, /idleset, /rset, /magset, /shotset or /qdset has a mode on, the sets made for that mode (Tp_Acc, Idle_Chango, Nuke_Macc...) show a green "/mset Acc"-style pill in the list, so you can see what the mode changes. (untested)
 - Set editor: the set search box finds more than sets. Under it, "Also:" offers Settings with "<what you typed>" (opens MeebSwap settings searched for it) and up to 4 matching commands from /meeb help (hover for the line, click for it in chat). (untested)
 - Set editor, New job file: "From a friend's MeebSwap file" (its whole path) takes only that file's sets, checked to be plain gear (anything that runs code is refused), puts them in MeebSwap's own example code for the job picked, and opens it as a draft; their rules and code are not copied, and nothing changes until Save. (untested)

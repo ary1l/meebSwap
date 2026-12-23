@@ -1224,7 +1224,8 @@ local function draw_rename()
     if ui.requestRenameSet then
         ui.renameSet, ui.requestRenameSet = ui.requestRenameSet, nil
         local s = editorState.document.model.byName[ui.renameSet or '']
-        ui.renameName, ui.renameVariants = { (s ~= nil) and s.key or ui.renameSet }, { true }
+        ui.renameName, ui.renameVariants = { ui.requestRenameTo or ((s ~= nil) and s.key) or ui.renameSet }, { true }
+        ui.requestRenameTo = nil -- (Check my file's typo fix: the name it likely meant)
         imgui.OpenPopup('##gcedit_rename')
     end
     if not imgui.BeginPopup('##gcedit_rename') then return end

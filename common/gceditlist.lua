@@ -185,7 +185,9 @@ local MAIN_SETS = { { 'Idle', 'nothing goes on while you stand still' },
     { 'Tp_Default', 'nothing goes on while you fight' }, { 'Ws_Default', 'weapon skills use your fighting gear' } }
 function ctx.check_file()
     local doc, out = editorState.document, {}
-    local function add(kind, set, slot, text) out[#out + 1] = { kind = kind, set = set, slot = slot, text = text } end
+    local function add(kind, set, slot, text, rename)
+        out[#out + 1] = { kind = kind, set = set, slot = slot, text = text, rename = rename }
+    end
     for _, m in ipairs(MAIN_SETS) do
         local s = doc.model.byLower[string.lower(m[1])]
         if (s ~= nil) and not doc.deleted[s.name] and (s.code == nil) then
@@ -230,7 +232,7 @@ function ctx.check_file()
             local word, meant = name_hint(s)
             if word ~= nil then
                 add('Typo', s.name, nil, s.name .. ': "' .. word .. '" reads like a typo for ' .. tostring(meant)
-                    .. '. As it is, the set is never put on. Right-click it, Rename.')
+                    .. '. As it is, the set is never put on.', meant)
             elseif (s.parentName == nil) and (ctx.actions ~= nil) and (ctx.actions.Unused ~= nil) then
                 local ok, unused = pcall(is_unused, s)
                 if ok and unused then
@@ -259,6 +261,13 @@ function ctx.draw_check_file()
             if it.set ~= nil then
                 if imgui.SmallButton('Go there##gccheck_' .. i) then
                     go_to(it.set, it.slot, (it.slot ~= nil) and 'gear' or nil)
+                    imgui.CloseCurrentPopup()
+                end
+                imgui.SameLine()
+            end
+            if it.rename ~= nil then -- a typo: the rename box, filled in with the name it likely meant (dev 12-22)
+                if imgui.SmallButton('Rename to ' .. it.rename .. '##gccheck_rn' .. i) then
+                    editorState.ui.requestRenameSet, editorState.ui.requestRenameTo = it.set, it.rename
                     imgui.CloseCurrentPopup()
                 end
                 imgui.SameLine()
@@ -1184,7 +1193,21 @@ local function draw_sets()
     editorState.ui.unusedOnly = editorState.ui.unusedOnly or { false }
     -- Check my file (dev 12-22): every problem in plain words, each with Go there
     editorPanels.SameLineIfFits(imgui, 110)
-    if imgui.SmallButton('Check my file##gccheck_open') then
+    -- its count, in yellow when there is something to fix (New gear is news, not a problem); worked out again on an
+    -- edit, or every 5 s (gear moved between bags)
+    local cc = editorState.cache
+    if (cc.checkRev ~= editorState.document.revision) or (os.clock() - (cc.checkAt or 0) > 5) then
+        cc.checkRev, cc.checkAt, cc.checkN = editorState.document.revision, os.clock(), 0
+        local okC, list = pcall(ctx.check_file)
+        for _, it in ipairs(okC and list or {}) do
+            if it.kind ~= 'New gear' then cc.checkN = cc.checkN + 1 end
+        end
+    end
+    if cc.checkN > 0 then imgui.PushStyleColor(ImGuiCol_Text, palette.warn) end
+    local checkClicked = imgui.SmallButton('Check my file' .. ((cc.checkN > 0) and (' (' .. cc.checkN .. ')') or '')
+        .. '##gccheck_open')
+    if cc.checkN > 0 then imgui.PopStyleColor() end
+    if checkClicked then
         ctx.checkList = ctx.check_file()
         imgui.OpenPopup('##gccheck_pop')
     end
