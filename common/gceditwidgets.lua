@@ -608,7 +608,8 @@ return function(imgui, palette, set_tip)
         imgui.InputTextWithHint('##' .. id .. '_new', 'find an item: name or id', b.a, 96)
         imgui.PopItemWidth()
         if imgui.IsItemHovered() then
-            set_tip('Type part of its name (grape dai) or its id (FFXIAH\'s item number), then pick it below.')
+            set_tip('Type part of its name (grape dai) or its id (FFXIAH\'s item number), then click it below: it is '
+                .. 'added at once; change how many in its row.')
         end
         local text = trim(b.a[1])
         local function add(name)
@@ -647,8 +648,11 @@ return function(imgui, palette, set_tip)
                         local inv, other = opts.have(h.name)
                         if inv + other > 0 then label = label .. '  (you have ' .. (inv + other) .. ')' end
                     end
+                    -- one click adds it, with the list's usual count (a stack); its row's box changes the count
+                    -- (dev 12-22: a pick, then + Add, was two clicks)
                     if imgui.Selectable(label .. '##' .. id .. '_hit' .. i) then
-                        b.sel, b.a[1], b.n[1], b.err = { name = h.name, stack = h.stack or 1 }, h.name, '', nil
+                        b.n[1] = ''
+                        add(h.name)
                     end
                 end
                 if more then imgui.TextColored(palette.dim, 'More match: type more of the name.') end
