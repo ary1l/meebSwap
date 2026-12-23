@@ -1109,7 +1109,7 @@ end
 -- the bar draws it, the others as text with the pills' soft hover.
 local MENU_COLS = { { 'Weapons', 'mode' }, { 'Main', 'main' }, { 'Sub', 'sub' }, { 'Range', 'range' },
     { 'Ammo', 'ammo' } }
-local MENU_PAD, MENU_GAP, MENU_COL_GAP = { 8, 6 }, { 6, 2 }, 8
+local MENU_PAD, MENU_GAP, MENU_COL_GAP = { 12, 10 }, { 6, 4 }, 12 -- (dev 12-23: more room, was 8,6 / 6,2 / 8)
 local function menu_lists(drop) -- the open menu's box: its lists and current values
     local lists, now = {}, {}
     if (menuFor == nil) then
@@ -1132,8 +1132,10 @@ local function push_menu()
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, MENU_PAD)
     imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, MENU_GAP)
     imgui.PushStyleVar(ImGuiStyleVar_PopupRounding, 10)
-    if (ImGuiStyleVar_FrameRounding ~= nil) then imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, B.lh / 2); return 4 end
-    return 3
+    local n = 3
+    if (ImGuiStyleVar_PopupBorderSize ~= nil) then imgui.PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1); n = n + 1 end
+    if (ImGuiStyleVar_FrameRounding ~= nil) then imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, B.lh / 2); n = n + 1 end
+    return n
 end
 local function label(text, x)
     if (x ~= nil) then imgui.SameLine(x) end
@@ -1142,21 +1144,49 @@ local function label(text, x)
     imgui.PopStyleColor()
 end
 -- A menu's title and, dimmed beside it, the command that does the same (dev 12-23: menus should show their commands)
+local function menu_divider()
+    local wx = xy(imgui.GetWindowPos())
+    local ww = xy(imgui.GetWindowSize())
+    local _, y0 = xy(imgui.GetCursorScreenPos())
+    if (wx ~= nil) and (ww ~= nil) and (ww > 12) and (y0 ~= nil) then
+        imgui.GetWindowDrawList():AddLine(va(wx + 6, y0 - 2), vb(wx + ww - 6, y0 - 2), imgui.GetColorU32(COL_DIV), 1)
+    end
+    imgui.Dummy(va(1, 2))
+end
 local function menu_title(text, cmd)
-    label(text)
+    imgui.PushStyleColor(ImGuiCol_Text, COL_HEAD)
+    imgui.TextUnformatted(text)
+    imgui.PopStyleColor()
     if (cmd ~= nil) then
         imgui.SameLine()
         imgui.PushStyleColor(ImGuiCol_Text, COL_PILL_DIM)
         imgui.TextUnformatted('/' .. cmd)
         imgui.PopStyleColor()
     end
+    menu_divider()
 end
 -- Under a mode menu's title: what the two small round buttons on each row are (they had no words)
 local function menu_legend(prefs)
     if (prefs == nil) then return end
-    imgui.PushStyleColor(ImGuiCol_Text, COL_PILL_DIM)
-    imgui.TextUnformatted('Right of each: filled dot = loads on it, slashed = the key skips it')
+    local dim, skipCol = { 0.55, 0.55, 0.61, 0.90 }, { 1.00, 0.59, 0.55, 1.0 } -- (as pref_row draws them)
+    local function icon(skip)
+        local x, y = xy(imgui.GetCursorScreenPos())
+        imgui.Dummy(va(B.lh, B.lh))
+        if (x == nil) or (y == nil) then return end
+        local dl, cx, cy, r = imgui.GetWindowDrawList(), x + B.lh / 2, y + B.lh / 2, B.lh * 0.24
+        if skip then
+            dl:AddCircle(va(cx, cy), r, imgui.GetColorU32(skipCol), 12, 1.2)
+            dl:AddLine(va(cx - r * 0.7, cy + r * 0.7), vb(cx + r * 0.7, cy - r * 0.7), imgui.GetColorU32(skipCol), 1.2)
+        else
+            dl:AddCircleFilled(va(cx, cy), r, imgui.GetColorU32(COL_HEAD), 12)
+        end
+    end
+    imgui.PushStyleColor(ImGuiCol_Text, dim)
+    icon(false); imgui.SameLine(0, 2); imgui.TextUnformatted('loads on it')
+    imgui.SameLine(0, 14); icon(true); imgui.SameLine(0, 2); imgui.TextUnformatted('the key skips it')
+    imgui.SameLine(0, 14); imgui.TextUnformatted('(click either)')
     imgui.PopStyleColor()
+    menu_divider()
 end
 -- One value: a pill-sized button; the current one as its pill (kind, col), none dimmed.
 local function menu_item(id, text, w, lead, current, kind, col, dim)
@@ -1506,8 +1536,10 @@ menu_footer = function(prefs, names, id, setName)
         end
     end
     local word = hide_word(id)
+    local hidRow = false
     if (word ~= nil) and (inc.SetBarHide ~= nil) then
         next_item()
+        hidRow = true
         if line_item('##gcbar_hide', 'hide this pill', true) then
             pref_said(inc.SetBarHide(word, true))
             imgui.CloseCurrentPopup()
@@ -1515,6 +1547,7 @@ menu_footer = function(prefs, names, id, setName)
         if imgui.IsItemHovered() then menu_tip('Leaves the ' .. word .. ' pill off the bar; its command and key still work. Back: /meeb edit Settings, Bar & HUD (BarHide)') end
     end
     next_item()
+    if hidRow then imgui.SameLine(0, 10) end -- (beside hide this pill: one row of actions)
     if line_item('##gcbar_back', 'reset all to how they loaded', true) then
         local n = back_to_load()
         if (inc.Say ~= nil) then inc.Say((n > 0) and ('Back to load values (' .. n .. ' changed)') or 'Already on the load values') end
