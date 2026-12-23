@@ -918,7 +918,7 @@ function tooltip.Draw(imgui, colors, item, embedded, bodyOnly)
     local grid = (tooltip.Grid ~= nil) and (item.description ~= nil) and tooltip.Grid(item) or nil
     if (grid ~= nil) and (#grid.groups > 0) then
         -- each group: its name in a quiet column at the left, its stats (name, value) running along lines at its
-        -- right. Augmented values in blue.
+        -- right. Augmented values in the augment color (colors.blue).
         local x0 = left or (imgui.GetCursorPosX and imgui.GetCursorPosX()) or nil
         local flow = (x0 ~= nil) and (imgui.SetCursorPosX ~= nil)
         local function label(g) return (g.name == 'Attributes') and 'Stats' or g.name end
@@ -960,7 +960,8 @@ function tooltip.Draw(imgui, colors, item, embedded, bodyOnly)
         end
         if grid.aug then
             imgui.Spacing()
-            text('In blue: ' .. string.lower(item.augmentTitle or 'augments'), colors.blue)
+            -- (drawn in the augment color itself: a theme can make that color anything, so no color's name)
+            text('Lines in this color are ' .. string.lower(item.augmentTitle or 'augments'), colors.blue)
         end
     else
     section('Base stats', layout.base, colors.dim, layout.baseWidth)
