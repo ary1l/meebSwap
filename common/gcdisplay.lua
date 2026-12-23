@@ -945,6 +945,12 @@ local function tip(e, name)
     imgui.TextUnformatted(how)
     if (name ~= nil) then imgui.TextUnformatted('Runs on ' .. name) end
     imgui.PopStyleColor()
+    if (e.cmd ~= nil) then -- the command a click runs, for macros (dev 12-23: it showed only in the menu)
+        imgui.PushStyleColor(ImGuiCol_Text, COL_HEAD)
+        imgui.TextUnformatted('Command  /' .. tostring(e.cmd) .. ((e.menu ~= nil) and ('   (/' .. tostring(e.cmd)
+            .. ' <name>: that one; its menu shows each)') or ''))
+        imgui.PopStyleColor()
+    end
     local keys = (name == nil) and keys_for(e.cmd) or nil -- (this box's keys)
     if keys ~= nil then
         local parts = {}
@@ -1142,6 +1148,11 @@ local function label(text, x)
     imgui.PushStyleColor(ImGuiCol_Text, COL_KEY)
     imgui.TextUnformatted(text)
     imgui.PopStyleColor()
+end
+-- The word a command takes for a value (gcinclude.SetCycleFrom: a name, any case, or its place in the list)
+local function cmd_word(v, i)
+    local t = tostring(v)
+    return string.find(t, '%s') and tostring(i) or string.lower(t)
 end
 -- A menu's title and, dimmed beside it, the command that does the same (dev 12-23: menus should show their commands)
 local function menu_divider()
@@ -1666,7 +1677,7 @@ local function weapon_menu(drop)
                         end
                         local wtip = ((c.key == 'Weapons') and (menuFor == nil) and (v ~= 'None'))
                             and ('Click: /wm ' .. string.lower(tostring(v)) .. '\nCtrl+click: edit Weapon_' .. v .. ' in /meeb edit')
-                            or ('Click: pick it (/' .. tostring(BAR_CMD[c.key]) .. ' ' .. r .. ')')
+                            or ('Click: pick it (/' .. tostring(BAR_CMD[c.key]) .. ' ' .. cmd_word(v, r) .. ')')
                         if (prefs == nil) and (wtip ~= nil) and imgui.IsItemHovered() then menu_tip(wtip) end
                         pref_row(prefs, c.key, v, r, #c.list, wtip)
                     end
@@ -1727,7 +1738,7 @@ local function mode_menu(drop)
                     imgui.CloseCurrentPopup()
                 end
                 -- the command a click runs, so it can go in a macro (dev 12-23)
-                local pick = 'Click: pick it (/' .. tostring(BAR_CMD[k]) .. ' ' .. i .. ')'
+                local pick = 'Click: pick it (/' .. tostring(BAR_CMD[k]) .. ' ' .. cmd_word(v, i) .. ')'
                 local mtip = pick .. ((setName ~= nil)
                     and ('\nCtrl+click: ' .. ((set ~= nil) and 'edit ' or 'make ') .. setName .. ' in /meeb edit') or '')
                 if (prefs == nil) and imgui.IsItemHovered() then menu_tip(mtip) end
