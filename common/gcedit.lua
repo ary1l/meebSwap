@@ -2420,12 +2420,16 @@ end
 local function draw_job_files()
     if imgui.SmallButton(editorState.document.file .. '##job_files') then
         job_files()
+        ctx.newjob.Reset()
         imgui.OpenPopup('##job_file_picker')
     end
     if imgui.IsItemHovered() then set_tip('Browse this character\'s job files.\n' .. editorState.document.path) end
     -- a new job file in one click from the top (dev 12-22: it was only inside the file list above)
     imgui.SameLine(0, 4)
-    if imgui.SmallButton('+ New job file##job_new') then imgui.OpenPopup('##job_new_popup') end
+    if imgui.SmallButton('+ New job file##job_new') then
+        ctx.newjob.Reset()
+        imgui.OpenPopup('##job_new_popup')
+    end
     if imgui.IsItemHovered() then set_tip('Make a job file for any job: from the gear you own, the example, or the '
         .. 'example\'s set names with no gear.') end
     if imgui.BeginPopup('##job_new_popup') then

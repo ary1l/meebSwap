@@ -40,11 +40,33 @@ return function(o)
         end
     end
 
+    -- Opening the menu asks for the job first (dev 12-22: it started on the job you're on, one click from making it)
+    local haveFile = nil -- job -> its file is there, read once each time the menu opens
+    function M.Reset() pick, haveFile = nil, nil end
     function M.Draw()
         imgui.Separator()
         imgui.TextUnformatted('New job file')
+        if pick == nil then
+            imgui.TextColored(palette.dim, 'Which job is it for?')
+            local now = current_job()
+            for i, j in ipairs(JOBS) do
+                if (i - 1) % 6 ~= 0 then imgui.SameLine() end
+                haveFile = haveFile or {}
+                if haveFile[j] == nil then
+                    local _, t = paths(j)
+                    haveFile[j] = read(t) ~= nil
+                end
+                local have = haveFile[j]
+                if imgui.SmallButton(j .. ((j == now) and '*' or '') .. '##newjob_first_' .. j) then pick = j end
+                if imgui.IsItemHovered() then
+                    set_tip(((j == now) and 'The job you are on. ' or '') .. (have and ('You have ' .. j .. '.lua already.')
+                        or ('No ' .. j .. '.lua yet.')))
+                end
+            end
+            M.DrawImport()
+            return
+        end
         imgui.SameLine()
-        pick = pick or current_job() or 'WAR'
         if imgui.SmallButton(pick .. ' (change)##newjob_pick') then imgui.OpenPopup('##newjob_jobs') end
         if imgui.BeginPopup('##newjob_jobs') then
             for i, j in ipairs(JOBS) do
