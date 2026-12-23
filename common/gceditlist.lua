@@ -823,9 +823,6 @@ local function make_listed(s, from)
     editorState.ui.addTo = nil
     imgui.CloseCurrentPopup()
 end
--- Simple view's headings (the rest show with Show everything, a filter or a search)
-local SIMPLE_GROUPS = { Idle = true, Defense = true, Melee = true, ['Weapon skills'] = true, Weapons = true, Casting = true,
-    Pet = true }
 -- The modes on now, as the word in a set's name each one adds (Acc for /mset Acc), cached a frame; ctx.mode_word(name):
 -- '/mset Acc' when name has that word as a part (Tp_Acc, Idle_Chango_Refresh), else nil
 local MODE_CYCLES = { { 'Weapons', '/wm' }, { 'MeleeSet', '/mset' }, { 'IdleSet', '/idleset' }, { 'RangedSet', '/rset' },
@@ -1224,18 +1221,6 @@ local function draw_sets()
         chip('Show hidden##set_hidden', ui.showHidden)
         if imgui.IsItemHovered() then set_tip('Headings you hid (right-click a heading) show again, marked hidden.') end
     end
-    -- Simple view (dev 12-22): only the main headings, on a new job file until turned off; Show everything
-    local prefs = editorState.preferences or {}
-    if (prefs.simple == nil) and (prefs.start ~= nil) then prefs.simple = (prefs.start == 'on') end -- (Getting started decides: new file)
-    editorPanels.SameLineIfFits(imgui, 120)
-    if imgui.SmallButton((prefs.simple and 'Show everything' or 'Simple view') .. '##set_simple') then
-        prefs.simple = not prefs.simple
-    end
-    if imgui.IsItemHovered() then
-        set_tip(prefs.simple and 'Only the main headings show now (standing, defense, fighting, weapon skills, weapons, '
-            .. 'casting, pet). This shows every heading.' or 'Show only the main headings (standing, defense, fighting, '
-            .. 'weapon skills, weapons, casting, pet). A search still finds every set.')
-    end
     editorPanels.SameLineIfFits(imgui, 30)
     color_key()
     if ui.issuesOnly[1] or ui.editedOnly[1] or ui.missingOnly[1] or ui.needsRpOnly[1] or ui.unusedOnly[1]
@@ -1260,7 +1245,7 @@ local function draw_sets()
         .. tostring(ui.editedOnly[1])
         .. tostring(ui.missingOnly[1])
         .. tostring(ui.needsRpOnly[1])
-        .. ':' .. tostring(ui.showHidden[1]) .. tostring(ui.unusedOnly[1]) .. tostring((editorState.preferences or {}).simple) .. tostring(editorState.selection.setName)
+        .. ':' .. tostring(ui.showHidden[1]) .. tostring(ui.unusedOnly[1])
         .. ((gcdisplay ~= nil) and (gcdisplay.GetCycle ~= nil) and tostring(gcdisplay.GetCycle('Hoxne')) or '') -- HOXNE
     if editorState.cache.listKey ~= key then
         local buckets = {}
@@ -1304,11 +1289,6 @@ local function draw_sets()
             local isHidden = lib.IsHidden(hiddenPref, g, jobNow)
             if isHidden and (rows ~= nil) then editorState.cache.anyHidden = true end
             if isHidden and (find == '') and not ui.showHidden[1] then rows = nil end
-            local selSet = (editorState.selection.setName ~= nil) and editorState.document.model.byName[editorState.selection.setName] or nil
-            if (editorState.preferences or {}).simple and (find == '') and not filtering and not SIMPLE_GROUPS[g]
-                and not ((selSet ~= nil) and (selSet.group == g)) then -- (the open set's heading always shows)
-                rows = nil
-            end
             if rows ~= nil then
                 rows = ctx.headings.sorted(rows, g)
                 editorState.cache.listRows[#editorState.cache.listRows + 1] = {
