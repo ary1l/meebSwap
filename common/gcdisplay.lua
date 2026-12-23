@@ -1141,6 +1141,23 @@ local function label(text, x)
     imgui.TextUnformatted(text)
     imgui.PopStyleColor()
 end
+-- A menu's title and, dimmed beside it, the command that does the same (dev 12-23: menus should show their commands)
+local function menu_title(text, cmd)
+    label(text)
+    if (cmd ~= nil) then
+        imgui.SameLine()
+        imgui.PushStyleColor(ImGuiCol_Text, COL_PILL_DIM)
+        imgui.TextUnformatted('/' .. cmd)
+        imgui.PopStyleColor()
+    end
+end
+-- Under a mode menu's title: what the two small round buttons on each row are (they had no words)
+local function menu_legend(prefs)
+    if (prefs == nil) then return end
+    imgui.PushStyleColor(ImGuiCol_Text, COL_PILL_DIM)
+    imgui.TextUnformatted('Right of each: filled dot = loads on it, slashed = the key skips it')
+    imgui.PopStyleColor()
+end
 -- One value: a pill-sized button; the current one as its pill (kind, col), none dimmed.
 local function menu_item(id, text, w, lead, current, kind, col, dim)
     local x, y = xy(imgui.GetCursorScreenPos())
@@ -1210,7 +1227,7 @@ local function key_row()
     if (wx ~= nil) and (ww ~= nil) and (ww > 12) and (y0 ~= nil) then -- a thin line above it, across the menu
         imgui.GetWindowDrawList():AddLine(va(wx + 6, y0 - 1), vb(wx + ww - 6, y0 - 1), imgui.GetColorU32(COL_DIV), 1)
     end
-    label('Key')
+    label('Hotkey')
     imgui.SameLine()
     imgui.PushStyleColor(ImGuiCol_Text, COL_HEAD)
     imgui.TextUnformatted((own ~= nil) and own.key or 'none')
@@ -1351,7 +1368,7 @@ end
 scope_row = function(prefs)
     if (prefs == nil) then return end
     local job = inc.JobName(inc.ActiveJobId) or 'this job'
-    label('Save for')
+    label('Changes here are for')
     imgui.SameLine()
     for i, sc in ipairs({ { 'job', job }, { 'all', 'all jobs' } }) do
         if (i > 1) then imgui.SameLine() end
@@ -1491,14 +1508,14 @@ menu_footer = function(prefs, names, id, setName)
     local word = hide_word(id)
     if (word ~= nil) and (inc.SetBarHide ~= nil) then
         next_item()
-        if line_item('##gcbar_hide', 'hide from bar', true) then
+        if line_item('##gcbar_hide', 'hide this pill', true) then
             pref_said(inc.SetBarHide(word, true))
             imgui.CloseCurrentPopup()
         end
         if imgui.IsItemHovered() then menu_tip('Leaves the ' .. word .. ' pill off the bar; its command and key still work. Back: /meeb edit Settings, Bar & HUD (BarHide)') end
     end
     next_item()
-    if line_item('##gcbar_back', 'all back to load values', true) then
+    if line_item('##gcbar_back', 'reset all to how they loaded', true) then
         local n = back_to_load()
         if (inc.Say ~= nil) then inc.Say((n > 0) and ('Back to load values (' .. n .. ' changed)') or 'Already on the load values') end
         imgui.CloseCurrentPopup()
@@ -1529,7 +1546,7 @@ local function key_menu() -- a pill without a menu of its own (sir, kite, def...
     local vars = push_menu()
     local shown = imgui.BeginPopup('##gcbar_key')
     if shown then
-        if (keyFor ~= nil) then label(keyFor.title) end
+        if (keyFor ~= nil) then menu_title(keyFor.title, keyFor.cmd) end
         local prefs = own_prefs()
         local id = (keyFor ~= nil) and keyFor.id or nil
         local names = {}
@@ -1589,6 +1606,7 @@ local function weapon_menu(drop)
         else
             local prefs = own_prefs()
             scope_row(prefs)
+            menu_legend(prefs)
             if (prefs ~= nil) then -- each column wider by the two buttons
                 local shift = 0
                 for _, c in ipairs(cols) do c.x, shift = c.x + shift, shift + pref_w(prefs) end
@@ -1615,7 +1633,7 @@ local function weapon_menu(drop)
                         end
                         local wtip = ((c.key == 'Weapons') and (menuFor == nil) and (v ~= 'None'))
                             and ('Click: /wm ' .. string.lower(tostring(v)) .. '\nCtrl+click: edit Weapon_' .. v .. ' in /meeb edit')
-                            or nil
+                            or ('Click: pick it (/' .. tostring(BAR_CMD[c.key]) .. ' ' .. r .. ')')
                         if (prefs == nil) and (wtip ~= nil) and imgui.IsItemHovered() then menu_tip(wtip) end
                         pref_row(prefs, c.key, v, r, #c.list, wtip)
                     end
@@ -1648,7 +1666,7 @@ local function mode_menu(drop)
         local k = menuKey
         local lists, now = menu_lists(drop)
         local list = lists[k]
-        label((TIP_NAME[k] or tostring(k)) .. ((menuFor ~= nil) and (' on ' .. menuFor) or ''))
+        menu_title((TIP_NAME[k] or tostring(k)) .. ((menuFor ~= nil) and (' on ' .. menuFor) or ''), BAR_CMD[k])
         if (type(list) ~= 'table') or (#list == 0) then
             label((menuFor ~= nil) and 'not shared by that box yet' or 'no values')
         else
@@ -1659,6 +1677,7 @@ local function mode_menu(drop)
             w = math.floor(w + (gcdisplay.PILL_LEAD + gcdisplay.PILL_TAIL) * B.s + 0.5)
             local prefs = own_prefs()
             scope_row(prefs)
+            menu_legend(prefs)
             for i, v in ipairs(list) do
                 local kind, col = gcdisplay.ModeKind(k, v)
                 -- the set it wears (this box): missing ones say so; ctrl+click opens or makes it in /meeb edit
@@ -1674,8 +1693,12 @@ local function mode_menu(drop)
                     end
                     imgui.CloseCurrentPopup()
                 end
-                pref_row(prefs, k, v, i, #list, (setName ~= nil)
-                    and ('Click: pick\nCtrl+click: ' .. ((set ~= nil) and 'edit ' or 'make ') .. setName .. ' in /meeb edit') or nil)
+                -- the command a click runs, so it can go in a macro (dev 12-23)
+                local pick = 'Click: pick it (/' .. tostring(BAR_CMD[k]) .. ' ' .. i .. ')'
+                local mtip = pick .. ((setName ~= nil)
+                    and ('\nCtrl+click: ' .. ((set ~= nil) and 'edit ' or 'make ') .. setName .. ' in /meeb edit') or '')
+                if (prefs == nil) and imgui.IsItemHovered() then menu_tip(mtip) end
+                pref_row(prefs, k, v, i, #list, mtip)
             end
             menu_footer(prefs, { k }, k, nil)
             if own then

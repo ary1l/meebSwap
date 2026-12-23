@@ -1,6 +1,8 @@
 ## MeebSwap next
 
 **New**
+- Bar pill menus (right-click): the title shows its command (Tank mode /tankset); hovering a value shows the command that picks it (/tankset 2), for macros; a line says what the two round buttons are; plainer words (Changes here are for, hide this pill, reset all to how they loaded, Hotkey). (untested)
+- Set editor: New job file asks which job first. In the companion app, From my gear's draft opens (it stayed on the waiting screen). (untested)
 - Settings, Packer and Get gear lists: one click on a found item adds it (with a stack; change the count in its row). Was a pick, then + Add. (untested)
 - Item tooltips no longer name a color for augments ("In blue"): a theme can change it. (untested)
 - Companion app: the set editor no longer closes when a /wm weapon mode is on (mode pills called a function the app doesn't have). (untested)
