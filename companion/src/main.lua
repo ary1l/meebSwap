@@ -416,7 +416,9 @@ function E.OnDraft(job, proposed, dir)
     if c == nil then return end
     local d, why = draft_spec(c, job, proposed, false)
     if d == nil then E.Note(why, false) return end
-    open_draft(c, d, 'that')
+    -- opened on the next frame, not here: this runs inside the editor's own draw (its New job file button), and
+    -- closing and opening it from there left the app on its waiting screen (dev 12-23)
+    app.draftNext = { c = c, d = d }
 end
 L.On.drop = function(c)
     if c.changed then L.Save(c) end
@@ -3372,6 +3374,11 @@ end
 
 function love.update(dt)
     pcall(note_app_path)
+    if app.draftNext ~= nil then -- E.OnDraft's draft (New job file: From my gear)
+        local x = app.draftNext
+        app.draftNext = nil
+        open_draft(x.c, x.d, 'that') -- (it says why in the Log when it can't)
+    end
     if app.linkRetry ~= nil then
         if L.Start() then app.linkRetry = nil
         elseif love.timer.getTime() > app.linkRetry then
