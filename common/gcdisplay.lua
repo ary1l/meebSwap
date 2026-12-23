@@ -1016,9 +1016,29 @@ local function own_row(L)
     put('Def ', COL_KEY, 8); put(tostring(Def), COL_HEAD, 0); hold(tostring(Def), '0000')
     -- Edit: the set editor in one click (dev 12-22: nothing else on screen opened it); a drag of the bar from here
     -- doesn't count (the window moved between press and release)
+    -- 'edit' in BarHide leaves it off (dev 12-22: after the first use it takes room); right-click it to hide it
+    local hideEdit = false
+    if (cfg ~= nil) and (type(cfg.BarHide) == 'table') then
+        for _, h in pairs(cfg.BarHide) do
+            if string.lower(tostring(h)) == 'edit' then hideEdit = true end
+        end
+    end
+    if hideEdit then
+        leadW[''] = lead_end()
+        cells(L.lines[1], L.cols, nil, 'me')
+        return
+    end
     put('Edit', COL_HEAD, 13)
     local hov = imgui.IsItemHovered()
-    if hov then imgui.SetTooltip('Click: open the set editor (/meeb edit)') end
+    if hov then
+        imgui.SetTooltip('Click: open the set editor (/meeb edit)\nRight-click: take Edit off the bar (/meeb edit still '
+            .. 'works; back: Settings, Bar & HUD, Hidden on the bar)')
+    end
+    if hov and imgui.IsMouseClicked(1) and (inc ~= nil) and (inc.SetBarHide ~= nil) then
+        local okH, msg = inc.SetBarHide('edit', true)
+        if okH and (inc.Say ~= nil) then inc.Say(tostring(msg)) elseif (not okH) and (inc.Err ~= nil) then inc.Err(tostring(msg)) end
+        gcdisplay.Touch()
+    end
     if hov and imgui.IsMouseClicked(0) then B.editAt = { xy(imgui.GetWindowPos()) } end
     if (B.editAt ~= nil) and not imgui.IsMouseDown(0) then
         local a, wx, wy = B.editAt, xy(imgui.GetWindowPos())

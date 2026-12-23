@@ -248,7 +248,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     end
     -- the words on the bar's pills, for BarHide's suggestions
     local BAR_WORDS = { 'melee', 'ws', 'idle', 'nuke', 'weapon', 'tank', 'pup', 'hoxne', 'def', 'sir', 'th', 'kite',
-        'proc', 'burst', 'death', 'harp', 'lock' }
+        'proc', 'burst', 'death', 'harp', 'lock', 'edit' }
     local NUMBER_MAP = { EnchantDelays = true }
     -- Settings MeebSwap no longer reads: shown (when a file sets one) to clear, or move.
     local RETIRED = {

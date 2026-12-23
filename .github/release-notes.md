@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- Bar: right-click Edit to take it off the bar (saved as `edit` in Hidden on the bar, Settings > Bar & HUD, which brings it back); /meeb edit still opens the editor. (untested)
 - Set editor: "Check my file" shows how many things it found, in yellow ("Check my file (3)"), counted again on each edit and every few seconds; new gear doesn't count. Each typo it lists has "Rename to <the name it likely meant>", which opens the rename box filled in. (untested)
 - Set editor: while /wm, /mset, /idleset, /rset, /magset, /shotset or /qdset has a mode on, the sets made for that mode (Tp_Acc, Idle_Chango, Nuke_Macc...) show a green "/mset Acc"-style pill in the list, so you can see what the mode changes. (untested)
 - Set editor: the set search box finds more than sets. Under it, "Also:" offers Settings with "<what you typed>" (opens MeebSwap settings searched for it) and up to 4 matching commands from /meeb help (hover for the line, click for it in chat). (untested)
