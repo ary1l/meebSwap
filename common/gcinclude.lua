@@ -653,20 +653,28 @@ gcinclude.KnownPetFoods = T{ 'Pet Food Theta', 'Pet Food Eta', 'Pet Food Zeta', 
 gcinclude.Jug = nil -- /jug's pick (a name), this session
 gcinclude.PetItemAuto = true -- false (the job file's OnLoad): MeebSwap leaves Ammo on Call Beast / Reward to your sets
 
--- The carried items of a list, in the list's order (one walk of the equip bags).
-function gcinclude.CarriedOf(list)
+-- The carried items of a list, in the list's order (one walk of the equip bags). level: only what that level can
+-- equip (LuAshitacast's equip.lua skips the rest); then the second return says one was left out for it. more(r): an
+-- item not on the list to take too, after the listed ones.
+function gcinclude.CarriedOf(list, level, more)
     local want, have, res = {}, {}, AshitaCore:GetResourceManager()
+    local extra, high = {}, false
     for _, n in ipairs(list or {}) do want[string.lower(n)] = n end
     gcinclude.EachItem(equipBags(), function(it)
         local r = res:GetItemById(it.Id)
         local n = (r ~= nil) and string.lower(r.Name[1]) or nil
-        if (n ~= nil) and (want[n] ~= nil) then have[n] = true end
+        if (n == nil) or ((want[n] == nil) and ((more == nil) or not more(r))) then return end
+        if (level ~= nil) and ((tonumber(r.Level) or 0) > level) then high = true; return end
+        if (want[n] == nil) and not have[n] then extra[#extra + 1] = r.Name[1] end
+        have[n] = true
     end)
     local out = {}
     for _, n in ipairs(list or {}) do
         if have[string.lower(n)] then out[#out + 1] = n; have[string.lower(n)] = nil end
     end
-    return out
+    table.sort(extra)
+    for _, n in ipairs(extra) do out[#out + 1] = n end
+    return out, high
 end
 
 function gcinclude.JugList() -- yours first (gcinclude.Jugs), then the known ones
@@ -676,10 +684,19 @@ function gcinclude.JugList() -- yours first (gcinclude.Jugs), then the known one
     return out
 end
 
+-- The carried jugs this level can use: the listed ones, then any other Ammo only BST can equip that isn't pet food (a
+-- jug the list doesn't have). Item Slots bit 3: Ammo; Jobs bit 9: BST.
+function gcinclude.CarriedJugs()
+    local p = AshitaCore:GetMemoryManager():GetPlayer()
+    return gcinclude.CarriedOf(gcinclude.JugList(), p:GetMainJobLevel(), function(r)
+        return (r.Slots == 8) and (r.Jobs == 512) and (string.sub(string.lower(r.Name[1]), 1, 4) ~= 'pet ')
+    end)
+end
+
 -- /jug: the next carried jug; /jug <part of a name>: that one. Returns what to say.
 function gcinclude.JugCommand(arg)
-    local carried = gcinclude.CarriedOf(gcinclude.JugList())
-    if #carried == 0 then gcinclude.Jug = nil; return 'none in your bags' end
+    local carried, high = gcinclude.CarriedJugs()
+    if #carried == 0 then gcinclude.Jug = nil; return high and 'yours need a higher level' or 'none in your bags' end
     if (arg ~= nil) and (arg ~= '') then
         local a = string.lower(arg)
         for _, n in ipairs(carried) do
@@ -754,18 +771,29 @@ function gcinclude.WearPetItem()
     local set = gcinclude.FindSet(name)
     local own = (type(set) == 'table') and (set.Ammo or set.ammo) or nil
     if (type(own) == 'table') then own = own.Name end
-    if (type(own) == 'string') and (carriedName(own) ~= nil) then return end -- your set's, carried: it goes on
-    local pick = nil
+    if (type(own) == 'string') then -- your set's, carried and not over your level: it goes on
+        local it = carriedName(own)
+        local r = (it ~= nil) and AshitaCore:GetResourceManager():GetItemById(it.Id) or nil
+        if (r ~= nil) and ((tonumber(r.Level) or 0) <= AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel()) then
+            return
+        end
+    end
+    local pick, high = nil, false
     if isJug then
-        local carried = gcinclude.CarriedOf(gcinclude.JugList())
+        local carried = nil
+        carried, high = gcinclude.CarriedJugs()
         for _, n in ipairs(carried) do if n == gcinclude.Jug then pick = n end end
         pick = pick or carried[1]
     else
-        pick = gcinclude.CarriedOf(gcinclude.PetFoods or gcinclude.KnownPetFoods)[1]
+        local carried = nil
+        carried, high = gcinclude.CarriedOf(gcinclude.PetFoods or gcinclude.KnownPetFoods,
+            AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel())
+        pick = carried[1]
     end
     if pick == nil then
         gFunc.CancelAction()
-        gcinclude.Say(name .. ': no ' .. (isJug and 'jug' or 'pet food') .. ' in your bags'
+        gcinclude.Say(name .. ': ' .. (high and ('your ' .. (isJug and 'jugs need' or 'pet food needs') .. ' a higher level')
+            or ('no ' .. (isJug and 'jug' or 'pet food') .. ' in your bags'))
             .. ((type(own) == 'string') and (' (your set names ' .. own .. ')') or '') .. '.')
         return
     end
