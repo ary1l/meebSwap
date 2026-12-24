@@ -24,6 +24,10 @@ M.TO_BAGS = { 5, 6, 7, 1, 9, 4, 2, 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- every b
 local MOVE_GAP = 0.25 -- s between legs
 local LEG_WAIT = 6 -- s for a sent leg to land before it counts as refused
 local OFF_WAIT = 4 -- s for a piece taken off to leave its slot
+local LEG_TRIES = 3 -- sends of one leg before it counts as refused (dev 12-24: 3 pieces 'not moved' right after the
+-- moogle's event, the 7 after them fine); each try looks first whether the last one landed late (never moved twice)
+local RETRY_GAP = 1 -- s before a leg is sent again
+local EVENT_WAIT = 20 -- s a leg waits while you are in an event (an NPC's menu: the server moves nothing then)
 -- Flags the game sets on an item that can't move (Bellhop skips the same): equipped, in your bazaar, equipped LS
 -- (Windower packets/fields.lua enum itemstat: 0x05 Equipped, 0x13 Active linkshell, 0x19 Bazaaring)
 local STUCK = { [5] = 'equipped', [19] = 'an equipped linkshell', [25] = 'in your bazaar' }
@@ -144,6 +148,15 @@ local function worn_slot(bag, index)
     return nil
 end
 
+-- In an event (entity status 4: an NPC's menu or a cutscene), as gcmoogle's in_menu reads it.
+local function in_event()
+    local ok, st = pcall(function()
+        local mm = AshitaCore:GetMemoryManager()
+        return mm:GetEntity():GetStatus(mm:GetParty():GetMemberTargetIndex(0))
+    end)
+    return ok and (st == 4)
+end
+
 local function slot_name(s) return (inc ~= nil) and inc.SlotName(s) or tostring(s) end
 
 -- Take a worn piece off and keep its slot empty (lock owner 'move') until M.Release. False: someone else holds it.
@@ -248,30 +261,55 @@ local function fail(leg, why)
     legs = keep
 end
 
+-- landed: the target holds more of it and the source less (an identical copy may sit in either already); a drop:
+-- Inventory holds less of it
+local function landed(leg)
+    if leg.drop ~= nil then return count_of(0, leg.id, leg.extra) < leg.fromN end
+    return (count_of(leg.to, leg.id, leg.extra) > leg.toN) and (count_of(leg.from, leg.id, leg.extra) < leg.fromN)
+end
+local function done(leg, now)
+    active, nextAt = nil, now + MOVE_GAP
+    if (report ~= nil) and (leg.drop ~= nil) then report.dropped = (report.dropped or 0) + 1
+    elseif leg.last and (report ~= nil) then report.moved = report.moved + 1 end
+end
+
 pump = function()
     local now = os.clock()
     if active ~= nil then
         local leg = active
-        -- landed: the target holds more of it and the source less (an identical copy may sit in either already); a
-        -- drop: Inventory holds less of it
-        local landed = (leg.drop ~= nil) and (count_of(0, leg.id, leg.extra) < leg.fromN)
-            or ((leg.drop == nil) and (count_of(leg.to, leg.id, leg.extra) > leg.toN)
-                and (count_of(leg.from, leg.id, leg.extra) < leg.fromN))
-        if landed then
-            active, nextAt = nil, now + MOVE_GAP
-            if (report ~= nil) and (leg.drop ~= nil) then report.dropped = (report.dropped or 0) + 1
-            elseif leg.last and (report ~= nil) then report.moved = report.moved + 1 end
+        if landed(leg) then
+            done(leg, now)
         elseif now > leg.deadline then
             active, nextAt = nil, now + MOVE_GAP
-            fail(leg, (leg.drop ~= nil) and 'the server did not drop it (a menu open?)'
-                or 'the server did not move it (a menu open, or the bag full?)')
+            leg.tries = (leg.tries or 1)
+            if (leg.drop == nil) and (leg.tries < LEG_TRIES) then -- again, after a short wait (a drop never is)
+                leg.tries, leg.retry = leg.tries + 1, true
+                table.insert(legs, 1, leg)
+                nextAt = now + RETRY_GAP
+            else
+                fail(leg, (leg.drop ~= nil) and 'the server did not drop it (a menu open?)'
+                    or ('the server did not move it' .. ((leg.tries > 1) and (' (' .. leg.tries .. ' tries)') or '')
+                        .. ' (a menu open, or the bag full?)'))
+            end
         end
         return
     end
     if now < nextAt then return end
-    local leg = table.remove(legs, 1)
+    local leg = legs[1]
     if leg == nil then -- all done: say how it went, once
         if report ~= nil then finish() end
+        return
+    end
+    -- the server moves nothing while you are in an NPC's menu: wait it out (it ends, or the leg fails)
+    if in_event() then
+        leg.eventSince = leg.eventSince or now
+        if now - leg.eventSince < EVENT_WAIT then nextAt = now + 0.5; return end
+    end
+    table.remove(legs, 1)
+    -- sent before and timed out: it may have landed late. Then it's done, not sent twice.
+    if leg.retry and (leg.fromN ~= nil) and landed(leg) then
+        active = leg
+        done(leg, now)
         return
     end
     -- checks at send time: the bags can have changed since it was queued

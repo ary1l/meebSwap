@@ -1,3 +1,7 @@
+## MeebSwap next
+
+- Get gear: pieces just taken off a slip no longer come back "not moved" and stay in Inventory. Bag moves wait a moment after the Porter Moogle's menu closes, and a move the server didn't make is tried again (up to 3 times, never twice once it lands). Before moving, it says how many pieces go to which Wardrobe.
+
 ## MeebSwap 0.99.21
 
 The last big step before 1.0. The big changes are a set editor that shows you what to do next, job files made or imported with a few clicks, and a BST that brings its own jugs.

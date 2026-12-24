@@ -34,6 +34,9 @@ local M = {}
 M.RETRY = 6         -- s: a trade or menu answer not answered is sent again (Porter's RetryDelay)
 M.TRIES = 3         -- sends of one trade or answer before the run stops
 M.MOVE_TIMEOUT = 120 -- s for gcmove to finish one batch
+M.SETTLE = 2        -- s after the moogle's event ends before bag moves start (dev 12-24: the first 3 moves
+                    -- right after the last slip came back 'not moved'; inferred: sent while the server still held the event)
+M.SETTLE_MAX = 20   -- s: still in an event after this, the moves go anyway (gcmove waits per leg too)
 M.ROUNDS = 60       -- trades in one run at most (a guard: each stores up to 7 or takes off one slip's pieces)
 
 -- Menu ids by zone (Porter pack.lua / unpack.lua MenuIdByZone; Windower PorterPacker has the same, one apart).
@@ -512,13 +515,25 @@ function M.New(g, orders)
 
     local function tick_fill(now)
         if run.st == 'start' then
+            -- not while the moogle's event may still be open on the server: out of it, then M.SETTLE more
+            run.fillWait = run.fillWait or now
+            local busy = in_menu() or ((run.eventAt ~= nil) and (now - run.eventAt < M.SETTLE))
+            if busy and (now - run.fillWait < M.SETTLE_MAX) then return end
+            run.fillWait = nil
             local moves = fill_plan()
-            -- the gear bags as this run sees them (dev 12-19: gear stayed in Inventory with room in Wardrobe 7)
-            local seen = {}
-            for _, b in ipairs(run.gearBags or {}) do
-                seen[#seen + 1] = g.bagName(b) .. ' ' .. (g.available(b) and (g.free(b) .. ' free') or 'out of reach')
+            -- what goes where, before it moves (dev 12-24: a list of every gear bag's free room, Inventory last,
+            -- read as if gear was being kept in Inventory)
+            local to, order = {}, {}
+            for _, m in ipairs(moves) do
+                if to[m[2]] == nil then to[m[2]] = 0; order[#order + 1] = m[2] end
+                to[m[2]] = to[m[2]] + 1
             end
-            if #seen > 0 then g.say(run.label .. ': gear bags: ' .. table.concat(seen, ', ') .. '.') end
+            if #moves > 0 then
+                local parts = {}
+                for _, b in ipairs(order) do parts[#parts + 1] = to[b] .. ' to ' .. g.bagName(b) end
+                g.say(run.label .. ': moving ' .. #moves .. ((#moves == 1) and ' piece: ' or ' pieces: ')
+                    .. table.concat(parts, ', ') .. '.')
+            end
             if run.supplies ~= nil then g.say(run.label .. ': supplies to Inventory: ' .. table.concat(run.supplies, ', ') .. '.') end
             run.supplies = nil
             run.moved = (run.moved or 0) + queue_moves(moves)
@@ -819,6 +834,7 @@ function M.New(g, orders)
             return
         end
         local now = g.now()
+        if in_menu() then run.eventAt = now end -- (tick_fill waits M.SETTLE after the last of it)
         if run.step == 'fill' then tick_fill(now)
         elseif run.step == 'unpack' then tick_unpack(now)
         elseif run.step == 'pack' then tick_pack(now) end
