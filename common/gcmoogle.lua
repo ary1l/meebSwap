@@ -408,12 +408,12 @@ function M.New(g, orders)
         end
         return moves
     end
-    local function queue_moves(moves)
+    local function queue_moves(moves, opts)
         -- in the order planned (room made first, then what fills it): one gcmove call per run of the same target,
         -- so nothing goes into a bag before what leaves it has gone (gcmove runs its queue in order)
         local n, batch, batchTo = 0, nil, nil
         local function flush()
-            if batch ~= nil then n = n + (g.move(batch, batchTo) or 0) end
+            if batch ~= nil then n = n + (g.move(batch, batchTo, opts) or 0) end
             batch, batchTo = nil, nil
         end
         for _, m in ipairs(moves) do
@@ -478,6 +478,39 @@ function M.New(g, orders)
         return bySlip
     end
 
+    -- Gear Pack leaves out, by why (said when Pack starts, so a piece that stays isn't a mystery): it has a slip, this
+    -- job doesn't use it (nor PackExclude), but the slip isn't carried here, it is worn, or its augments don't fit.
+    local function pack_left_out(items, orders, cands) -- (cands: a worn copy of a piece that goes anyway isn't named)
+        local keep, mine = names(orders), my_slips(items)
+        for _, n in ipairs((g.packExclude ~= nil) and g.packExclude() or {}) do
+            if type(n) == 'string' then keep[string.lower(n)] = true end
+        end
+        local out = { noSlip = {}, worn = {}, augs = {} }
+        for _, c in ipairs(items) do
+            local sid, bitN = M.SlipOf(g.slips, c.id)
+            if (sid ~= nil) and c.gear and (not NEVER[c.lname]) and (not keep[c.lname]) and g.available(c.bag) then
+                if c.flags ~= 0 then
+                    if not (cands ~= nil and cands[sid] ~= nil and cands[sid].ids[c.id]) then out.worn[#out.worn + 1] = c end
+                elseif mine[sid] == nil then out.noSlip[#out.noSlip + 1] = { c = c, sid = sid }
+                elseif (not M.Bit(mine[sid].extra or '', 1, bitN)) and not M.CanSlip(sid, c.extra, g.bits) then
+                    out.augs[#out.augs + 1] = c
+                end
+            end
+        end
+        return out
+    end
+    -- "A, B, C +4 more": a few names, so a big run doesn't flood chat
+    local function few(list, max)
+        max = max or 4
+        local out = {}
+        for i = 1, math.min(#list, max) do out[i] = list[i] end
+        local t = table.concat(out, ', ')
+        if #list > max then t = t .. ' +' .. (#list - max) .. ' more' end
+        return t
+    end
+    local function slip_name(sid) return (string.gsub(g.nameOf(sid), '^Storage ', '')) end
+    local function plural(n, one, many) return n .. ' ' .. ((n == 1) and one or many) end
+
     -- == Steps ==
     local function next_step()
         run.step, run.st, run.at, run.tries, run.rounds = table.remove(run.steps, 1), 'start', g.now(), 0, 0
@@ -485,7 +518,11 @@ function M.New(g, orders)
             local parts = {}
             if (run.took or 0) > 0 then parts[#parts + 1] = run.took .. ' off your slips' end
             if (run.moved or 0) > 0 then parts[#parts + 1] = 'bag moves done' end -- gcmove reports each batch
-            if (run.stored or 0) > 0 then parts[#parts + 1] = run.stored .. ' stored on your slips' end
+            if (run.stored or 0) > 0 then
+                local n = 0
+                for _ in pairs(run.storedOn or {}) do n = n + 1 end
+                parts[#parts + 1] = run.stored .. ' stored on ' .. ((n > 1) and (n .. ' slips') or 'your slip')
+            end
             local t = (#parts > 0) and (table.concat(parts, ', ') .. '.') or 'nothing to do.'
             local bad = {}
             if (run.short or 0) > 0 then
@@ -573,8 +610,14 @@ function M.New(g, orders)
                 return next_step()
             end
             run.want, run.slip = want, best
+            local nm = {}
+            for _, iid in ipairs(M.OnSlip(g.slips, best.id, best.extra or '', 1)) do
+                if want[iid] then nm[#nm + 1] = g.nameOf(iid) end
+            end
+            g.say(run.label .. ': taking ' .. #nm .. ' off ' .. slip_name(best.id) .. ': ' .. few(nm) .. '.')
             if best.bag ~= 0 then
-                g.move({ { bag = best.bag, index = best.index, id = best.id, name = g.nameOf(best.id), extra = best.extra } }, 0)
+                g.move({ { bag = best.bag, index = best.index, id = best.id, name = g.nameOf(best.id), extra = best.extra } }, 0,
+                    { quiet = true })
                 run.st, run.at = 'slipmove', now
             else
                 run.st = 'trade'
@@ -659,8 +702,47 @@ function M.New(g, orders)
         local st = run.st
         if st == 'start' then
             if (run.rounds or 0) >= M.ROUNDS then return next_step() end
+            local items = g.scan()
+            local cands = pack_candidates(items, run.orders)
+            if not run.packSaid then -- once: what goes, onto which slips, and what stays and why
+                run.packSaid = true
+                local total, per = 0, {}
+                for sid, t in pairs(cands) do
+                    total = total + #t.items
+                    per[#per + 1] = { sid = sid, n = #t.items }
+                end
+                table.sort(per, function(a, b) return a.sid < b.sid end)
+                if total > 0 then
+                    local parts = {}
+                    for _, x in ipairs(per) do parts[#parts + 1] = slip_name(x.sid) .. ' ' .. x.n end
+                    g.say(run.label .. ': ' .. plural(total, 'piece', 'pieces') .. ' this job doesn\'t use go onto '
+                        .. plural(#per, 'slip', 'slips') .. ': ' .. few(parts, 6) .. '.')
+                else
+                    g.say(run.label .. ': nothing to store: no gear on you has a slip you carry, or this job uses it.')
+                end
+                local lo, why = pack_left_out(items, run.orders, cands), {}
+                if #lo.noSlip > 0 then
+                    local nm, seen = {}, {}
+                    for _, x in ipairs(lo.noSlip) do
+                        if not seen[x.sid] then seen[x.sid] = true; nm[#nm + 1] = slip_name(x.sid) end
+                    end
+                    why[#why + 1] = plural(#lo.noSlip, 'piece', 'pieces') .. ' whose slip isn\'t with you (' .. few(nm, 3) .. ')'
+                end
+                if #lo.worn > 0 then
+                    local nm = {}
+                    for _, c in ipairs(lo.worn) do nm[#nm + 1] = g.nameOf(c.id) end
+                    why[#why + 1] = plural(#lo.worn, 'piece', 'pieces') .. ' worn or in your bazaar (' .. few(nm, 3) .. ')'
+                end
+                if #lo.augs > 0 then
+                    local nm = {}
+                    for _, c in ipairs(lo.augs) do nm[#nm + 1] = g.nameOf(c.id) end
+                    why[#why + 1] = plural(#lo.augs, 'piece', 'pieces') .. ' with augments a slip can\'t keep ('
+                        .. few(nm, 3) .. ')'
+                end
+                if #why > 0 then g.say(run.label .. ': staying out: ' .. table.concat(why, '; ') .. '.') end
+            end
             local best, bestN = nil, 0
-            for sid, t in pairs(pack_candidates(g.scan(), run.orders)) do
+            for sid, t in pairs(cands) do
                 if (#t.items > bestN) and not (run.noProgress or {})[sid] then best, bestN = t, #t.items end
             end
             if best == nil then return next_step() end
@@ -683,7 +765,7 @@ function M.New(g, orders)
             end
             if inInv == 0 then return stop('Inventory is full: no room to store on your slips.', true) end
             run.sid, run.before = best.slip.id, bestN
-            queue_moves(moves)
+            queue_moves(moves, { quiet = true }) -- (its result shows in the storing line; a failed move still says so)
             run.st, run.at = 'moving', now
         elseif st == 'moving' then
             if not wait_moves(now) then run.st = 'trade' end
@@ -707,6 +789,12 @@ function M.New(g, orders)
                 return
             end
             run.tradeList, run.tries, run.rounds = list, 0, (run.rounds or 0) + 1
+            local nm = {}
+            for _, c in ipairs(t.items) do
+                if #nm >= #list - 1 then break end
+                if c.bag == 0 then nm[#nm + 1] = g.nameOf(c.id) end
+            end
+            g.say(run.label .. ': storing ' .. (#list - 1) .. ' on ' .. slip_name(run.sid) .. ': ' .. few(nm) .. '.')
             run.st = 'trade_send'
         elseif st == 'trade_send' then
             if run.tries >= M.TRIES then return stop('the Porter Moogle did not answer the trade; stopped.', true) end
@@ -726,6 +814,7 @@ function M.New(g, orders)
                 local t = pack_candidates(g.scan(), run.orders)[run.sid]
                 local left = (t ~= nil) and #t.items or 0
                 run.stored = (run.stored or 0) + math.max(0, run.before - left)
+                if run.before > left then run.storedOn = run.storedOn or {}; run.storedOn[run.sid] = true end
                 if left >= run.before then -- the moogle took nothing: don't trade this slip again
                     run.notes = run.notes or {}
                     run.notes[#run.notes + 1] = 'the moogle stored nothing on ' .. g.nameOf(run.sid)

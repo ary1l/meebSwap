@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 - Get gear: pieces just taken off a slip no longer come back "not moved" and stay in Inventory. Bag moves wait a moment after the Porter Moogle's menu closes, and a move the server didn't make is tried again (up to 3 times, never twice once it lands). Before moving, it says how many pieces go to which Wardrobe.
+- Pack and Get gear say what they're doing as they go: how many pieces go onto which slips, what stays out and why (its slip isn't with you, it's worn, or its augments can't go on a slip), each slip as it's stored or emptied (a few names, then "+3 more"), and the total at the end.
 
 ## MeebSwap 0.99.21
 

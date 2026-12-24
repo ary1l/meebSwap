@@ -247,7 +247,7 @@ local function finish()
     local t = table.concat(parts, '; ')
     if #r.failed > 0 then t = t .. '. Not done: ' .. table.concat(r.failed, '; ') end
     if r.cancelled then t = t .. ' (stopped)' end
-    if (#r.failed > 0) or r.cancelled then err(t) else say(t) end
+    if (#r.failed > 0) or r.cancelled then err(t) elseif not r.quiet then say(t) end -- quiet: the caller says it
     if M.OnReport ~= nil then pcall(M.OnReport, t, (#r.failed > 0) or r.cancelled) end -- the companion app (gclink)
     if releaseAfter and (inc ~= nil) then unlock_kept() end
     if M.OnChange ~= nil then pcall(M.OnChange) end
@@ -373,7 +373,12 @@ end
 -- Returns how many were queued and why any were not.
 function M.Move(pieces, to, opts)
     local queued, skipped = 0, {}
+    local fresh = (report == nil)
     report = report or { asked = 0, moved = 0, failed = {} }
+    -- quiet (gcmoogle's own steps, which say what they do): no "Moved N of N" line when all went well; it joins a
+    -- report already going only if that one is quiet too
+    if fresh then report.quiet = (opts ~= nil) and (opts.quiet == true) or nil
+    elseif not ((opts ~= nil) and (opts.quiet == true)) then report.quiet = nil end
     for _, p in ipairs(pieces) do
         if p.bag == to then
             skipped[#skipped + 1] = p.name .. ': already in ' .. M.BAG_NAMES[to]
