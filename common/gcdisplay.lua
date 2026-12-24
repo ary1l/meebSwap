@@ -1415,9 +1415,10 @@ scope_row = function(prefs)
         if (i > 1) then imgui.SameLine() end
         if line_item('##gcbar_scope_' .. sc[1], sc[2], barScope ~= sc[1], barScope == sc[1]) then barScope = sc[1] end
         if imgui.IsItemHovered() then
-            menu_tip((sc[1] == 'job') and ('Load-on, order and skips you set here: ' .. job .. ' only')
-                or ('Load-on, order and skips you set here: every job (' .. job .. "'s own choice for the same thing "
-                .. 'is taken out so it shows). A job\'s own still wins over all jobs.'))
+            menu_tip((sc[1] == 'job') and ('What you pick below (the one it loads on, the order, the ones the key skips) '
+                .. 'is kept for ' .. job .. ' only.')
+                or ('What you pick below (the one it loads on, the order, the ones the key skips) is kept for every '
+                .. 'job. A job\'s own choice still wins, so ' .. job .. '\'s own is cleared for this to show.'))
         end
     end
 end
@@ -1434,7 +1435,9 @@ local function number_row(key, text, step, lo, hi)
         imgui.SameLine()
         local nv = math.max(lo, math.min(hi, v + d[2]))
         if line_item('##gcbar_num_' .. key .. i, d[1], nv == v) and (nv ~= v) then pref_said(inc.SetCharSetting(key, nv)) end
-        if imgui.IsItemHovered() then menu_tip(key .. ' ' .. tostring(nv) .. ((nv == 0) and ' (off)' or '') .. '. Saved in char.lua') end
+        if imgui.IsItemHovered() then
+            menu_tip('Click: ' .. tostring(nv) .. ((nv == 0) and ' (off)' or '') .. '. Kept for this character.')
+        end
     end
     -- off in one click (0); on again: MeebSwap's default for it (else 50)
     imgui.SameLine()
@@ -1444,7 +1447,7 @@ local function number_row(key, text, step, lo, hi)
         pref_said(inc.SetCharSetting(key, (v > 0) and 0 or back))
     end
     if imgui.IsItemHovered() then
-        menu_tip((v > 0) and ('Click: never (' .. key .. ' 0)') or ('Click: on again at ' .. back .. ' %'))
+        menu_tip((v > 0) and 'Click: turn it off' or ('Click: on again at ' .. back .. ' %'))
     end
 end
 -- A list setting: how many, and a link to it in /meeb edit Settings.
@@ -1527,10 +1530,13 @@ menu_footer = function(prefs, names, id, setName)
             for _, sc in ipairs({ 'job', 'all' }) do
                 if where[sc] then
                     next_item()
-                    local text = 'forget ' .. ((sc == 'all') and 'all jobs\'' or (inc.JobName(inc.ActiveJobId) .. '\'s'))
-                        .. ' choices' .. ((#names > 1) and (' (' .. (TIP_NAME[c] or c) .. ')') or '')
+                    local text = 'undo my picks for ' .. ((sc == 'all') and 'all jobs' or inc.JobName(inc.ActiveJobId))
+                        .. ((#names > 1) and (' (' .. (TIP_NAME[c] or c) .. ')') or '')
                     if line_item('##gcbar_pf_reset' .. c .. sc, text, true) then pref_said(inc.SetModePref(c, nil, 'reset', nil, sc)) end
-                    if imgui.IsItemHovered() then menu_tip('Takes them out of char.lua: the job file\'s (or all jobs\') come back') end
+                    if imgui.IsItemHovered() then
+                        menu_tip('Forgets the load-on, order and skips you picked here, so your job file\'s own (or the '
+                            .. 'all-jobs ones) are used again.')
+                    end
                 end
             end
         end
@@ -1555,7 +1561,8 @@ menu_footer = function(prefs, names, id, setName)
             pref_said(inc.SetBarHide(word, true))
             imgui.CloseCurrentPopup()
         end
-        if imgui.IsItemHovered() then menu_tip('Leaves the ' .. word .. ' pill off the bar; its command and key still work. Back: /meeb edit Settings, Bar & HUD (BarHide)') end
+        if imgui.IsItemHovered() then menu_tip('Takes the ' .. word .. ' pill off the bar; its command and hotkey still work. To bring it back: '
+            .. 'MeebSwap settings, Bar & HUD, Hidden on the bar.') end
     end
     next_item()
     if hidRow then imgui.SameLine(0, 10) end -- (beside hide this pill: one row of actions)
@@ -1564,7 +1571,7 @@ menu_footer = function(prefs, names, id, setName)
         if (inc.Say ~= nil) then inc.Say((n > 0) and ('Back to load values (' .. n .. ' changed)') or 'Already on the load values') end
         imgui.CloseCurrentPopup()
     end
-    if imgui.IsItemHovered() then menu_tip('Every mode and toggle of this box back to what it had after the last load') end
+    if imgui.IsItemHovered() then menu_tip('Puts every mode and on/off on this bar back to what it was right after the last load.') end
 end
 -- A toggle's load-on: its dot button and name (this box's toggle menus)
 toggle_load_row = function(prefs, name, text)
