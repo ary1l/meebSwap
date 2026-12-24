@@ -4,7 +4,7 @@
 return function(imgui, palette, set_tip, files, groups, setFile, editorState, feedback, version)
     -- Not in the defaults table (nil there) but read when set.
     local OPTIONAL = { 'EditorGroups', 'EditorHidden', 'EditorSort', 'EditorOrder', 'DisplayBarX', 'LockstyleSet',
-        'EditorComparePins', 'EditorTPOptions' }
+        'EditorComparePins', 'EditorTPOptions', 'EditorListWidth' }
     local LUA_TEXT = { Theme = true } -- false, or a preset's name: typed as Lua
     -- Text in a form of its own, checked as the engine reads it: the loaded gcinclude's function of that name gives
     -- nil, nil, what it must be when it can't read it (Macros 'off' or '8/2': gcinclude.MacroPair)

@@ -15,6 +15,59 @@ local function go_to(name, slot, tab)
 end
 
 local NONE = {} -- an empty list, never written (a folded group's rows)
+
+-- The set list's width: dragged on the line between it and the slot grid, kept in char.lua (EditorListWidth) once you
+-- let go; a double-click on the line takes it out (the usual width again). The grid keeps its four cards: the room
+-- comes from the right pane (editorPanels.Layout). dev 12-24: long Weapon_ names and their /wm notes were cut.
+ctx.list_width = function()
+    local ui = editorState.ui
+    if ui.listW == nil and not ui.listWRead then
+        ui.listWRead = true
+        local ok, v = pcall(function() return ctx.settingsFiles.Get('EditorListWidth') end)
+        ui.listW = ok and tonumber(v) or nil
+    end
+    return ui.listW
+end
+ctx.list_splitter = function(lay)
+    local ui = editorState.ui
+    local _, h = ctx.xy(imgui.GetContentRegionAvail())
+    local sel = palette.sel
+    imgui.PushStyleColor(ImGuiCol_Button, { 0, 0, 0, 0 })
+    imgui.PushStyleColor(ImGuiCol_ButtonHovered, { sel[1], sel[2], sel[3], 0.35 })
+    imgui.PushStyleColor(ImGuiCol_ButtonActive, { sel[1], sel[2], sel[3], 0.6 })
+    imgui.Button('##gcedit_split', { lay.split or 8, math.max(20, tonumber(h) or 400) })
+    imgui.PopStyleColor(3)
+    local function save(v)
+        local f = ctx.settingsFiles
+        if (f == nil) or (f.Write == nil) then return end
+        local pok, ok, err = pcall(f.Write, 'own', { EditorListWidth = (v == nil) and f.REMOVE or v })
+        if not (pok and ok) then ctx.feedback('Set list width for this session only (' .. tostring(pok and err or ok) .. ').') end
+    end
+    if imgui.IsItemHovered() then
+        set_tip('Drag to make the set list wider or narrower (the gear grid keeps its size). Double-click: the usual '
+            .. 'width again.')
+    end
+    if imgui.IsItemClicked(0) then -- a second click soon after the first: back to the usual width, saved
+        local now = os.clock()
+        if (ui.splitAt ~= nil) and (now - ui.splitAt < 0.4) then
+            ui.splitAt, ui.listDrag, ui.listW = nil, nil, nil
+            save(nil)
+            return
+        end
+        ui.splitAt = now
+    end
+    if imgui.IsItemActive() then
+        local mx = ctx.xy(imgui.GetMousePos())
+        if mx == nil then return end
+        local d = ui.listDrag
+        if d == nil then d = { x = mx, w = lay.left }; ui.listDrag = d end
+        ui.listW = math.max(lay.leftMin or 180, math.min(lay.leftMax or lay.left, math.floor(d.w + mx - d.x)))
+    elseif ui.listDrag ~= nil then -- let go: kept, if it moved
+        local d = ui.listDrag
+        ui.listDrag = nil
+        if (ui.listW ~= nil) and (ui.listW ~= d.w) then save(ui.listW) end
+    end
+end
 local LAC_WORDS = { remove = true, displaced = true, ignore = true } -- LAC slot words, not items
 local function is_slot_word(v)
     return v ~= nil and v.kind == 'item' and v.name ~= nil and LAC_WORDS[string.lower(v.name)]
@@ -1408,7 +1461,7 @@ local function draw_sets()
                 local avail = (imgui.GetContentRegionAvail ~= nil) and ctx.xy(imgui.GetContentRegionAvail()) or nil
                 if (avail ~= nil) and (avail > bw) and (imgui.SetCursorPosX ~= nil)
                     and (imgui.GetCursorPosX ~= nil) then
-                    imgui.SetCursorPosX(imgui.GetCursorPosX() + avail - bw)
+                    imgui.SetCursorPosX(imgui.GetCursorPosX() + avail - bw - 6) -- (6: clear of the edge)
                 end
                 if addLabel ~= nil then
                     if imgui.SmallButton(addLabel .. '##gcadd_' .. grp.g) then
@@ -1573,9 +1626,18 @@ local function draw_sets()
                     local wmName = (not gone) and (set.parentName == nil) and string.match(set.name, '^[Ww]eapon_([%w]+)$')
                         or nil
                     if (cap == nil) and (wmName ~= nil) then cap = '/wm ' .. string.lower(wmName) end
+                    -- the same words at the row's right end already (a Weapon_ set's /wm ...): once (dev 12-24: "/wm
+                    -- anarchy  /wm An..."); and only when it fits, so the notes give way, not the name's row
+                    local rcmd = (cap ~= nil) and (grp.hint ~= nil) and row_cmd(set) or nil
+                    if (rcmd ~= nil) and (rcmd.text ~= nil) then cap = nil end
                     if cap ~= nil then
                         imgui.SameLine(0, 8)
-                        imgui.TextColored(palette.dim, cap)
+                        local room = (imgui.GetContentRegionAvail ~= nil) and ctx.xy(imgui.GetContentRegionAvail()) or nil
+                        if (room == nil) or (text_w(cap) <= room - 4) then
+                            imgui.TextColored(palette.dim, cap)
+                        else
+                            imgui.Dummy({ 1, 1 })
+                        end
                     end
                     -- a mode that's on (/mset Acc, /wm Chango...) and this set is its version (Tp_Acc, Idle_Chango):
                     -- marked, so you can see what the mode changes (dev 12-22)

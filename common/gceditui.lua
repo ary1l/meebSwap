@@ -356,26 +356,35 @@ function panels.DefaultRect(which, width, height)
     return { x, y }, { math.max(1, w), math.max(1, h) }
 end
 
--- Fixed pane widths, no dragging: the set list about 34 characters wide (by the font), the middle always four slot
--- cards wide (the game's 4x4 equipment grid: Main Sub Range Ammo / Head Neck Ear1 Ear2 / Body Hands Ring1 Ring2 /
--- Back Waist Legs Feet), the right pane the rest. A narrow window: the set list, then the right pane give way, then
--- the cards narrow; the grid never drops to three or two columns.
-function panels.Layout(width, charW, spacing, card)
-    local gap = 4
+-- Pane widths: the set list about 34 characters wide (by the font), or as wide as you dragged it (want: settings
+-- EditorListWidth; the line between it and the grid), the middle always four slot cards wide (the game's 4x4
+-- equipment grid: Main Sub Range Ammo / Head Neck Ear1 Ear2 / Body Hands Ring1 Ring2 / Back Waist Legs Feet), the right
+-- pane the rest. A wider set list takes its room from the right pane only, so the grid never narrows for it. A narrow
+-- window: the set list, then the right pane give way, then the cards narrow; the grid never drops to three or two
+-- columns. split: the draggable line's width between the set list and the grid; leftMin / leftMax: how far it goes
+-- (600 at most).
+function panels.Layout(width, charW, spacing, card, want)
+    local gap, split = 4, 8
     spacing = spacing or 8
     local CARD = card or 176 -- a slot card's width: the spacing's (Compact's icon cards are narrower)
     local left = clamp(math.floor((charW or 7) * 34), 230, 300)
     local function middle_for(cols) return cols * CARD + (cols - 1) * spacing + 30 end
+    local leftMin = 180
     -- the companion app (GcEditLook.keep4): need is the least width that holds four full cards (the app keeps its
     -- window that wide). In game nil: a window narrower than that narrows the cards instead.
     if (GcEditLook ~= nil) and GcEditLook.keep4 then
-        if (width - left - middle_for(4) - 2 * gap) < 340 then left = 230 end
-        return { left = left, middle = middle_for(4), gap = gap, need = 230 + middle_for(4) + 2 * gap + 340 }
+        if (width - left - middle_for(4) - gap - split) < 340 then left = 230 end
+        local leftMax = math.max(leftMin, math.min(600, width - middle_for(4) - gap - split - 340))
+        if tonumber(want) ~= nil then left = clamp(math.floor(want), leftMin, leftMax) end
+        return { left = left, middle = middle_for(4), gap = gap, split = split, leftMin = leftMin, leftMax = leftMax,
+            need = 230 + middle_for(4) + gap + split + 340 }
     end
-    if (width - left - middle_for(4) - 2 * gap) < 340 then left = 200 end
+    if (width - left - middle_for(4) - gap - split) < 340 then left = 200 end
+    local leftMax = math.max(left, math.min(600, width - middle_for(4) - gap - split - 300)) -- the right pane keeps 300
+    if tonumber(want) ~= nil then left = clamp(math.floor(want), leftMin, leftMax) end
     local least = 4 * math.floor(CARD * 0.6) + 3 * spacing + 30 -- four cards at 60% width
-    local middle = math.max(least, math.min(middle_for(4), width - left - 2 * gap - 300))
-    return { left = left, middle = middle, gap = gap }
+    local middle = math.max(least, math.min(middle_for(4), width - left - gap - split - 300))
+    return { left = left, middle = middle, gap = gap, split = split, leftMin = leftMin, leftMax = leftMax }
 end
 
 -- Always four columns (the 16-slot grid), each card the width's quarter.

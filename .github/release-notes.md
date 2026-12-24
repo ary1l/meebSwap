@@ -4,6 +4,7 @@
 - Pack and Get gear say what they're doing as they go: how many pieces go onto which slips, what stays out and why (its slip isn't with you, it's worn, or its augments can't go on a slip), each slip as it's stored or emptied (a few names, then "+3 more"), and the total at the end.
 - **/meeb pack out** lists every piece Pack leaves out and why, with where its slip is (for example in your Storage, out of reach here). The Pack window in the editor shows the same list, and the chat line points to it.
 - Get gear says which pieces stay in Inventory and why (no Wardrobe room left, or no set asks for that copy), instead of moving fewer than it took off the slips without a word.
+- Set editor: drag the line between the set list and the gear grid to make the list wider (up to 600 pixels) or narrower. The grid keeps its four cards, so the room comes from the right side. It's kept for next time, and a double-click on the line goes back to the usual width. A Weapon_ set no longer shows its /wm command twice on its row.
 - App > Hotbars: picking another palette works again when a subjob is in the Job box (BRD/DNC). It stayed on the same one, so Delete could remove the wrong palette.
 - App > Hotbars: New, Copy, Rename and Delete sit beside the palette list. Delete names the palette and how many slots it holds, and a deleted one can be put back later (**Deleted**), here or in game. Each bar says what switches by itself with your subjob and what doesn't.
 

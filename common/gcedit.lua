@@ -3262,14 +3262,16 @@ local function body()
             and editorState.document.model.byName[editorState.selection.setName] or nil
     -- fixed panes (no dragging); the Rules page has its own list on the left and takes the whole width
     local rulesPage = editorState.selection.rules and (ctx.rules ~= nil)
-    local lay = editorPanels.Layout(availableWidth or 1200, text_w('0'), spacing, ctx.CARD_W)
+    local lay = editorPanels.Layout(availableWidth or 1200, text_w('0'), spacing, ctx.CARD_W, ctx.list_width())
     ctx.need = lay.need -- the companion app's least window width for four cards (gcedit.MinSize); in game nil
     if not rulesPage then
         imgui.BeginChild('##gcedit_left', { lay.left, 0 }, CHILD_BORDERS)
         draw_sets()
         imgui.EndChild()
         ctx.guide.Mark('sets')
-        imgui.SameLine(0, lay.gap)
+        imgui.SameLine(0, 0)
+        ctx.list_splitter(lay) -- the line to drag: the set list wider or narrower (gceditlist.lua)
+        imgui.SameLine(0, 0)
     end
     -- on a panel like the two beside it (the Rules page draws its own)
     imgui.BeginChild('##gcedit_mid', { rulesPage and 0 or lay.middle, 0 }, rulesPage and 0 or CHILD_BORDERS)
