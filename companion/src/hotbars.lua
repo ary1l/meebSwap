@@ -13,6 +13,7 @@ local ffi = require('ffi')
 local bit = require('bit')
 local fs = require('shim.fs')
 local share = require('hbshare') -- Share with friends: the same file as MeebUI's modules/hbshare.lua
+local ops = require('hbpalops') -- palettes: delete and put back, what follows the subjob: as MeebUI's modules/hbpalops.lua
 
 local HB = {}
 local C, T, K -- cimgui, shim.textures, the app's helpers (main.lua)
@@ -79,6 +80,7 @@ local st = {
     kind = 'ma', known = ffi.new('bool[1]', true), find = ffi.new('char[64]'),
     sub = {}, -- kind -> the second row's pick (nil: all)
     pick = nil, drag = nil, dragSlot = nil, dragBar = nil,
+    palSaid = nil, gone = {}, -- the line under a bar's palettes; its deleted ones, read once a second
     palOf = {}, -- 'ctx|bar id' -> the palette shown and edited on that bar (first: the one the game has on it)
     toJob = ffi.new('char[16]'), palName = ffi.new('char[33]'), ask = nil,
     undo = {}, lists = {}, listKey = nil,
@@ -1289,62 +1291,184 @@ local function panel_begin(P, id, size, flags, cflags)
     C.PopStyleColor(2)
 end
 
--- a bar's palette: copy it, rename it, delete it (in the bar's ID scope: one popup a bar)
-function HB.pal_menu(P, b)
-    if not C.BeginPopup('##hbpalmenu', 0) then return end
-    local p, key = pal_for(b), pal_key(b)
-    local function with_js(fn)
-        edit(function(S)
-            for _, x in ipairs(S.bars) do
-                if x.id == b.id then return fn(job_store(S, x, st.ctx)) end
+-- == a bar's palettes: new, copy, rename, delete, put a deleted one back (MeebUI's Palettes window does the same;
+-- what they do is ops, hbpalops.lua) ==
+local function pal_said(b, text, bad, e) st.palSaid = { key = pal_key(b), text = text, bad = bad, e = e }; st.gone = {} end
+-- palette p of bar b, as it is in the file now, given to fn(js, S, x). want: the name it had on screen (another one
+-- there now: the game changed the list since, nothing is done)
+local function with_pal(b, p, want, fn)
+    edit(function(S)
+        for _, x in ipairs(S.bars) do
+            if x.id == b.id then
+                local js = job_store(S, x, st.ctx)
+                if tostring((js.pals[p] or {}).name or p) ~= want then
+                    pal_said(b, 'The palettes changed in game just now: nothing done. Look again.', true)
+                    return false
+                end
+                return fn(js, S, x)
             end
+        end
+        return false
+    end)
+end
+local function pal_new(b, p, want)
+    with_pal(b, p, want, function(js)
+        js.pals[#js.pals + 1] = { name = ops.free_name(js.pals, 'Palette ' .. (#js.pals + 1)), slots = {} }
+        st.palOf[pal_key(b)] = #js.pals
+        pal_said(b, 'New palette "' .. js.pals[#js.pals].name .. '", empty: the job\'s own slots show through. Pick Palette'
+            .. ' beside Edits, then put actions on it.')
+        return true
+    end)
+end
+local function pal_copy(b, p, want)
+    with_pal(b, p, want, function(js)
+        local c = deep_copy(js.pals[p])
+        c.name = ops.free_name(js.pals, string.sub(tostring(c.name or 'Palette'), 1, 26) .. ' copy')
+        c.weapons = nil -- (a weapon type goes to one palette)
+        js.pals[#js.pals + 1] = c
+        st.palOf[pal_key(b)] = #js.pals
+        pal_said(b, 'Copied to "' .. c.name .. '", shown here now.')
+        return true
+    end)
+end
+local function pal_rename(b, p, want, name)
+    name = string.gsub(string.gsub(name, '^%s+', ''), '%s+$', '')
+    if (name == '') or (name == want) then return end
+    with_pal(b, p, want, function(js)
+        js.pals[p].name = ops.free_name(js.pals, name, p)
+        st.palSaid = nil
+        return true
+    end)
+end
+local function pal_delete(b, p, want)
+    with_pal(b, p, want, function(js, S, x)
+        if #js.pals < 2 then return false end
+        local e = ops.entry(S, x, main_of(st.ctx), p, os.time())
+        local text = ops.keep(read(st.path .. ops.FILE), e)
+        if (text == nil) or not write_text(st.path .. ops.FILE, text) then
+            pal_said(b, 'Not deleted: a copy could not be kept in ' .. ops.FILE .. ' first.', true)
             return false
-        end)
-    end
-    if C.Selectable_Bool('Copy this palette (a new one, the same slots)##hbpc', false, 0, V(0, 0)) then
-        with_js(function(js)
-            local src = js.pals[p] or { name = 'Base', slots = {} }
-            local c = deep_copy(src)
-            c.name = string.sub(tostring(src.name or 'Palette') .. ' copy', 1, 32)
-            js.pals[#js.pals + 1] = c
-            st.palOf[key] = #js.pals
-            return true
-        end)
-        C.CloseCurrentPopup()
-    end
-    C.SetNextItemWidth(180)
-    C.InputTextWithHint('##hbpn', 'its name', st.palName, 33, 0, nil, nil)
-    C.SameLine(0, 6)
-    if K.button('Rename##hbpr', P.btn, nil, true) and (ffi.string(st.palName) ~= '') then
-        local nm = ffi.string(st.palName)
-        with_js(function(js)
-            if js.pals[p] == nil then return false end
-            js.pals[p].name = nm
-            return true
-        end)
-        C.CloseCurrentPopup()
-    end
-    local js = job_read(st.S, b, st.ctx)
-    if (js ~= nil) and (type(js.pals) == 'table') and (#js.pals > 1) then
-        if st.ask ~= ('del' .. b.id) then
-            if C.Selectable_Bool('Delete this palette...##hbpd', false, 1, V(0, 0)) then st.ask = 'del' .. b.id end
-        else
-            C.TextColored(K.v4(P.warn), '%s', 'Delete it? (Undo puts it back)')
-            if K.button('Yes, delete##hbpdy', P.btn, nil, true) then
-                with_js(function(j)
-                    if (j.pals[p] == nil) or (#j.pals < 2) then return false end
-                    table.remove(j.pals, p)
-                    if j.pal == p then j.pal = 1 elseif (tonumber(j.pal) or 1) > p then j.pal = j.pal - 1 end
-                    return true
-                end)
-                st.palOf[key], st.ask = 1, nil
-                C.CloseCurrentPopup()
+        end
+        ops.remove(js, p)
+        st.palOf[pal_key(b)] = js.pal -- (the one that is on in game, never just the first)
+        pal_said(b, string.format('Deleted "%s" (%s). Shown here now: "%s".', e.pal.name,
+            ops.slots_word(ops.count(e.pal.slots)), tostring(js.pals[js.pal].name)), false, e)
+        return true
+    end)
+end
+local function pal_back(b, e)
+    edit(function(S)
+        for _, x in ipairs(S.bars) do
+            if x.id == b.id then
+                local js = job_store(S, x, st.ctx)
+                local at = ops.put_back(S, js, e)
+                st.palOf[pal_key(b)] = at
+                pal_said(b, '"' .. tostring(js.pals[at].name) .. '" is back, shown here now.')
+                return true
             end
-            C.SameLine(0, 6)
-            if K.button('Cancel##hbpdn', P.btn, nil, true) then st.ask = nil end
+        end
+        return false
+    end)
+end
+-- the deleted palettes of this bar and job (read again once a second)
+local function pal_gone(b)
+    local now, key = love.timer.getTime(), st.path .. pal_key(b)
+    local g = st.gone[key]
+    if (g == nil) or (now - g.at > 1) then
+        g = { at = now, list = ops.gone(st.S, ops.read(read(st.path .. ops.FILE)), main_of(st.ctx), b.id) }
+        st.gone[key] = g
+    end
+    return g.list
+end
+
+-- the row beside the palette list, and the line under it
+function HB.pal_row(P, b, pals)
+    local p = pal_for(b)
+    local name, id = pals[p][2], tostring(b.id)
+    local js = job_read(st.S, b, st.ctx)
+    local slots = js and (type(js.pals) == 'table') and js.pals[p] and js.pals[p].slots or {}
+    C.SameLine(0, 6)
+    if K.button('New##hbpn' .. id, P.btn, nil, true) then pal_new(b, p, name) end
+    K.tip('A new, empty palette on this bar.')
+    C.SameLine(0, 4)
+    if K.button('Copy##hbpc' .. id, P.btn, nil, true) then pal_copy(b, p, name) end
+    K.tip('A new palette with the same slots as "' .. name .. '", to change a little.')
+    C.SameLine(0, 4)
+    if K.button('Rename##hbpr' .. id, P.btn, nil, true) then
+        ffi.copy(st.palName, string.sub(name, 1, 32))
+        C.OpenPopup_Str('##hbpalname', 0)
+    end
+    if #pals > 1 then
+        C.SameLine(0, 4)
+        if K.button('Delete "' .. name .. '"...###hbpd' .. id, P.btn, nil, true) then C.OpenPopup_Str('##hbpaldel', 0) end
+        K.tip('It asks first, and you can put it back later.')
+    end
+    local gone = pal_gone(b)
+    if #gone > 0 then
+        C.SameLine(0, 4)
+        if K.button('Deleted (' .. #gone .. ')###hbpg' .. id, P.btn, nil, true) then C.OpenPopup_Str('##hbpalgone', 0) end
+        K.tip('Palettes deleted from this bar: put one back.')
+    end
+    if C.BeginPopup('##hbpalname', 0) then
+        C.TextUnformatted('Name for "' .. name .. '"')
+        C.SetNextItemWidth(200)
+        local enter = C.InputTextWithHint('##hbpn', 'its name', st.palName, 33, C.ImGuiInputTextFlags_EnterReturnsTrue, nil, nil)
+        C.SameLine(0, 6)
+        if K.button('OK##hbpnok', P.save, nil, true) or enter then
+            pal_rename(b, p, name, ffi.string(st.palName))
+            C.CloseCurrentPopup()
+        end
+        C.EndPopup()
+    end
+    if C.BeginPopup('##hbpaldel', 0) then
+        C.TextColored(K.v4(P.warn), '%s', string.format('Delete "%s" (%s)?', name, ops.slots_word(ops.count(slots))))
+        local what = ops.names(st.S, slots, 12)
+        if what ~= '' then
+            C.PushTextWrapPos(C.GetCursorPosX() + 420)
+            C.TextDisabled('%s', what)
+            C.PopTextWrapPos()
+        end
+        if K.button('Yes, delete "' .. name .. '"###hbpdy', P.btn, nil, true) then
+            pal_delete(b, p, name)
+            C.CloseCurrentPopup()
+        end
+        C.SameLine(0, 6)
+        if K.button('Keep it##hbpdn', P.save, nil, true) then C.CloseCurrentPopup() end
+        C.EndPopup()
+    end
+    if C.BeginPopup('##hbpalgone', 0) then
+        C.TextDisabled('%s', 'Deleted from this bar, newest first')
+        for i, e in ipairs(gone) do
+            if K.button('Put back##hbpgb' .. i, P.btn, nil, true) then pal_back(b, e); C.CloseCurrentPopup() end
+            C.SameLine(0, 8)
+            C.TextUnformatted(e.pal.name)
+            K.tip(ops.names(st.S, e.pal.slots, 40))
+            C.SameLine(0, 8)
+            C.TextDisabled('%s', ops.slots_word(ops.count(e.pal.slots)) .. ((tonumber(e.at) ~= nil)
+                and (', deleted ' .. os.date('%b %d, %H:%M', tonumber(e.at))) or ''))
+        end
+        C.EndPopup()
+    end
+    local sd = st.palSaid
+    if (sd ~= nil) and (sd.e ~= nil) and (ops.is_back(st.S, sd.e) ~= nil) then st.palSaid, sd = nil, nil end -- (Undo)
+    if (sd ~= nil) and (sd.key == pal_key(b)) then
+        C.PushTextWrapPos(0)
+        C.TextColored(K.v4(sd.bad and P.warn or P.ok), '%s', sd.text)
+        C.PopTextWrapPos()
+        if (sd.e ~= nil) and K.button('Put "' .. sd.e.pal.name .. '" back###hbpsb' .. id, P.save, nil, true) then
+            pal_back(b, sd.e)
         end
     end
-    C.EndPopup()
+    -- what this bar's slots come from, and which of it switches by itself
+    local sub = has_sub(st.ctx) and st.ctx or nil
+    local out = {}
+    for _, l in ipairs(ops.layers(st.S, b, main_of(st.ctx), sub, pal_for(b), nil)) do
+        if (l[3] > 0) or (l[1] ~= 'all') then out[#out + 1] = string.format('%s: %s, %s', l[2], ops.slots_word(l[3]), l[6]) end
+    end
+    C.PushTextWrapPos(0)
+    C.TextDisabled('%s', table.concat(out, '   >   '))
+    for _, t in ipairs(ops.notes(st.S, b, main_of(st.ctx), sub, pal_for(b))) do C.TextDisabled('%s', t) end
+    C.PopTextWrapPos()
 end
 
 -- == Share with friends (hbshare.lua, the same as MeebUI's): a text to paste or a .txt in
@@ -1574,6 +1698,7 @@ function HB.Draw(P)
     if path ~= st.path then -- another character: its own job, bar and palette, not the last one's
         st.path, st.S, st.text, st.undo, st.readAt, st.pick = path, nil, nil, {}, -10, nil
         st.ctx, st.ctxPicked, st.barId, st.pal, st.palFor, st.palOf, st.saved = nil, false, nil, 1, nil, {}, nil
+        st.palSaid, st.gone = nil, {}
         st.share.P, st.share.msg, st.share.files = nil, nil, nil
     end
     if path ~= nil then reread(false) end
@@ -1615,7 +1740,7 @@ function HB.Draw(P)
         end
         K.tip('Where a change goes. A slot shows its palette\'s action, else the sub job\'s (this main/sub only), else'
             .. ' the main job\'s (every subjob), else all jobs\' (MeebUI\'s layers); dimmed: it comes from under the'
-            .. ' chosen one. Palettes belong to the main job.')
+            .. ' chosen one. Palettes belong to the main job: a subjob change doesn\'t switch them.')
         group_gap(P)
         if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn, nil, true) and (#st.undo > 0) then undo() end
         K.tip('Puts back the file as it was before this app\'s last change (in game: /meebui hb undo).')
@@ -1649,6 +1774,8 @@ function HB.Draw(P)
         C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
             or 'Drag an action onto a slot (or click it, then a slot). Drag a slot onto another (any bar): they swap.'
             .. ' Right-click: clear. MeebUI reads each change in a couple of seconds.')
+        C.TextDisabled('%s', 'A slot shows the first that has something: Palette > Sub job > Main job > All jobs. Only Sub job'
+            .. ' switches by itself with your subjob. ' .. ops.TIP .. ' Dimmed slots come from another one than Edits has picked.')
         C.PopTextWrapPos()
         -- every bar, one under another, each on its own card with its palette
         local edBar = nil
@@ -1669,17 +1796,17 @@ function HB.Draw(P)
             C.SameLine(0, 16)
             C.TextUnformatted('Palette')
             C.SameLine(0, 6)
-            local pk = combo('##hbpal', pals[pal_for(b)][2], pals, pal_for(b), 130)
-            if pk then st.palOf[key] = pk end
-            K.tip('The palette shown and edited on this bar (first: the one the game has on it now).')
-            C.SameLine(0, 6)
-            if K.button('...##hbpalm', P.btn, nil, true) then
-                st.palMenu = b.id
-                ffi.copy(st.palName, string.sub(pals[pal_for(b)][2], 1, 32))
-                C.OpenPopup_Str('##hbpalmenu', 0)
+            local on = tonumber(js and js.pal) or 1
+            local items = {}
+            for i, x in ipairs(pals) do
+                items[i] = { i, x[2] .. '  (' .. ops.slots_word(ops.count(((js or {}).pals or {})[i] and js.pals[i].slots))
+                    .. ((i == on) and ', on in game)' or ')') }
             end
-            K.tip('This palette: copy it (a new one to change a little, e.g. for another subjob), rename or delete it.')
-            HB.pal_menu(P, b)
+            local pk = combo('##hbpal', pals[pal_for(b)][2], items, pal_for(b), 160)
+            if pk then st.palOf[key], st.palSaid = pk, nil end
+            K.tip('The palette shown and edited here (first: the one that is on in game). Picking one here doesn\'t switch'
+                .. ' it in game: there, hold Ctrl or Alt and click < or > beside the bar.')
+            HB.pal_row(P, b, pals)
             st.pal = pal_for(b)
             draw_bar(P, b)
             if (ed ~= nil) and (ed.barId == b.id) then edBar = b end

@@ -5,6 +5,7 @@
 - **/meeb pack out** lists every piece Pack leaves out and why, with where its slip is (for example in your Storage, out of reach here). The Pack window in the editor shows the same list, and the chat line points to it.
 - Get gear says which pieces stay in Inventory and why (no Wardrobe room left, or no set asks for that copy), instead of moving fewer than it took off the slips without a word.
 - App > Hotbars: picking another palette works again when a subjob is in the Job box (BRD/DNC). It stayed on the same one, so Delete could remove the wrong palette.
+- App > Hotbars: New, Copy, Rename and Delete sit beside the palette list. Delete names the palette and how many slots it holds, and a deleted one can be put back later (**Deleted**), here or in game. Each bar says what switches by itself with your subjob and what doesn't.
 
 ## MeebSwap 0.99.21
 
