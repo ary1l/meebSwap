@@ -30,6 +30,8 @@ The set editor (`/meeb edit`) in its own window, outside the game. Windows 64-bi
 - **Set up** (Home, or drop your Ashita folder on the window): checks debuff, puts LuAshitacast, MeebSwap (and
   MeebUI, if ticked) in, adds the missing `/addon load` lines to the startup script your boot config names (it asks
   first and keeps a copy beside it), and adds a job file from `examples` for each character folder (never over one).
+- **Rescan bags** (Home, under the characters): every connected game sends its bags again. For items missing when the app
+  was opened just after a login.
 - **Characters** also shows each game folder's health: MeebSwap or MeebUI behind, MeebUI's pictures missing.
 - **Updates** (Home): the app's version, then a row per part (MeebSwap, MeebUI, LuAshitacast, DecentWarp, and
   pictures or icons when they have an update): installed, newest, and its own **Update**. Checked every 15 minutes to

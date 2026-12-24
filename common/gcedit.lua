@@ -4235,6 +4235,16 @@ end
 function gcedit.AskSave()
     if editorState.open and (editorState.ui ~= nil) and not editorState.ui.saving then editorState.ui.openSave = true end
 end
+-- The companion app's Home > Rescan bags: the bags read again, unsaved edits kept. Its first read may have come before
+-- the game had them all: what is there now is where the NEW marks start from. Returns the gear pieces found.
+function gcedit.Rescan()
+    if (not editorState.open) or (editorState.document == nil) then return nil end
+    if GcEditFirstSeen ~= nil then GcEditFirstSeen[tostring(gState.PlayerName or '?')] = nil end
+    rescan()
+    editorState.ui.bagsC = nil
+    editorState.cache.bagsRev = (editorState.cache.bagsRev or 0) + 1
+    return #editorState.inventory.items
+end
 function gcedit.FocusFind() -- the companion app's Ctrl+F: the set list's find box takes the keys
     if editorState.open and (editorState.ui ~= nil) then editorState.ui.focusFind = true end
 end

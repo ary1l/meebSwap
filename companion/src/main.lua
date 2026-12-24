@@ -369,11 +369,14 @@ L.On.ready = function(c)
     c.wantOpen, c.dbChecked, c.reloading = true, false, false
     c.stale = stale(c)
     if not c.seen then E.Note(name_of(c) .. ' connected.', false) end
+    if c.rescan ~= nil then c.rescan.n = 17 end -- (all its bags just came)
     c.seen = true
     L.Save(c)
 end
 L.On.part = function(c, name)
     if (name == 'engine') and (c.world.engine ~= nil) then E.FillEngine(c.eng, c.world.engine) end
+    local rs = c.rescan -- Home > Rescan bags: its bags as they come
+    if (rs ~= nil) and string.match(tostring(name), '^bag%d+$') and not rs[name] then rs[name], rs.n = true, rs.n + 1 end
 end
 L.On.resources = function(_, path)
     if (app.db ~= nil) and not app.dbFresh then return end
@@ -2744,6 +2747,46 @@ function HC.gear(P, dl, gx, gy)
 end
 
 -- Home > Open: a tile a page (icon, name, a dim line), as many to a line as fit
+-- Home > Characters: Rescan bags (dev 12-24: the app opened just after a login can miss items). Every connected game
+-- sends its bags again; once all 17 are here the open editor reads them (love.update: rescan_done).
+function HC.rescan_row(P)
+    local on, busy = 0, false
+    for _, key in ipairs(L.order) do
+        local c = L.chars[key]
+        if c.online then on = on + 1 end
+        if c.rescan ~= nil then busy = true end
+    end
+    if on == 0 then return end
+    cimgui.Dummy(cimgui.ImVec2_Float(1, 2))
+    if button(busy and 'Reading bags...##home_rescan' or 'Rescan bags##home_rescan', P.btn, busy and P.dim or nil, true)
+        and not busy then
+        for _, key in ipairs(L.order) do
+            local c = L.chars[key]
+            if c.online and c.Send({ t = 'resync' }) then c.rescan = { at = love.timer.getTime(), n = 0 } end
+        end
+    end
+    tip('Every connected game sends its bags again. Your unsaved edits are kept.')
+    cimgui.SameLine(0, 10)
+    cimgui.AlignTextToFramePadding()
+    cimgui.TextDisabled('%s', 'Items missing after a login? Press this once the game has loaded.')
+end
+function HC.rescan_done(c, t)
+    local late = (not c.online) or (t - c.rescan.at > 15)
+    if (c.rescan.n < 17) and not late then return end
+    local whole = c.rescan.n >= 17
+    c.rescan = nil
+    if not whole then
+        E.Note(name_of(c) .. ': its bags didn\'t all come. Is the game still loading? Press Rescan bags again.', true)
+        return
+    end
+    local n = 0
+    for b = 0, 16 do for _ in pairs(((c.world.bags or {})[b] or {}).items or {}) do n = n + 1 end end
+    if (c == app.active) and editing() and (app.openFor == c.key) and (app.editor.Rescan ~= nil) then
+        pcall(app.editor.Rescan)
+    end
+    E.Note(name_of(c) .. ': bags read again, ' .. n .. ' items.', false)
+end
+
 function HC.tiles(P, iw)
     local tiles = {
         { 'ed', 'Set editor', 'Your job files\' sets', 'sets', false, function() home_open(false) end, primary = true,
@@ -2863,7 +2906,10 @@ local function draw_home()
                 u32(quiet(c) and P.warn or (c.online and P.ok or P.dim)), 12)
             tip(c.online and 'Connected: open its file.' or ('Offline (its data from ' .. when(c.savedAt) .. '): open its file.'))
         end
-        if #L.order > 0 then home_running(P, cimgui.GetCursorPosX(), chW, name_cell) end
+        if #L.order > 0 then
+            home_running(P, cimgui.GetCursorPosX(), chW, name_cell)
+            HC.rescan_row(P)
+        end
         -- Updates, in the same card under a line
         cimgui.Dummy(cimgui.ImVec2_Float(iw, 4))
         cimgui.Separator()
@@ -3417,6 +3463,7 @@ function love.update(dt)
             end
             follow(c)
             pump_reloads(c, t)
+            if c.rescan ~= nil then HC.rescan_done(c, t) end
             if c.online and (c.dbChecked == false) and (app.db ~= nil) and (app.dbLoad == nil) then
                 c.dbChecked = true
                 local old = (app.dbVersion or 1) < DB_V -- an older layout: no log names, no hotbar fields
