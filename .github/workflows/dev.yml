@@ -38,6 +38,8 @@ jobs:
           # the commit that set this version
           from=$(git rev-parse -q --verify "refs/tags/$base^{commit}" || git log -1 --format=%H -S"gcinclude.Version = '$base'" -- common/gcinclude.lua)
           { echo "Changes since $base:"; if [ -n "$from" ]; then git log -n 40 --no-merges --format='- %s' "$from..HEAD"; fi; } > /tmp/notes.md
+      - name: The editor's imgui calls exist in the app
+        run: python3 companion/build/check_shim.py
       - name: Build the app
         run: bash companion/build/build.sh
       - name: Publish dev
