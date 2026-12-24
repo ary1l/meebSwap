@@ -164,8 +164,9 @@ function state.Feedback(editor, text)
     while #log > 20 do table.remove(log) end
 end
 
--- The message on a small box in the middle of the game screen, over everything; clicks go through it.
-function state.DrawToast(editor, imgui, color)
+-- The message on a small box in the middle of the editor's window (at: { x, y, w, h }, its rect; none: of the screen),
+-- over everything; clicks go through it.
+function state.DrawToast(editor, imgui, color, at)
     local f = editor.ui.feedback
     if (f == nil) or (imgui.SetNextWindowPos == nil) then return end
     local io = imgui.GetIO and imgui.GetIO() or nil
@@ -174,7 +175,9 @@ function state.DrawToast(editor, imgui, color)
     local w, h = d.x or d[1], d.y or d[2]
     if (w == nil) or (h == nil) then return end
     local alpha = math.max(0, math.min(1, f.remaining / 0.6, (f.total - f.remaining) / 0.15))
-    imgui.SetNextWindowPos({ w / 2, h * 0.42 }, 0, { 0.5, 0.5 })
+    local x, y = w / 2, h * 0.42
+    if (at ~= nil) and at.x and at.y and at.w and at.h then x, y = at.x + at.w / 2, at.y + at.h * 0.42 end
+    imgui.SetNextWindowPos({ x, y }, 0, { 0.5, 0.5 })
     if imgui.SetNextWindowBgAlpha then imgui.SetNextWindowBgAlpha(0.88 * alpha) end
     -- no title, no inputs (clicks go through), sized to the text, never saved or focused
     local flags = bit.bor(ImGuiWindowFlags_NoDecoration or 43, ImGuiWindowFlags_NoInputs or 786944,

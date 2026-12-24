@@ -37,6 +37,10 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- Set editor: one note at a time over the sets, the most pressing first (a problem, the tour, an import's checklist, Getting started, the job card, then Next: or On now); the next comes up when you finish or hide the one before. They used to stack, up to eight. "Undo last save" is beside "saved" at the top, and a draft says "draft" there. (untested in game)
+- Set editor: the job card (what MeebSwap does by itself on BST, PUP, COR, RNG, BRD, THF, SMN) never showed; now it does, once per job. (untested in game)
+- Set editor: its messages show over the editor's own window, not the middle of the game screen, and Confirm save + reload blinks as Save + reload does. (untested in game)
+- `/meeb` with a word it doesn't know says where MeebUI's commands are too (`/mui help`).
 - Chat lines in plain words with what to do: no ranged modes / no weapon modes say where in the editor to add them, a skipped or misplaced rule points to the Rules page and the fix, and a part that failed to load says to copy MeebSwap's common folder again. (untested)
 - `/meeb import`: a set named after a spell, ability or weapon skill with a typo or other spelling (`Eviceration`, `Ragin Axe`, `HealingBreath`, `Chant Du Cygne`) gets the game's name (`Evisceration`, `Raging Axe`, `Healing Breath`...), so it is worn; only when one game name is that close, never a name MeebSwap itself uses. Listed in the draft's notes. (untested)
 - Set editor, Getting started on the example file: "Coming from GearSwap? Import my GearSwap file" under its first step. (untested)

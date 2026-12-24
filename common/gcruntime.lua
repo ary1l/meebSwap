@@ -447,7 +447,7 @@ do
             end
             local known, bad = gcinclude.MeebArgs(args) -- /meeb edit, /mb edit -> gcedit; /mbu -> gce
             if not known then
-                gcinclude.Err('/meeb ' .. tostring(bad) .. ': no such command. /meeb help lists them.')
+                gcinclude.Err('/meeb ' .. tostring(bad) .. ': no such command. /meeb help lists them (MeebUI\'s are /mui help).')
                 return
             end
             if not gcinclude.CommandList:contains(args[1]) then return end

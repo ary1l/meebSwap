@@ -1469,6 +1469,7 @@ local function draw_save_review()
         imgui.CloseCurrentPopup()
         save()
     end
+    ctx.guide.Mark('save') -- blinks as Save + reload does (dev 12-23)
     imgui.SameLine()
     if imgui.Button('Keep editing') then imgui.CloseCurrentPopup() end
     imgui.EndPopup()
@@ -2715,7 +2716,8 @@ local function start_right(label) -- a small button at the line's right end
     end
 end
 -- Draws the list when it is on; true when drawn (the example line is then its first step).
-ctx.draw_start = function()
+-- quiet: only whether it is on, nothing drawn.
+ctx.draw_start = function(quiet)
     local doc, p = editorState.document, editorState.preferences
     if doc.inactive or (p == nil) or (p.start == 'off') then return false end
     -- hidden or finished before (a game restart forgets the session): kept on disk per character and file
@@ -2754,6 +2756,7 @@ ctx.draw_start = function()
         feedback('Getting started: all ' .. #steps .. ' steps done.')
         return false
     end
+    if quiet then return true end
     imgui.PushStyleColor(ImGuiCol_ChildBg, palette.selBg)
     imgui.BeginChild('##gcedit_start', { 0, 0 },
         (ImGuiChildFlags_AutoResizeY or 32) + (ImGuiChildFlags_AlwaysUseWindowPadding or 2),
@@ -2828,7 +2831,15 @@ end
 
 local function body()
     editorPreferences.TickFeedback(editorState, imgui.GetIO().DeltaTime or 0)
-    pcall(editorPreferences.DrawToast, editorState, imgui, palette.ok)
+    do -- the last message, over the editor's own window (dev 12-23: it showed on the game screen)
+        local at = nil
+        if (imgui.GetWindowPos ~= nil) and (imgui.GetWindowSize ~= nil) then
+            local x, y = xy(imgui.GetWindowPos())
+            local w, h = xy(imgui.GetWindowSize())
+            at = { x = x, y = y, w = w, h = h }
+        end
+        pcall(editorPreferences.DrawToast, editorState, imgui, palette.ok, at)
+    end
     if ctx.undo ~= nil then
         ctx.undo.Tick()
         -- Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too) in the editor, not while typing in a box
@@ -2874,8 +2885,50 @@ local function body()
         imgui.PopStyleColor(2)
         if imgui.IsItemHovered() then set_tip(n .. ' unsaved change' .. ((n == 1) and '' or 's') .. ': show the '
             .. unsaved_set_count() .. ' sets with them.') end
+    elseif editorState.document.sourcePath ~= nil then -- a draft isn't your file yet: what Save does with it on its hover
+        pill('draft', palette.blue, palette.chipBg)
+        if imgui.IsItemHovered() then
+            editorState.ui.draftLine = editorState.ui.draftLine
+                or (
+                    string.format(
+                        'Draft (%s). To fill lists the gaps.\nSave writes it as %s%s%s.',
+                        string.match(editorState.document.sourcePath, '[^\\/]+$'),
+                        editorState.document.file,
+                        (read_file(editorState.document.path) ~= nil) and ' (the old one is kept as a .gcedit.bak)' or '',
+                        editorState.document.inactive and ': change to its job to use it' or ' and loads it'
+                    )
+                )
+            set_tip(editorState.ui.draftLine)
+        end
     else
         pill('saved', palette.ok, palette.okBg)
+        -- Undo last save: for 10 minutes after a save, while nothing new is unsaved (dev 12-22)
+        local ls = GcEditLastSave
+        if (ls ~= nil) and (fileWriter.FileKey(ls.path) == fileWriter.FileKey(editorState.document.path or ''))
+            and ((os.time() - (ls.at or 0)) < 600) and (dirty_count() == 0) and not editorState.ui.saving then
+            imgui.SameLine(0, 8)
+            if imgui.SmallButton('Undo last save##gcundo_save') then imgui.OpenPopup('##gcundo_save_ask') end
+            if imgui.IsItemHovered() then
+                set_tip('Saved at ' .. os.date('%H:%M', ls.at) .. '. Puts ' .. tostring(editorState.document.file)
+                    .. ' back as it was before that save (the backup it made), and reloads it. The file as it is now is kept as a backup too.')
+            end
+            if imgui.BeginPopup('##gcundo_save_ask') then
+                imgui.TextUnformatted('Put ' .. tostring(editorState.document.file) .. ' back as it was before '
+                    .. os.date('%H:%M', ls.at) .. '?')
+                if imgui.Button('Yes, undo the save##gcundo_yes') then
+                    local text = read_file(ls.backup)
+                    if text == nil then
+                        feedback('The backup from that save is gone: MeebSwap settings > Backups has the others.')
+                    elseif ctx.restore_backup({ text = text, when = os.date('%H:%M', ls.at) }) then
+                        GcEditLastSave = nil
+                    end
+                    imgui.CloseCurrentPopup()
+                end
+                imgui.SameLine()
+                if imgui.Button('No##gcundo_no') then imgui.CloseCurrentPopup() end
+                imgui.EndPopup()
+            end
+        end
     end
     if editorState.document.inactive then -- another job's file: a tag here, what it means on its hover
         imgui.SameLine(0, 8)
@@ -3079,65 +3132,53 @@ local function body()
         imgui.SameLine()
         if imgui.SmallButton('Keep editing##gcedit_cf') then editorState.ui.confirm = nil end
     end
-    if editorState.document.sourcePath ~= nil then
-        editorState.ui.draftLine = editorState.ui.draftLine
-            or (
-                string.format(
-                    'Draft (%s). To fill lists the gaps.\nSave writes it as %s%s%s.',
-                    string.match(editorState.document.sourcePath, '[^\\/]+$'),
-                    editorState.document.file,
-                    (read_file(editorState.document.path) ~= nil) and ' (the old one is kept as a .gcedit.bak)' or '',
-                    editorState.document.inactive and ': change to its job to use it' or ' and loads it'
-                )
-            )
-        imgui.PushTextWrapPos(0)
-        imgui.TextColored(palette.blue, editorState.ui.draftLine)
-        imgui.PopTextWrapPos()
-    end
-    local starting = ctx.draw_start() -- Getting started: the example line below is then its first step
-    do -- Next: one plain step, and a pulse on where to click (gceditguide)
-        local sel = editorState.selection
-        local open = (sel.setName ~= nil) and editorState.document.model.byName[sel.setName] or nil
-        local okG = pcall(ctx.guide.Compute, open, sel.rules and (ctx.rules ~= nil), dirty_count(), fill_list().n,
-            starting, sel.slot, sel.tab)
-        if okG then ctx.guide.Draw() end
-        -- Undo last save: for 10 minutes after a save, while nothing new is unsaved (dev 12-22)
-        local ls = GcEditLastSave
-        if (ls ~= nil) and (fileWriter.FileKey(ls.path) == fileWriter.FileKey(editorState.document.path or ''))
-            and ((os.time() - (ls.at or 0)) < 600) and (dirty_count() == 0) and not editorState.ui.saving then
-            imgui.TextColored(palette.dim, 'Saved at ' .. os.date('%H:%M', ls.at) .. '.')
-            imgui.SameLine()
-            if imgui.SmallButton('Undo last save##gcundo_save') then imgui.OpenPopup('##gcundo_save_ask') end
-            if imgui.IsItemHovered() then
-                set_tip('Puts ' .. tostring(editorState.document.file) .. ' back as it was before that save (the '
-                    .. 'backup it made), and reloads it. The file as it is now is kept as a backup too.')
-            end
-            if imgui.BeginPopup('##gcundo_save_ask') then
-                imgui.TextUnformatted('Put ' .. tostring(editorState.document.file) .. ' back as it was before '
-                    .. os.date('%H:%M', ls.at) .. '?')
-                if imgui.Button('Yes, undo the save##gcundo_yes') then
-                    local text = read_file(ls.backup)
-                    if text == nil then
-                        feedback('The backup from that save is gone: MeebSwap settings > Backups has the others.')
-                    elseif ctx.restore_backup({ text = text, when = os.date('%H:%M', ls.at) }) then
-                        GcEditLastSave = nil
-                    end
-                    imgui.CloseCurrentPopup()
-                end
-                imgui.SameLine()
-                if imgui.Button('No##gcundo_no') then imgui.CloseCurrentPopup() end
-                imgui.EndPopup()
-            end
+    -- One note at a time over the sets, the most pressing first (dev 12-24: up to eight stacked): what went wrong, the
+    -- tour, an import's checklist, Getting started, the job card, the example line, else Next (or, with nothing pressing,
+    -- On now). Each comes up when the one before it is done or hidden. The pulse on where to click stays either way.
+    local noted = false
+    if editorState.ui.notice ~= nil then
+        if (editorState.ui.noticeText ~= editorState.ui.notice) then
+            editorState.ui.noticeText, editorState.ui.noticeAt = editorState.ui.notice, os.clock()
         end
-        if not editorState.document.inactive then pcall(ctx.guide.DrawJobCard, editorState.profile.job) end
-        pcall(ctx.guide.DrawImport, editorState.document, function(n) go_to(n) end,
-            function(n) return editorState.document.model.byName[n] ~= nil end, editorState.preferences)
-        if not ctx.guide.IsOff() and not editorState.document.inactive then -- the sets your last action put on
-            pcall(ctx.guide.DrawOnNow, editorState.profile.job, function(n) go_to(n) end,
-                function(n) return editorState.document.model.byName[n] ~= nil end)
+        if editorState.ui.noticeBad or editorState.ui.diskChanged or editorState.ui.saving
+            or ((os.clock() - (editorState.ui.noticeAt or 0)) < 20) then
+            noted = true
+        else -- (one that only informs goes after 20 seconds)
+            editorState.ui.notice = nil
+        end
+    else
+        editorState.ui.noticeText = nil
+    end
+    local starting = ctx.draw_start(true) -- (not drawn yet: is it on)
+    do
+        local doc, sel, guide = editorState.document, editorState.selection, ctx.guide
+        local open = (sel.setName ~= nil) and doc.model.byName[sel.setName] or nil
+        local function has(n) return doc.model.byName[n] ~= nil end
+        local function go(n) go_to(n) end
+        local function draw(f, ...) -- true: it drew its note
+            local ok, drew = pcall(f, ...)
+            return ok and (drew == true)
+        end
+        -- (a draft is not in use until Save, edited or not)
+        local unsaved = math.max(dirty_count(), ((doc.sourcePath ~= nil) and not starting) and 1 or 0)
+        local okG = pcall(guide.Compute, open, sel.rules and (ctx.rules ~= nil), unsaved, fill_list().n, starting,
+            sel.slot, sel.tab)
+        if (not noted) and okG and (guide.touring ~= nil) then
+            guide.Draw()
+            noted = true
+        end
+        noted = noted or draw(guide.DrawImport, doc, go, has, editorState.preferences)
+        if (not noted) and starting then noted = ctx.draw_start() end
+        if (not noted) and not doc.inactive then -- (the cards go by the job's letters, profile.job is its number)
+            noted = draw(guide.DrawJobCard, gearEngine.JobName(editorState.profile.job))
+        end
+        if (not noted) and not (doc.example and not doc.inactive) and okG then
+            local onNow = guide.idle and not doc.inactive and not guide.IsOff()
+                and draw(guide.DrawOnNow, editorState.profile.job, go, has)
+            if not onNow then guide.Draw() end
         end
     end
-    if editorState.document.example and not editorState.document.inactive and not starting then -- /meeb build: live job
+    if editorState.document.example and not editorState.document.inactive and not noted then -- /meeb build: live job
         imgui.TextColored(
             palette.blue,
             'This is the '

@@ -32,6 +32,7 @@ return function(o)
             .. '(top right) puts your changes to use.' },
     }
     local tour = nil -- nil: not read yet; false: done; a number: the step shown
+    local forced = false -- the Editor menu's Quick tour: shown on any file
     local function tour_file()
         local d = o.char_dir()
         return (d ~= nil) and (d .. 'gcedit-tour-done.txt') or nil
@@ -48,14 +49,13 @@ return function(o)
         end
         return tour
     end
-    local forced = false -- the Editor menu's Quick tour: shown on any file
     function M.TourAgain() tour, forced = 1, true end
 
     -- the step for now. set: the open set (nil: none); rules: the Rules page is open; unsaved: edits not saved;
     -- fill: slots To fill lists; starting: Getting started is shown
     -- slot / tab: the slot picked and the right pane's tab
     function M.Compute(set, rules, unsaved, fill, starting, slot, tab)
-        M.target, M.text, M.touring = nil, nil, nil
+        M.target, M.text, M.touring, M.idle = nil, nil, nil, nil
         if ((o.state() or {}).ui or {}).saving then return end
         -- the tour: on a new job file (Getting started shown) the first time, or when asked for
         local t = tour_step()
@@ -86,9 +86,11 @@ return function(o)
             M.target, M.text = 'slots', 'This set is empty: click a slot square to pick its gear from your bags, or '
                 .. 'More > Use worn to copy what you are wearing now.'
         elseif (fill or 0) > 0 then
+            M.idle = true -- nothing pressing: On now can take the line
             M.target, M.text = (tab == 'fill') and nil or 'filltab', fill .. ' slot' .. ((fill == 1) and '' or 's')
                 .. ' still need gear: the To fill tab on the right lists them, one click each.'
         else
+            M.idle = true
             M.target, M.text = 'sets', 'Click another set on the left, or a slot here to change its gear. "What goes '
                 .. 'on" on the right shows when this set is worn.'
         end
@@ -137,6 +139,7 @@ return function(o)
     -- On now: the sets the last recorded action put on (gcaction's GcRecords, the newest for this job), in order,
     -- each a button to it when the file has that set. job: the editor's job id; go: go_to(name); has: name -> set
     local onNow = { seq = nil, names = nil, what = nil, at = nil }
+    -- (true: drawn; so for the job card and the import list)
     function M.DrawOnNow(job, go, has)
         if (GcRecords == nil) or (GcRecords.byKey == nil) then return end
         if onNow.seq ~= GcRecords.n then
@@ -182,6 +185,7 @@ return function(o)
                 imgui.TextColored(palette.dim, n)
             end
         end
+        return true
     end
 
     -- Job card (dev 12-22): the first time the editor shows a job for this character, what MeebSwap does by itself
@@ -226,7 +230,7 @@ return function(o)
             local f = cards_file()
             if f ~= nil then pcall(o.write, f, cards) end
         end
-        imgui.Separator()
+        return true
     end
 
     -- After an import (/meeb import, Find my GearSwap files): its notes (the draft's header lines) as a checklist,
@@ -273,6 +277,7 @@ return function(o)
             end
         end
         imgui.Unindent(12)
+        return true
     end
 
     -- the Editor menu: tips back on
