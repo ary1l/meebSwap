@@ -245,6 +245,7 @@ local function finish()
     if (r.askedDrop or 0) > 0 then
         parts[#parts + 1] = 'Dropped ' .. (r.dropped or 0) .. ' of ' .. r.askedDrop .. ((r.askedDrop == 1) and ' item' or ' items')
     end
+    if #(r.trimmed or {}) > 0 then parts[#parts + 1] = 'Put away past Packer\'s counts: ' .. table.concat(r.trimmed, ', ') end
     local t = table.concat(parts, '; ')
     if #r.failed > 0 then t = t .. '. Not done: ' .. table.concat(r.failed, '; ') end
     if r.cancelled then t = t .. ' (stopped)' end
@@ -253,6 +254,8 @@ local function finish()
     if releaseAfter and (inc ~= nil) then unlock_kept() end
     if M.OnChange ~= nil then pcall(M.OnChange) end
 end
+
+local trim_send, trim_landed -- below: Packer extras put away (M.Trim)
 
 local function fail(leg, why)
     if report ~= nil then report.failed[#report.failed + 1] = leg.name .. ': ' .. why end
@@ -279,7 +282,7 @@ pump = function()
     if active ~= nil then
         local leg = active
         if landed(leg) then
-            done(leg, now)
+            if leg.trim then trim_landed(leg, now) else done(leg, now) end
         elseif now > leg.deadline then
             active, nextAt = nil, now + MOVE_GAP
             leg.tries = (leg.tries or 1)
@@ -310,9 +313,10 @@ pump = function()
     -- sent before and timed out: it may have landed late. Then it's done, not sent twice.
     if leg.retry and (leg.fromN ~= nil) and landed(leg) then
         active = leg
-        done(leg, now)
+        if leg.trim then trim_landed(leg, now) else done(leg, now) end
         return
     end
+    if leg.trim then trim_send(leg, now); return end
     -- checks at send time: the bags can have changed since it was queued
     local it, index = find(leg.from, leg.index, leg.id, leg.extra)
     if it == nil then fail(leg, 'no longer in ' .. M.BAG_NAMES[leg.from]); return end
@@ -402,6 +406,80 @@ function M.Move(pieces, to, opts)
     report.asked = report.asked + queued
     start_pump(queued)
     return queued, skipped
+end
+
+-- == Packer extras: Inventory down to a count, worked out again before each move ==
+-- One leg per item, sent again and again: each time it reads Inventory as it is now (another addon may have merged
+-- stacks since: dev 12-24, LootWhore restacked Grape Daifuku and three planned moves found their stack gone), moves
+-- the smallest stack whole when it is not more than what's over, else part of it (0x029's ItemNum is the quantity to
+-- move: atom0s XiPackets GP_CLI_COMMAND_ITEM_MOVE), and stops once Inventory holds the count. Never fewer.
+trim_send = function(leg, now)
+    local inv = inventory()
+    local stacks, total = {}, 0
+    for i = 1, (gData.GetContainerMax(0) or 0) do
+        local it = inv:GetContainerItem(0, i)
+        if (it ~= nil) and (it.Id == leg.id) and ((it.Count or 0) > 0) and ((it.Flags or 0) == 0) then
+            stacks[#stacks + 1] = { i = i, n = it.Count }
+            total = total + it.Count
+        end
+    end
+    local over = total - leg.keep
+    if over <= 0 then -- at the count: done
+        if (report ~= nil) and ((leg.put or 0) > 0) then
+            local where = {}
+            for b in pairs(leg.into or {}) do where[#where + 1] = M.BAG_NAMES[b] end
+            table.sort(where)
+            report.trimmed = report.trimmed or {}
+            report.trimmed[#report.trimmed + 1] = leg.name .. ' ' .. leg.put .. ' to ' .. table.concat(where, ' and ')
+                .. ' (' .. leg.keep .. ' kept)'
+        end
+        nextAt = now + MOVE_GAP
+        return
+    end
+    local to = nil
+    for _, b in ipairs(leg.bags) do if M.Available(b) and (M.Free(b) >= 1) then to = b; break end end
+    if to == nil then
+        local names = {}
+        for _, b in ipairs(leg.bags) do names[#names + 1] = M.BAG_NAMES[b] end
+        fail(leg, total .. ' kept, ' .. over .. ' past the count: no room in ' .. table.concat(names, ', '))
+        return
+    end
+    table.sort(stacks, function(a, b) return a.n < b.n end)
+    local pick, n = nil, nil
+    -- the smallest stacks go first, whole (the big ones stay: fewer Inventory slots); the last, part of one
+    if stacks[1].n <= over then pick, n = stacks[1], stacks[1].n else pick, n = stacks[1], over end
+    leg.from, leg.to, leg.index, leg.extra = 0, to, pick.i, nil
+    leg.fromN, leg.toN = total, count_of(to, leg.id, nil)
+    leg.deadline = now + LEG_WAIT
+    send_packet(0, to, pick.i, n)
+    active = leg
+end
+trim_landed = function(leg, now)
+    leg.put = (leg.put or 0) + math.max(0, leg.fromN - count_of(0, leg.id, nil))
+    leg.into = leg.into or {}
+    leg.into[leg.to] = true
+    active, nextAt = nil, now + MOVE_GAP
+    leg.tries, leg.retry, leg.fromN = nil, nil, nil
+    table.insert(legs, 1, leg) -- again: what's over now
+end
+
+-- items: { { id, name, keep } } (keep: Packer's count); bags: where the extras go, the first with room. A stack that
+-- is part of a bazaar or worn isn't counted or moved. Returns how many items were queued.
+function M.Trim(items, bags, opts)
+    local fresh = (report == nil)
+    report = report or { asked = 0, moved = 0, failed = {} }
+    if fresh then report.quiet = (opts ~= nil) and (opts.quiet == true) or nil end
+    local n = 0
+    for _, t in ipairs(items) do
+        if (tonumber(t.keep) ~= nil) and (t.keep >= 0) and (t.id ~= nil) then
+            legs[#legs + 1] = { trim = true, piece = {}, id = t.id, name = t.name, keep = t.keep, bags = bags,
+                last = true }
+            n = n + 1
+        end
+    end
+    report.trimAsked = (report.trimAsked or 0) + n
+    start_pump(n)
+    return n
 end
 
 -- Drop (throw away) items from Inventory, paced with the moves. pieces: { { index, id, name, extra?, count? } }

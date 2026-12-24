@@ -343,6 +343,13 @@ gcmove = {
     end,
     STUCK = { [5] = 'equipped', [19] = 'an equipped linkshell', [25] = 'in your bazaar' }, -- (as common\gcmove.lua)
     Release = function() E.Send({ t = 'release' }) end,
+    -- Trim: Inventory down to Packer's counts, done by the game (it reads Inventory again before each move)
+    Trim = function(items, bags)
+        local out = {}
+        for _, t in ipairs(items) do out[#out + 1] = { id = t.id, k = t.keep, n = t.name } end
+        E.Send({ t = 'trim', items = out, bags = bags })
+        return #out
+    end,
 }
 function gcmove.EquipTarget(need)
     for _, b in ipairs(gcmove.WARDROBES) do

@@ -260,6 +260,9 @@ do
             GearBags = T{ 'Wardrobe', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5', 'Wardrobe 6',
                 'Wardrobe 7', 'Wardrobe 8', 'Inventory' },
             PutAwayBags = T{ 'Satchel', 'Sack', 'Case', 'Safe', 'Safe 2' }, -- Locker / Storage: add them if you want
+            -- Get gear also puts supplies past their Packer count away (into PutAwayBags), so Inventory holds exactly
+            -- the count: items with a number only, never 'all', unlisted items or gear (gcmove.Trim). false: never
+            PutAwayExtras = true,
             -- Pack never stores these on a slip (item names, any capitals), on any job; /meeb edit's Bags tab, Unused
             -- gear: right-click a piece, Never pack. Set it for one character (char.lua) or every one (shared)
             PackExclude = T{},

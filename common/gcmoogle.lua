@@ -92,7 +92,7 @@ local function order_of(item, supply)
     end
     local o = { name = string.lower(item.Name), augs = {}, supply = supply }
     local q = item.Quantity
-    if q == 'all' then o.qty = -1 elseif type(q) == 'number' then o.qty = math.floor(q) else o.qty = 1 end
+    if q == 'all' then o.qty = -1 elseif type(q) == 'number' then o.qty, o.numbered = math.floor(q), true else o.qty = 1 end
     if type(item.AugPath) == 'string' then o.path = string.upper(item.AugPath) end
     if type(item.AugRank) == 'number' then o.rank = item.AugRank end
     if type(item.AugTrial) == 'number' then o.trial = item.AugTrial end
@@ -115,7 +115,7 @@ local function integrate(base, orders)
         for _, v in ipairs(base) do
             if same(o, v) then
                 if (o.qty == -1) or (v.qty == -1) then v.qty = -1 elseif o.qty > v.qty then v.qty = o.qty end
-                v.supply = v.supply or o.supply
+                v.supply, v.numbered = v.supply or o.supply, v.numbered or o.numbered
                 found = true
             end
         end
@@ -602,6 +602,33 @@ function M.New(g, orders)
             if run.supplies ~= nil then g.say(run.label .. ': supplies to Inventory: ' .. table.concat(run.supplies, ', ') .. '.') end
             run.supplies = nil
             run.moved = (run.moved or 0) + queue_moves(moves)
+            -- then Inventory down to Packer's counts (a number only, never 'all', never gear), the extras into
+            -- PutAwayBags: queued after the supplies that come in, and worked out again before each move (gcmove.Trim),
+            -- so what came in is counted and nothing goes back and forth. PutAwayExtras = false: not done.
+            if (g.trim ~= nil) and ((g.putExtras == nil) or g.putExtras()) then
+                local trims, seen, items = {}, {}, g.scan()
+                for _, o in ipairs(run.orders) do
+                    if o.supply and o.numbered and (type(o.qty) == 'number') and (o.qty >= 0) and not seen[o.name] then
+                        seen[o.name] = true
+                        local id, n = nil, 0 -- Inventory's now, plus what this run brings in
+                        for _, c in ipairs(items) do
+                            if (not c.gear) and (c.lname == o.name) and (c.bag == 0) and (c.flags == 0) then
+                                id, n = c.id, n + c.count
+                            end
+                        end
+                        for _, m in ipairs(moves) do
+                            if (m[2] == 0) and (m[1].lname == o.name) then id, n = m[1].id, n + m[1].count end
+                        end
+                        if (id ~= nil) and (n > o.qty) then
+                            trims[#trims + 1] = { id = id, name = g.nameOf(id), keep = o.qty }
+                        end
+                    end
+                end
+                if #trims > 0 then
+                    g.trim(trims, run.putBags or M.STORE_BAGS)
+                    run.moved = (run.moved or 0) + #trims -- (the end line says the bag moves are done)
+                end
+            end
             run.st, run.at = 'moving', now
         elseif run.st == 'moving' then
             if not wait_moves(now) then next_step() end
@@ -1059,7 +1086,8 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
         packExclude = function() local st = engine.settings or {}; return st.PackExclude end,
         bagName = function(b) return gcmove.BAG_NAMES[b] or tostring(b) end,
-        move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter,
+        move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter, trim = gcmove.Trim,
+        putExtras = function() return (engine.settings or {}).PutAwayExtras ~= false end,
         hold = engine.MoogleHold }
     function g.scan()
         local inv, out = AshitaCore:GetMemoryManager():GetInventory(), {}

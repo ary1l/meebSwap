@@ -719,6 +719,20 @@ local function handle(m)
         gcmove.Cancel()
     elseif m.t == 'release' and (gcmove ~= nil) then
         gcmove.Release()
+    elseif m.t == 'trim' and (gcmove ~= nil) and (gcmove.Trim ~= nil) and (type(m.items) == 'table')
+        and (type(m.bags) == 'table') then
+        -- the app's Put the extras in: Inventory down to Packer's counts (gcmove reads Inventory again for each move)
+        local items, bags = {}, {}
+        for _, t in ipairs(m.items) do
+            local id, keep = tonumber(t.id), tonumber(t.k)
+            local r = (id ~= nil) and AshitaCore:GetResourceManager():GetItemById(id) or nil
+            if (r ~= nil) and (keep ~= nil) and (keep >= 0) then items[#items + 1] = { id = id, keep = keep, name = r.Name[1] } end
+        end
+        for _, b in ipairs(m.bags) do
+            b = tonumber(b)
+            for _, sb in ipairs(gcmove.STORE_BAGS) do if b == sb then bags[#bags + 1] = b end end -- storage bags only
+        end
+        if (#items > 0) and (#bags > 0) then gcmove.Trim(items, bags) end
     elseif m.t == 'move' and (gcmove ~= nil) and (type(m.pieces) == 'table') and (tonumber(m.to) ~= nil) then
         local pieces = {}
         for _, p in ipairs(m.pieces) do

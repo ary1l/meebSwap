@@ -1673,26 +1673,28 @@ ctx.packer_resolved = function(name)
     if (e == nil) or (e.n == 0) then return nil end
     return e.n, e.from
 end
--- Inventory's stacks past Get gear's Packer counts ('all' and items not in a
--- Packer list: none). Biggest stacks are kept; whole stacks move (a split stack would need the game's menu).
+-- Inventory's items past Get gear's Packer counts: { { id, name, total, keep, over } } (a number only: 'all' and items
+-- not in a Packer list: none; never gear). gcmove.Trim puts the extras away, exactly down to the count.
 ctx.packer_extras = function(rows)
     local by, order = {}, {}
     for _, r in ipairs(rows) do
-        if (gcmove.STUCK or {})[r.flags] == nil then
-            if by[r.lname] == nil then by[r.lname], order[#order + 1] = {}, r.lname end
-            table.insert(by[r.lname], r)
+        if (r.flags or 0) == 0 then
+            if by[r.lname] == nil then
+                local res = AshitaCore:GetResourceManager():GetItemById(r.id)
+                local gear = (res ~= nil) and ((res.Slots or 0) > 0) or false
+                by[r.lname] = { id = r.id, name = r.name, total = 0, gear = gear }
+                order[#order + 1] = r.lname
+            end
+            by[r.lname].total = by[r.lname].total + (r.count or 1)
         end
     end
     local out = {}
     for _, ln in ipairs(order) do
-        local list = by[ln]
-        local n = ctx.packer_resolved(list[1].name)
-        if (type(n) == 'number') and (#list > 1) then
-            table.sort(list, function(x, y) return x.count > y.count end)
-            local kept = 0
-            for _, r in ipairs(list) do
-                if kept < n then kept = kept + r.count else out[#out + 1] = r end
-            end
+        local e = by[ln]
+        local n = (not e.gear) and ctx.packer_resolved(e.name) or nil
+        if (type(n) == 'number') and (e.total > n) then
+            e.keep, e.over = n, e.total - n
+            out[#out + 1] = e
         end
     end
     return out
@@ -1910,10 +1912,36 @@ ctx.draw_all_bags = function()
         if #extras > 0 then
             imgui.Separator()
             local names = {}
-            for _, r in ipairs(extras) do names[#names + 1] = r.name .. ((r.count > 1) and (' x' .. r.count) or '') end
-            imgui.TextColored(palette.warn, 'Past Packer\'s counts: ' .. table.concat(names, ', '))
-            ctx.bag_buttons('Put the extras in:', extras, { what = 'Trimming to Packer', tip = 'Moves the extra stacks '
-                .. 'there, as many as fit; the biggest stacks stay in Inventory.' }, gcmove.STORE_BAGS, 'gcb_trim')
+            for _, e in ipairs(extras) do
+                names[#names + 1] = e.name .. ': keeps ' .. e.keep .. ', puts away ' .. e.over
+            end
+            imgui.PushTextWrapPos(0)
+            imgui.TextColored(palette.warn, 'Past Packer\'s counts: ' .. table.concat(names, '; ') .. '.')
+            imgui.PopTextWrapPos()
+            imgui.TextColored(palette.dim, 'Put the extras in:')
+            local any = false
+            for _, b in ipairs(gcmove.STORE_BAGS) do
+                if gcmove.Available(b) then
+                    local free = gcmove.Free(b)
+                    local label = gcmove.BAG_NAMES[b] .. ' (' .. free .. ' free)'
+                    imgui.SameLine()
+                    local room = ctx.xy(imgui.GetContentRegionAvail())
+                    if (room ~= nil) and (room < text_w(label) + 12) then imgui.NewLine() end
+                    if imgui.SmallButton(label .. '##gcb_trim' .. b) and (free > 0) and (gcmove.Trim ~= nil) then
+                        gcmove.OnChange = gcmove.OnChange or function() editorState.cache.bagsRev = (editorState.cache.bagsRev or 0) + 1 end
+                        gcmove.Trim(extras, { b })
+                        feedback('Putting the extras in ' .. gcmove.BAG_NAMES[b] .. ': Inventory keeps exactly Packer\'s '
+                            .. 'count (the chat says what moved).')
+                    end
+                    if imgui.IsItemHovered() then
+                        set_tip(free .. ' free in ' .. gcmove.BAG_NAMES[b] .. '. Inventory keeps exactly the count; the '
+                            .. 'rest goes here, part of a stack if needed. It reads Inventory again before each move, so '
+                            .. 'stacks another addon merges meanwhile are fine.')
+                    end
+                    any = true
+                end
+            end
+            if not any then imgui.SameLine(); imgui.TextColored(palette.warn, 'none in reach here') end
         end
     end
     imgui.Separator()
