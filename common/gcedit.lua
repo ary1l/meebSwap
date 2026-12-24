@@ -2851,6 +2851,7 @@ local function body()
         -- Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too) in the editor, not while typing in a box
         local io = imgui.GetIO()
         if (io ~= nil) and io.KeyCtrl and not io.WantTextInput and (ImGuiKey_Z ~= nil) and (ImGuiKey_Y ~= nil)
+            and (imgui.IsKeyPressed ~= nil) -- (an app older than 12-24 has none)
             and (imgui.IsWindowFocused == nil or imgui.IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows or 3)) then
             if imgui.IsKeyPressed(ImGuiKey_Z, false) and not io.KeyShift then
                 if ctx.undo.Undo() then feedback('Undid the last change (Ctrl+Y puts it back).') end

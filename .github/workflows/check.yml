@@ -20,6 +20,8 @@ jobs:
             luajit -b "$f" /dev/null || { echo "::error file=$f::does not compile"; fail=1; }
           done < <(git ls-files -z '*.lua')
           exit $fail
+      - name: The editor's imgui calls exist in the app
+        run: python3 companion/build/check_shim.py
   version:
     # GoomSwap and goomui share one version (gcinclude.Version = goomui.lua's addon.version): warns when this one is
     # not goomui's on its main (bump both together).

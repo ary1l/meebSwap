@@ -39,6 +39,7 @@
 - BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
 
 **Fixed**
+- App: the set editor no longer closes with an error when you hold Ctrl (Ctrl+Z / Ctrl+Y undo and redo there now) or pick a job under New job file, and Copy set as text copies. (untested in the app)
 - Set editor: one note at a time over the sets, the most pressing first (a problem, the tour, an import's checklist, Getting started, the job card, then Next: or On now); the next comes up when you finish or hide the one before. They used to stack, up to eight. "Undo last save" is beside "saved" at the top, and a draft says "draft" there. (untested in game)
 - Set editor: the job card (what MeebSwap does by itself on BST, PUP, COR, RNG, BRD, THF, SMN) never showed; now it does, once per job. (untested in game)
 - Set editor: its messages show over the editor's own window, not the middle of the game screen, and Confirm save + reload blinks as Save + reload does. (untested in game)

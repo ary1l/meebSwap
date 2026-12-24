@@ -80,6 +80,10 @@ return function(C, textures)
     function A.SetNextWindowPos(pos, cond, pivot) C.SetNextWindowPos(V2(pos), cond or 0, V2(pivot)) end
     function A.SetNextWindowSize(size, cond) C.SetNextWindowSize(V2(size), cond or 0) end
     function A.SetNextWindowSizeConstraints(min, max) C.SetNextWindowSizeConstraints(V2(min), V2(max), nil, nil) end
+    function A.SetNextWindowBgAlpha(a) C.SetNextWindowBgAlpha(a) end
+    function A.IsWindowFocused(flags) return C.IsWindowFocused(flags or 0) end
+    function A.IsWindowHovered(flags) return C.IsWindowHovered(flags or 0) end
+    function A.IsWindowAppearing() return C.IsWindowAppearing() end
     function A.SetNextWindowFocus() C.SetNextWindowFocus() end
     function A.GetWindowPos() return xy(C.GetWindowPos()) end
     function A.GetWindowSize() return xy(C.GetWindowSize()) end
@@ -110,6 +114,7 @@ return function(C, textures)
             end,
             AddCircleFilled = function(_, c, r, col, segments) dl:AddCircleFilled(V2(c), r, col, segments or 0) end,
             AddLine = function(_, a, b, col, thickness) dl:AddLine(V2(a), V2(b), col, thickness or 1) end,
+            AddText = function(_, a, col, t) dl:AddText_Vec2(V2(a), col, tostring(t), nil) end,
         }
         drawLists[key] = w
         return w
@@ -155,6 +160,7 @@ return function(C, textures)
     function A.PushItemWidth(w) C.PushItemWidth(w) end
     function A.SetKeyboardFocusHere(offset) C.SetKeyboardFocusHere(offset or 0) end
     function A.PopItemWidth() C.PopItemWidth() end
+    function A.SetNextItemWidth(w) C.SetNextItemWidth(w) end
 
     -- == style ==
     function A.PushStyleColor(idx, col)
@@ -223,18 +229,23 @@ return function(C, textures)
         end
         C.Image(ref, V2(size), V2(uv0, 0, 0), V2(uv1, 1, 1))
     end
+    function A.BeginCombo(label, preview, flags) return C.BeginCombo(label, tostring(preview or ''), flags or 0) end
+    function A.EndCombo() C.EndCombo() end
     function A.TreeNodeEx(label, flags) return C.TreeNodeEx_Str(label, flags or 0) end
     function A.SetNextItemOpen(open, cond) C.SetNextItemOpen(open == true, cond or 0) end
     function A.CollapsingHeader(label, flags) return C.CollapsingHeader_TreeNodeFlags(label, flags or 0) end
     function A.BeginDisabled(disabled) C.BeginDisabled(disabled ~= false) end
     function A.EndDisabled() C.EndDisabled() end
 
-    -- == items, mouse ==
+    -- == items, mouse, keys ==
     function A.IsItemHovered(flags) return C.IsItemHovered(flags or 0) end
     function A.IsItemClicked(button) return C.IsItemClicked(button or 0) end
     function A.IsItemActive() return C.IsItemActive() end
     function A.IsMouseDown(button) return C.IsMouseDown(button or 0) end
     function A.IsMouseDragging(button, threshold) return C.IsMouseDragging(button or 0, threshold or -1) end
+    -- (repeats: ImGui's own default, as Ashita's)
+    function A.IsKeyPressed(key, repeats) return C.IsKeyPressed(key, repeats ~= false) end
+    function A.SetClipboardText(t) C.SetClipboardText(tostring(t)) end
     function A.GetMousePos() return xy(C.GetMousePos()) end
     function A.GetItemRectMin() return xy(C.GetItemRectMin()) end
     function A.GetItemRectMax() return xy(C.GetItemRectMax()) end
