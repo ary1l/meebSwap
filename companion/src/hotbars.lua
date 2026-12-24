@@ -537,8 +537,10 @@ local function swap(b, from, to) -- two slots of the chosen layer (what each sho
 end
 
 -- the palette shown on bar b for the job picked (MeebUI's js.pal at first; picked on its card after that)
+-- its key goes by the main job, as palettes do: BRD/DNC and BRD show the same one
+local function pal_key(b) return main_of(st.ctx) .. '|' .. tostring(b.id) end
 local function pal_for(b)
-    local key = main_of(st.ctx) .. '|' .. tostring(b.id)
+    local key = pal_key(b)
     local p = st.palOf[key]
     if p == nil then
         local js = st.S and job_read(st.S, b, st.ctx)
@@ -1290,7 +1292,7 @@ end
 -- a bar's palette: copy it, rename it, delete it (in the bar's ID scope: one popup a bar)
 function HB.pal_menu(P, b)
     if not C.BeginPopup('##hbpalmenu', 0) then return end
-    local p, key = pal_for(b), main_of(st.ctx) .. '|' .. tostring(b.id)
+    local p, key = pal_for(b), pal_key(b)
     local function with_js(fn)
         edit(function(S)
             for _, x in ipairs(S.bars) do
@@ -1660,9 +1662,10 @@ function HB.Draw(P)
                 or string.format('%d x %d', b.rows or 1, b.cols or 10)))
             local js = job_read(S, b, st.ctx)
             local pals = {}
-            for i, pp in ipairs((js and js.pals) or { { name = 'Base' } }) do pals[i] = { i, tostring(pp.name or i) } end
-            local key = st.ctx .. '|' .. tostring(b.id)
-            if pal_for(b) > #pals then st.palOf[key] = 1 end
+            for i, pp in ipairs((js and js.pals) or {}) do pals[i] = { i, tostring(pp.name or i) } end
+            if #pals == 0 then pals[1] = { 1, 'Base' } end
+            local key = pal_key(b)
+            if pals[pal_for(b)] == nil then st.palOf[key] = 1 end -- (deleted in game, or an undone copy)
             C.SameLine(0, 16)
             C.TextUnformatted('Palette')
             C.SameLine(0, 6)

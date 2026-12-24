@@ -4,6 +4,7 @@
 - Pack and Get gear say what they're doing as they go: how many pieces go onto which slips, what stays out and why (its slip isn't with you, it's worn, or its augments can't go on a slip), each slip as it's stored or emptied (a few names, then "+3 more"), and the total at the end.
 - **/meeb pack out** lists every piece Pack leaves out and why, with where its slip is (for example in your Storage, out of reach here). The Pack window in the editor shows the same list, and the chat line points to it.
 - Get gear says which pieces stay in Inventory and why (no Wardrobe room left, or no set asks for that copy), instead of moving fewer than it took off the slips without a word.
+- App > Hotbars: picking another palette works again when a subjob is in the Job box (BRD/DNC). It stayed on the same one, so Delete could remove the wrong palette.
 
 ## MeebSwap 0.99.21
 
