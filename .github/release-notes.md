@@ -7,7 +7,7 @@
 - Set editor: drag the line between the set list and the gear grid to make the list wider (up to 600 pixels) or narrower. The grid keeps its four cards, so the room comes from the right side. It's kept for next time, and a double-click on the line goes back to the usual width. A Weapon_ set no longer shows its /wm command twice on its row.
 - Set list rows no longer get cut off. A row that doesn't fit puts its notes (/wm, "no dual wield", the counts) on a second line under the name, and a very long set name wraps. Clicking or dragging works on the whole row.
 - App > Hotbars: picking another palette works again when a subjob is in the Job box (BRD/DNC). It stayed on the same one, so Delete could remove the wrong palette.
-- App > Hotbars: New, Copy, Rename and Delete sit beside the palette list. Delete names the palette and how many slots it holds, and a deleted one can be put back later (**Deleted**), here or in game. Each bar says what switches by itself with your subjob and what doesn't.
+- App > Hotbars: New, Copy, Rename and Delete sit beside the palette list. Delete names the palette and how many slots it holds, and a deleted one can be put back later (**Deleted**), here or in game. Each bar says, with your own actions, what goes away and what stays when you change subjob, and right-click > **Show only on** puts an action on one subjob only.
 
 ## MeebSwap 0.99.21
 

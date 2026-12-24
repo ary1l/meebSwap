@@ -69,11 +69,12 @@ for sk, spans in pairs({ [1] = '1-15,228,230-231', [2] = '16-31,224,232', [3] = 
         for id = tonumber(a), tonumber(b ~= '' and b or a) do WS_SKILL[id] = sk end
     end
 end
-local LAYERS = { { 'job', 'Main job' }, { 'sub', 'Sub job' }, { 'pal', 'Palette' }, { 'all', 'All jobs' } }
-local FROM = { pal = 'this palette', sub = 'the sub job (every palette)', job = 'the main job (every subjob and palette)',
-    all = 'all jobs' }
+local LAYERS = { 'job', 'sub', 'pal', 'all' }
+local st -- (below)
+-- where an action shows, in MeebUI's words (hbpalops.lua where); b: names that bar's palette
+local from_word
 
-local st = {
+st = {
     open = false,
     path = nil, text = nil, S = nil, readAt = -10, err = nil,
     barId = nil, ctx = nil, pal = 1, layer = 'job', -- Main job by default; palettes are extras
@@ -551,6 +552,11 @@ local function pal_for(b)
     end
     return p
 end
+from_word = function(layer, b)
+    local js = b and st.S and job_read(st.S, b, st.ctx)
+    local p = js and (type(js.pals) == 'table') and js.pals[pal_for(b)]
+    return ops.where(layer, main_of(st.ctx), has_sub(st.ctx) and st.ctx or nil, p and p.name)
+end
 -- slot `from` of bar fb and slot `to` of bar tb swap (the chosen layer, each bar's palette): a move when one is empty
 local function swap2(fb, from, tb, to)
     edit(function(S)
@@ -984,13 +990,38 @@ local function draw_slot(P, dl, b, n, hint)
         else
             C.TextUnformatted(tostring(bd.name or '?'))
             C.Separator()
-            if C.Selectable_Bool('Clear (from ' .. FROM[where] .. ')', false, 0, V(0, 0)) then clear(b, n, where) end
+            if C.Selectable_Bool('Clear (' .. from_word(where, b) .. ')', false, 0, V(0, 0)) then clear(b, n, where) end
+            local sub = has_sub(st.ctx) and st.ctx or nil
+            local moves = ops.moves(S, b, main_of(st.ctx), sub, st.pal, n, where)
+            local go = nil
+            for i, m in ipairs(moves) do
+                if (m[1] == 'job') and C.Selectable_Bool(m[3] .. '##hbmv' .. i, false, 0, V(0, 0)) then go = m end
+            end
+            if (#moves > 0) and C.BeginMenu('Show only on##hbmv', true) then
+                for i, m in ipairs(moves) do
+                    if (m[1] == 'sub') and C.Selectable_Bool(m[3] .. '##hbmv' .. i, false, 0, V(0, 0)) then go = m end
+                end
+                C.EndMenu()
+            end
+            if go ~= nil then
+                local pal = st.pal
+                edit(function(S2)
+                    for _, x in ipairs(S2.bars) do
+                        if (x.id == b.id) and (ops.shows(S2, x.id, main_of(st.ctx), sub, pal, n) ~= nil) then
+                            return ops.move(S2, x, main_of(st.ctx), sub, pal, n, where, go)
+                        end
+                    end
+                    return false
+                end)
+                if (ed ~= nil) and (ed.barId == b.id) and (ed.n == n) then ed_load(b, n) end
+                C.CloseCurrentPopup()
+            end
         end
         C.EndPopup()
     end
     if hov and (bd ~= nil) and not C.IsMouseDragging(0, -1) then
-        tip_entry(tostring(bd.name or '?'), bd.lines, 'From ' .. FROM[where] .. ((v.macro ~= nil) and
-            ' (a shared macro)' or '') .. (mine and '' or ': under it, the chosen layer is empty here'))
+        tip_entry(tostring(bd.name or '?'), bd.lines, 'Shows on: ' .. from_word(where, b) .. ((v.macro ~= nil) and
+            ' (a shared macro)' or '') .. (mine and '' or '. Dimmed: it isn\'t one of those Put on has picked'))
     end
 end
 
@@ -1076,7 +1107,7 @@ local function draw_editor(P, b)
     local n = ed.n
     C.TextUnformatted('Slot ' .. n .. ((slot_key(b, n) ~= '') and (' (' .. key_label(b, n) .. ')') or ''))
     C.SameLine(0, 8)
-    C.TextDisabled('%s', ed.where and ('from ' .. FROM[ed.where]) or 'empty: Save puts it in ' .. FROM[st.layer])
+    C.TextDisabled('%s', ed.where and ('shows on ' .. from_word(ed.where, b)) or 'empty: Save puts it on ' .. from_word(st.layer, b))
     local lw = K.text_w('Target') + 12
     local function row(name) C.AlignTextToFramePadding(); C.TextUnformatted(name); C.SameLine(lw, 0) end
     if ed.macro ~= nil then
@@ -1315,8 +1346,8 @@ local function pal_new(b, p, want)
     with_pal(b, p, want, function(js)
         js.pals[#js.pals + 1] = { name = ops.free_name(js.pals, 'Palette ' .. (#js.pals + 1)), slots = {} }
         st.palOf[pal_key(b)] = #js.pals
-        pal_said(b, 'New palette "' .. js.pals[#js.pals].name .. '", empty: the job\'s own slots show through. Pick Palette'
-            .. ' beside Edits, then put actions on it.')
+        pal_said(b, 'New palette "' .. js.pals[#js.pals].name .. '", empty: the job\'s own slots show through. Pick This'
+            .. ' palette beside Put on, then put actions on it.')
         return true
     end)
 end
@@ -1459,15 +1490,11 @@ function HB.pal_row(P, b, pals)
             pal_back(b, sd.e)
         end
     end
-    -- what this bar's slots come from, and which of it switches by itself
-    local sub = has_sub(st.ctx) and st.ctx or nil
-    local out = {}
-    for _, l in ipairs(ops.layers(st.S, b, main_of(st.ctx), sub, pal_for(b), nil)) do
-        if (l[3] > 0) or (l[1] ~= 'all') then out[#out + 1] = string.format('%s: %s, %s', l[2], ops.slots_word(l[3]), l[6]) end
-    end
+    -- what a subjob change does to this bar, with its own actions
     C.PushTextWrapPos(0)
-    C.TextDisabled('%s', table.concat(out, '   >   '))
-    for _, t in ipairs(ops.notes(st.S, b, main_of(st.ctx), sub, pal_for(b))) do C.TextDisabled('%s', t) end
+    for _, l in ipairs(ops.story(st.S, b, main_of(st.ctx), has_sub(st.ctx) and st.ctx or nil, pal_for(b))) do
+        if (l[1] == 'go') or (l[1] == 'get') then C.TextColored(K.v4(P.sel), '%s', l[2]) else C.TextDisabled('%s', l[2]) end
+    end
     C.PopTextWrapPos()
 end
 
@@ -1728,19 +1755,20 @@ function HB.Draw(P)
         local pick = combo('##hbctx', st.ctx, ctxs, st.ctx, 120)
         if pick then st.ctx, st.ctxPicked, st.palFor = pick, pick ~= now, nil end
         group_gap(P)
-        caption('Edits')
+        caption('Put on')
         if (st.layer == 'sub') and not has_sub(st.ctx) then st.layer = 'job' end
         for _, l in ipairs(LAYERS) do
-            if (l[1] ~= 'sub') or has_sub(st.ctx) then
+            if (l ~= 'sub') or has_sub(st.ctx) then
                 C.SameLine(0, 6)
-                local nm = (l[1] == 'sub') and ('Sub job (' .. st.ctx .. ')') or (l[1] == 'job') and ('Main job ('
-                    .. main_of(st.ctx) .. ')') or l[2]
-                if K.button(nm .. '##hbl' .. l[1], (st.layer == l[1]) and P.save or P.btn, nil, true) then st.layer = l[1] end
+                local nm = from_word(l)
+                if K.button(string.upper(string.sub(nm, 1, 1)) .. string.sub(nm, 2) .. '##hbl' .. l,
+                    (st.layer == l) and P.save or P.btn, nil, true) then st.layer = l end
             end
         end
-        K.tip('Where a change goes. A slot shows its palette\'s action, else the sub job\'s (this main/sub only), else'
-            .. ' the main job\'s (every subjob), else all jobs\' (MeebUI\'s layers); dimmed: it comes from under the'
-            .. ' chosen one. Palettes belong to the main job: a subjob change doesn\'t switch them.')
+        K.tip('Where the next action you put on a slot will show. "' .. from_word('job') .. '": every time you are on '
+            .. main_of(st.ctx) .. '. "' .. (has_sub(st.ctx) and st.ctx or (main_of(st.ctx) .. '/DNC')) .. ' only": it goes'
+            .. ' away when you change subjob. This palette: only while that palette is on. Two on one slot: the palette\'s'
+            .. ' shows, then the subjob\'s, then the job\'s, then every job\'s.')
         group_gap(P)
         if K.button(string.format('Undo (%d)##hbundo', #st.undo), P.btn, nil, true) and (#st.undo > 0) then undo() end
         K.tip('Puts back the file as it was before this app\'s last change (in game: /meebui hb undo).')
@@ -1774,8 +1802,9 @@ function HB.Draw(P)
         C.TextDisabled('%s', (st.pick ~= nil) and ('Picked: ' .. st.pick.name .. '. Click a slot to put it there.')
             or 'Drag an action onto a slot (or click it, then a slot). Drag a slot onto another (any bar): they swap.'
             .. ' Right-click: clear. MeebUI reads each change in a couple of seconds.')
-        C.TextDisabled('%s', 'A slot shows the first that has something: Palette > Sub job > Main job > All jobs. Only Sub job'
-            .. ' switches by itself with your subjob. ' .. ops.TIP .. ' Dimmed slots come from another one than Edits has picked.')
+        C.TextDisabled('%s', ops.how(main_of(st.ctx), has_sub(st.ctx) and st.ctx or nil) .. ' Or pick '
+            .. (has_sub(st.ctx) and st.ctx or 'a job with a subjob, then its name') .. (has_sub(st.ctx) and ' only' or '')
+            .. ' beside Put on, then put the action on a slot.')
         C.PopTextWrapPos()
         -- every bar, one under another, each on its own card with its palette
         local edBar = nil
