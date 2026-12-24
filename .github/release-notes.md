@@ -1,4 +1,4 @@
-## MeebSwap next
+## MeebSwap 0.99.21
 
 The last big step before 1.0. The big changes are a set editor that shows you what to do next, job files made or imported with a few clicks, and a BST that brings its own jugs.
 
