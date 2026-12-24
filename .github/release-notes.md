@@ -27,6 +27,7 @@ The first full release. The big changes are a set editor that shows you what to 
 
 **Jobs**
 - BST: Call Beast and Bestial Loyalty put a jug in Ammo by themselves: your set's, else the one picked with `/jug`, else the first you carry. Reward uses your best pet food. With none you can use, the ability is stopped and chat says why. `gcinclude.PetItemAuto = false` turns this off.
+- BLU: Orcish Counterstance counts as a buff spell (it was listed by a name the game doesn't use).
 - BST: Reward finds every pet food by the game's own names (Pet Fd. Epsilon and Pet Fd. Gamma were missed), and the jug list matches the game's items.
 - BST: Ready moves by kind: `Ready_Physical`, `Ready_Magic`, `Ready_Debuff`, `Ready_MultiHit` and `Ready_PhysicalDebuff`.
 - PUP: `/pupmode auto` follows your automaton's head and frame. Off by default.

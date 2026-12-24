@@ -273,7 +273,7 @@ gcinclude.BluMagPhysical = T{'Foot Kick','Power Attack','Sprout Smack','Wild Oat
 gcinclude.BluMagStun = T{'Head Butt','Frypan','Tail Slap','Sub-zero Smash','Sudden Lunge'}
 gcinclude.BluMagBuff = T{'Cocoon','Refueling','Feather Barrier','Memento Mori','Zephyr Mantle','Warm-Up',
     'Amplification','Triumphant Roar','Saline Coat','Reactor Cool','Plasma Charge','Regeneration','Animating Wail',
-    'Battery Charge','Winds of Promy.','Barrier Tusk','Orcish Counterstance','Pyric Bulwark','Nat. Meditation',
+    'Battery Charge','Winds of Promy.','Barrier Tusk','O. Counterstance','Pyric Bulwark','Nat. Meditation',
     'Restoral','Erratic Flutter','Carcharian Verve','Harden Shell','Mighty Guard'}
 gcinclude.BluMagSkill = T{'Metallic Body','Diamondhide','Magic Barrier','Occultation','Atra. Libations'}
 gcinclude.BluMagCure = T{'Pollen','Healing Breeze','Wild Carrot','Magic Fruit','Plenilune Embrace'}
