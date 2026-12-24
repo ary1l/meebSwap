@@ -1,6 +1,6 @@
 ## MeebSwap next
 
-The first full release. The big changes are a set editor that shows you what to do next, job files made or imported with a few clicks, and a BST that brings its own jugs.
+The last big step before 1.0. The big changes are a set editor that shows you what to do next, job files made or imported with a few clicks, and a BST that brings its own jugs.
 
 **New players**
 - The MeebSwap bar is on by default, with an **Edit** button that opens the set editor. If you had turned the bar off, it stays off. Right-click Edit to take it off the bar.
@@ -27,9 +27,8 @@ The first full release. The big changes are a set editor that shows you what to 
 - **Or start from:** buttons (HP low, A buff is up, Asleep, In a zone, One spell, Pet HP low) open the builder filled in. Buffs, spells and abilities are picked from lists, and one the game doesn't know is pointed out.
 
 **Jobs**
-- BST: Call Beast and Bestial Loyalty put a jug in Ammo by themselves: your set's, else the one picked with `/jug`, else the first you carry. Reward uses your best pet food. With none you can use, the ability is stopped and chat says why. `gcinclude.PetItemAuto = false` turns this off.
+- BST: Call Beast and Bestial Loyalty put a jug in Ammo by themselves: your set's, else the one picked with `/jug`, else the first you carry. Reward uses your best pet food. Anything over your level is skipped. With none you can use, the ability is stopped and chat says why. `gcinclude.PetItemAuto = false` turns this off.
 - BLU: Orcish Counterstance counts as a buff spell (it was listed by a name the game doesn't use).
-- BST: Reward finds every pet food by the game's own names (Pet Fd. Epsilon and Pet Fd. Gamma were missed), and the jug list matches the game's items.
 - BST: Ready moves by kind: `Ready_Physical`, `Ready_Magic`, `Ready_Debuff`, `Ready_MultiHit` and `Ready_PhysicalDebuff`.
 - PUP: `/pupmode auto` follows your automaton's head and frame. Off by default.
 - BST and PUP examples have `Tp_Pet`, for when you and your pet both fight.
