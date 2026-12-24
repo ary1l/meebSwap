@@ -1145,7 +1145,7 @@ end
 -- Revert / Rename / Delete rows. part 'edit': Revert and Rename; 'drop': Delete (Discard for a new set); nil: all.
 -- The moment a rule wearing a set most likely means, by the set's heading (the builder lets you change it).
 local RULE_MOMENT = { ['Weapon skills'] = 'Weaponskill', ['Named weapon skills'] = 'Weaponskill',
-    ['Job abilities'] = 'Ability', Casting = 'Midcast', ['Spells (by name)'] = 'Midcast', Pet = 'Pet' }
+    ['Job abilities'] = 'Ability', Casting = 'Midcast', Ranged = 'Midshot', ['Spells (by name)'] = 'Midcast', Pet = 'Pet' }
 -- The pieces a set names that sit in a bag you can't equip from (Satchel, Safe...): the copies it names, once each.
 local function gear_away(set)
     local out, seen = {}, {}
@@ -1185,7 +1185,8 @@ local function set_action_entries(set, part)
     if part ~= 'drop' then ctx.get_gear_item(set) end
     if (part ~= 'drop') and (ctx.rules ~= nil) and item('Wear this when...##gcedit_rule') then
         -- the Rules page's builder, Wear set to this set: pick the moment and the conditions
-        ctx.rules.Edit(nil, nil, { on = RULE_MOMENT[set.group or ''] or 'Default', wear = set.name, exact = true })
+        ctx.rules.Edit(nil, nil, { on = string.match(string.lower(set.name), '^preshot') and 'Preshot'
+            or RULE_MOMENT[set.group or ''] or 'Default', wear = set.name, exact = true })
         editorState.selection.rules, editorState.ui.rulesView = true, 'all'
     end
     -- right-click only: More's set tools for this set (dev 12-19; Compare left out: the menu has Compare with current

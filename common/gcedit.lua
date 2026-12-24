@@ -444,6 +444,9 @@ local function builtin_group(n)
     if string.match(l, '^idle') or (l == 'resting') or (l == 'town') then return 'Idle' end
     if DEFENSE[n] then return 'Defense' end
     if string.match(l, '^tp_') then return 'Melee' end
+    -- shots: Preshot, Midshot and the examples' DoubleShot / TripleShot, each with its versions (_Acc, _<gun>...)
+    local shot = string.match(l, '^([^_]+)')
+    if (shot == 'preshot') or (shot == 'midshot') or (shot == 'doubleshot') or (shot == 'tripleshot') then return 'Ranged' end
     if string.match(l, '^ws_') then return 'Weapon skills' end
     if string.match(l, '^weapon_') then return 'Weapons' end
     if string.match(l, '_received$') then return 'Received' end

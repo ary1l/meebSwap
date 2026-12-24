@@ -24,6 +24,7 @@ data.GROUPS = {
     'Idle',
     'Defense',
     'Melee',
+    'Ranged', -- Preshot, Midshot and their versions (dev 12-24: they sat under Casting, Midshot_<gun> under Other)
     'Weapon skills',
     'Weapons',
     'Casting',
@@ -51,8 +52,6 @@ data.DEFENSE = {
 data.CASTING = {
     Precast = true,
     Midcast = true,
-    Preshot = true,
-    Midshot = true,
     Ninjutsu = true,
     Singing = true,
     Geomancy = true,
