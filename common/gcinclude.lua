@@ -635,7 +635,7 @@ end
 -- otherwise the jug picked with /jug (else the first carried one) goes in Ammo for that use only. None carried:
 -- the ability is stopped with a line saying why, instead of the game's refusal. Jug names: a maintained public BST
 -- GearSwap file's Bestial Loyalty table (in-game short names); a jug of your own can be added to gcinclude.Jugs.
-gcinclude.KnownJugs = T{ 'Airy Broth', 'Auroral Broth', 'B. Carrion Broth', 'Blackwater Broth', 'Briny Broth',
+gcinclude.KnownJugs = T{ 'Airy Broth', 'Auroral Broth', 'Bub. Carrion Broth', 'Bur. Carrion Broth', 'Blackwater Broth', 'Briny Broth',
     'Bubbly Broth', 'Bug-Ridden Broth', 'C. Grass. Broth', 'C. Plasma Broth', 'Cl. Wheat Broth', 'Cng. Brain Broth',
     'Crackling Broth', 'Creepy Broth', 'Crumbly Soil', 'D. Herbal Broth', 'Decaying Broth', 'Deepbed Soil',
     'Deepwater Broth', 'Dire Broth', 'Electrified Broth', 'Feculent Broth', 'Ferm. Broth', 'Fish Oil Broth',
@@ -645,11 +645,12 @@ gcinclude.KnownJugs = T{ 'Airy Broth', 'Auroral Broth', 'B. Carrion Broth', 'Bla
     'Rzr. Brain Broth', 'Saline Broth', 'Salubrious Broth', 'Seedbed Soil', 'Shadowy Broth', 'Shimmering Broth',
     'Slimy Webbing', 'Spicy Broth', 'Spumante Broth', 'Sticky Webbing', 'Sugary Broth', 'Sun Water', 'Svg. Mole Broth',
     'Swirling Broth', 'Tant. Broth', 'Trans. Broth', 'Turpid Broth', 'Venomous Broth', 'Vermihumus', 'Vis. Broth',
-    'Wetlands Broth', 'Windy Greens', 'Wispy Broth', 'Wool Grease', 'Zestul Sap', 'Zestful Sap', 'Aged Humus',
+    'Wetlands Broth', 'Windy Greens', 'Wispy Broth', 'Wool Grease', 'Zestful Sap', 'Aged Humus',
     'Pristine Sap', 'T. Pristine Sap' }
--- Pet food, best first (BG-Wiki Pet Food: Alpha..Theta Biscuit, Pet Poultice; short names as job files write them)
-gcinclude.KnownPetFoods = T{ 'Pet Food Theta', 'Pet Food Eta', 'Pet Food Zeta', 'Pet Food Epsilon', 'Pet Food Delta',
-    'Pet Food Gamma', 'Pet Food Beta', 'Pet Food Alpha', 'Pet Poultice' }
+-- Pet food, best first (BG-Wiki Pet Food: Alpha..Theta Biscuit, Pet Poultice), by the game's own item names (Windower
+-- Resources items.lua: Epsilon and Gamma are 'Pet Fd.'; dev 12-24: Reward never found those two)
+gcinclude.KnownPetFoods = T{ 'Pet Food Theta', 'Pet Food Eta', 'Pet Food Zeta', 'Pet Fd. Epsilon', 'Pet Food Delta',
+    'Pet Fd. Gamma', 'Pet Food Beta', 'Pet Food Alpha', 'Pet Poultice' }
 gcinclude.Jug = nil -- /jug's pick (a name), this session
 gcinclude.PetItemAuto = true -- false (the job file's OnLoad): MeebSwap leaves Ammo on Call Beast / Reward to your sets
 

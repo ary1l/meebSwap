@@ -9,6 +9,7 @@ The first full release. The big changes are a set editor that shows you what to 
 - On BST, PUP, COR, RNG, BRD, THF and SMN a short card says once what MeebSwap already does by itself.
 
 **Set editor**
+- **Check my file** shows how many problems it found on its button. Gear that Get gear moves for you (on a slip, in your Satchel or Safe) is listed apart and doesn't count.
 - **Check my file** lists what needs a look, in plain words: empty main sets, gear you don't own or can't reach, names that look like typos, sets nothing puts on, new gear no set has yet. Each line takes you there.
 - Undo and Redo for every change (Ctrl+Z / Ctrl+Y), and **Undo last save** for 10 minutes after a Save. 10 backups are kept per job file (a number you set stays).
 - Unsaved edits survive a job change, `/lac reload` or a crash: the editor puts them back.
@@ -26,6 +27,7 @@ The first full release. The big changes are a set editor that shows you what to 
 
 **Jobs**
 - BST: Call Beast and Bestial Loyalty put a jug in Ammo by themselves: your set's, else the one picked with `/jug`, else the first you carry. Reward uses your best pet food. With none you can use, the ability is stopped and chat says why. `gcinclude.PetItemAuto = false` turns this off.
+- BST: Reward finds every pet food by the game's own names (Pet Fd. Epsilon and Pet Fd. Gamma were missed), and the jug list matches the game's items.
 - BST: Ready moves by kind: `Ready_Physical`, `Ready_Magic`, `Ready_Debuff`, `Ready_MultiHit` and `Ready_PhysicalDebuff`.
 - PUP: `/pupmode auto` follows your automaton's head and frame. Off by default.
 - BST and PUP examples have `Tp_Pet`, for when you and your pet both fight.
