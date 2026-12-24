@@ -343,6 +343,20 @@ gcmove = {
     end,
     STUCK = { [5] = 'equipped', [19] = 'an equipped linkshell', [25] = 'in your bazaar' }, -- (as common\gcmove.lua)
     Release = function() E.Send({ t = 'release' }) end,
+    -- Spare: what whole stacks would go, smallest first, never below keep (as common\gcmove.lua)
+    Spare = function(counts, keep)
+        local list = {}
+        for i, n in ipairs(counts) do list[i] = n end
+        table.sort(list)
+        local over, put = 0, 0
+        for _, n in ipairs(list) do over = over + n end
+        over = over - keep
+        for _, n in ipairs(list) do
+            if n > over - put then break end
+            put = put + n
+        end
+        return put
+    end,
     -- Trim: Inventory down to Packer's counts, done by the game (it reads Inventory again before each move)
     Trim = function(items, bags)
         local out = {}

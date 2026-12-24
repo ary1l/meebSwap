@@ -249,7 +249,8 @@ local function finish()
     local t = table.concat(parts, '; ')
     if #r.failed > 0 then t = t .. '. Not done: ' .. table.concat(r.failed, '; ') end
     if r.cancelled then t = t .. ' (stopped)' end
-    if (#r.failed > 0) or r.cancelled then err(t) elseif not r.quiet then say(t) end -- quiet: the caller says it
+    if (#r.failed > 0) or r.cancelled then err(t) elseif (not r.quiet) and (t ~= '') then say(t) end -- ('': a trim
+    -- with no whole stack to spare: nothing to say) -- quiet: the caller says it
     if M.OnReport ~= nil then pcall(M.OnReport, t, (#r.failed > 0) or r.cancelled) end -- the companion app (gclink)
     if releaseAfter and (inc ~= nil) then unlock_kept() end
     if M.OnChange ~= nil then pcall(M.OnChange) end
@@ -411,8 +412,22 @@ end
 -- == Packer extras: Inventory down to a count, worked out again before each move ==
 -- One leg per item, sent again and again: each time it reads Inventory as it is now (another addon may have merged
 -- stacks since: dev 12-24, LootWhore restacked Grape Daifuku and three planned moves found their stack gone), moves
--- the smallest stack whole when it is not more than what's over, else part of it (0x029's ItemNum is the quantity to
--- move: atom0s XiPackets GP_CLI_COMMAND_ITEM_MOVE), and stops once Inventory holds the count. Never fewer.
+-- the smallest stack whole when it is not more than what's over, and stops when no whole stack fits in what's over.
+-- Never fewer than the count; never part of a stack.
+-- M.Spare(counts, keep): what whole stacks would go, the same way (the editor's Bags page and Get gear say it first).
+function M.Spare(counts, keep)
+    local list = {}
+    for i, n in ipairs(counts) do list[i] = n end
+    table.sort(list)
+    local over, put = 0, 0
+    for _, n in ipairs(list) do over = over + n end
+    over = over - keep
+    for _, n in ipairs(list) do
+        if n > over - put then break end
+        put = put + n
+    end
+    return put
+end
 trim_send = function(leg, now)
     local inv = inventory()
     local stacks, total = {}, 0
@@ -423,15 +438,18 @@ trim_send = function(leg, now)
             total = total + it.Count
         end
     end
+    table.sort(stacks, function(a, b) return a.n < b.n end)
     local over = total - leg.keep
-    if over <= 0 then -- at the count: done
+    -- whole stacks only (dev 12-24: no part-stack moves, no doubt about what happens): the smallest first, while one
+    -- fits in what's over; done when none does (Inventory may stay above the count: never below it)
+    if (over <= 0) or (stacks[1] == nil) or (stacks[1].n > over) then -- done
         if (report ~= nil) and ((leg.put or 0) > 0) then
             local where = {}
             for b in pairs(leg.into or {}) do where[#where + 1] = M.BAG_NAMES[b] end
             table.sort(where)
             report.trimmed = report.trimmed or {}
             report.trimmed[#report.trimmed + 1] = leg.name .. ' ' .. leg.put .. ' to ' .. table.concat(where, ' and ')
-                .. ' (' .. leg.keep .. ' kept)'
+                .. ' (' .. total .. ' kept)'
         end
         nextAt = now + MOVE_GAP
         return
@@ -441,13 +459,10 @@ trim_send = function(leg, now)
     if to == nil then
         local names = {}
         for _, b in ipairs(leg.bags) do names[#names + 1] = M.BAG_NAMES[b] end
-        fail(leg, total .. ' kept, ' .. over .. ' past the count: no room in ' .. table.concat(names, ', '))
+        fail(leg, 'stays in Inventory (' .. total .. '): no room in ' .. table.concat(names, ', '))
         return
     end
-    table.sort(stacks, function(a, b) return a.n < b.n end)
-    local pick, n = nil, nil
-    -- the smallest stacks go first, whole (the big ones stay: fewer Inventory slots); the last, part of one
-    if stacks[1].n <= over then pick, n = stacks[1], stacks[1].n else pick, n = stacks[1], over end
+    local pick, n = stacks[1], stacks[1].n -- the smallest, whole (the big ones stay: fewer Inventory slots)
     leg.from, leg.to, leg.index, leg.extra = 0, to, pick.i, nil
     leg.fromN, leg.toN = total, count_of(to, leg.id, nil)
     leg.deadline = now + LEG_WAIT

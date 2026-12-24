@@ -602,24 +602,30 @@ function M.New(g, orders)
             if run.supplies ~= nil then g.say(run.label .. ': supplies to Inventory: ' .. table.concat(run.supplies, ', ') .. '.') end
             run.supplies = nil
             run.moved = (run.moved or 0) + queue_moves(moves)
-            -- then Inventory down to Packer's counts (a number only, never 'all', never gear), the extras into
-            -- PutAwayBags: queued after the supplies that come in, and worked out again before each move (gcmove.Trim),
+            -- then Inventory down toward Packer's counts, whole stacks only, never below (a number only, never 'all',
+            -- never gear), the extras into PutAwayBags: queued after the supplies that come in, and worked out again before each move (gcmove.Trim),
             -- so what came in is counted and nothing goes back and forth. PutAwayExtras = false: not done.
             if (g.trim ~= nil) and ((g.putExtras == nil) or g.putExtras()) then
                 local trims, seen, items = {}, {}, g.scan()
                 for _, o in ipairs(run.orders) do
                     if o.supply and o.numbered and (type(o.qty) == 'number') and (o.qty >= 0) and not seen[o.name] then
                         seen[o.name] = true
-                        local id, n = nil, 0 -- Inventory's now, plus what this run brings in
+                        local id, n, counts = nil, 0, {} -- Inventory's now, plus what this run brings in
                         for _, c in ipairs(items) do
                             if (not c.gear) and (c.lname == o.name) and (c.bag == 0) and (c.flags == 0) then
                                 id, n = c.id, n + c.count
+                                counts[#counts + 1] = c.count
                             end
                         end
                         for _, m in ipairs(moves) do
-                            if (m[2] == 0) and (m[1].lname == o.name) then id, n = m[1].id, n + m[1].count end
+                            if (m[2] == 0) and (m[1].lname == o.name) then
+                                id, n = m[1].id, n + m[1].count
+                                counts[#counts + 1] = m[1].count
+                            end
                         end
-                        if (id ~= nil) and (n > o.qty) then
+                        -- only when a whole stack can go (none: nothing said, Inventory keeps it)
+                        local spare = ((id ~= nil) and (n > o.qty)) and ((g.spare ~= nil) and g.spare(counts, o.qty) or 1) or 0
+                        if spare > 0 then
                             trims[#trims + 1] = { id = id, name = g.nameOf(id), keep = o.qty }
                         end
                     end
@@ -1086,7 +1092,7 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
         packExclude = function() local st = engine.settings or {}; return st.PackExclude end,
         bagName = function(b) return gcmove.BAG_NAMES[b] or tostring(b) end,
-        move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter, trim = gcmove.Trim,
+        move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter, trim = gcmove.Trim, spare = gcmove.Spare,
         putExtras = function() return (engine.settings or {}).PutAwayExtras ~= false end,
         hold = engine.MoogleHold }
     function g.scan()
