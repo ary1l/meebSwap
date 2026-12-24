@@ -61,7 +61,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         SIRSkip = '(none yet: type a spell to add one)', THSkip = '(none yet: type a spell to add one)',
         AmmoModes = '(none: add ammo names to switch with /ammoset; one or none needs nothing here)',
         MeleeModes = '(none: /mset has Default, SubtleBlow and Acc; add a name for one more)',
-        PackExclude = '(none: Pack stores any gear this job does not use; type an item name to keep it off the slips)',
+        PackExclude = '(none: Pack stores any gear this job does not use; type part of a name below and click it to keep it off the slips)',
         NukeModes = '(old /nukeset list: read as /magset modes; new files use MagicModes)',
         RangedModes = '(none: no /rset; add a name (Acc, Crit...) for a ranged mode and its ra pill)',
         MagicModes = '(none: a casting job has /magset with Default, Macc and OccultAcumen; any other job gets /magset once you add a name here)',
@@ -170,6 +170,99 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         ownedCache.by[bitSlot] = names
         return names
     end
+    local function item_known(name) -- the game's spelling of an item's name, nil when there is none
+        local r = AshitaCore:GetResourceManager():GetItemByName(name, 0)
+        return (r ~= nil) and (r.Name[1] or name) or nil
+    end
+    local function stack_of(name) -- the engine's (gcinclude.StackOf), 1 when it isn't loaded
+        local e = (files.Engine ~= nil) and files.Engine() or nil
+        return ((type(e) == 'table') and (e.StackOf ~= nil)) and e.StackOf(name) or 1
+    end
+    -- Item names for the find boxes (Packer, Pack: never store): every named item in the game, read a slice per frame the first time (all
+    -- 65535 ids at once hitches the game, as gceditbags' index does), then kept. An id typed is looked up at once.
+    local itemIdx = { nextId = 1, rows = {}, seen = {}, done = false }
+    local function index_items()
+        if itemIdx.done then return true end
+        local res = AshitaCore:GetResourceManager()
+        local last = math.min(itemIdx.nextId + 1999, 65534)
+        for id = itemIdx.nextId, last do
+            local r = res:GetItemById(id)
+            local name = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
+            if (type(name) == 'string') and string.match(name, '%a') then
+                local lname = string.lower(name)
+                local e = itemIdx.seen[lname]
+                if e == nil then
+                    e = { id = id, name = name, lname = lname, stack = r.StackSize or 1 }
+                    itemIdx.seen[lname] = e
+                    itemIdx.rows[#itemIdx.rows + 1] = e
+                end
+                if (r.Slots or 0) ~= 0 then e.gear = true end -- (of any item by that name)
+            end
+        end
+        itemIdx.nextId = last + 1
+        itemIdx.done = itemIdx.nextId > 65534
+        return itemIdx.done
+    end
+    -- Up to 10 { id, name, stack }, whether more matched; nil, why while reading. The exact name first, then names that
+    -- start with it, then the rest. gearOnly: only what can be worn.
+    local lastFind = {} -- the last search's answer (asked every frame while the box holds text)
+    local function find_items(text, gearOnly)
+        local id = tonumber(text)
+        if id ~= nil then
+            local r = AshitaCore:GetResourceManager():GetItemById(math.floor(id))
+            local name = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
+            if (type(name) ~= 'string') or (name == '') or (gearOnly and ((r.Slots or 0) == 0)) then return {}, false end
+            return { { id = math.floor(id), name = name, stack = r.StackSize or 1 } }, false
+        end
+        if #text < 2 then return {}, false end
+        if not index_items() then
+            return nil, 'Reading the game\'s item names... ' .. math.floor(itemIdx.nextId * 100 / 65534) .. '%'
+        end
+        if #itemIdx.rows == 0 then return nil, 'The game\'s item names could not be read: type the whole name, then + Add.' end
+        local q, exact, first, rest = string.lower(text), {}, {}, {}
+        if (lastFind.q == q) and (lastFind.gear == gearOnly) then return lastFind.out, lastFind.more end
+        for _, e in ipairs(itemIdx.rows) do
+            local at = nil
+            if e.gear or not gearOnly then at = string.find(e.lname, q, 1, true) end
+            if e.lname == q and (at ~= nil) then exact[1] = e elseif at == 1 then first[#first + 1] = e elseif at ~= nil then rest[#rest + 1] = e end
+        end
+        local out = {}
+        for _, list in ipairs({ exact, first, rest }) do
+            for _, e in ipairs(list) do
+                if #out < 10 then out[#out + 1] = e end
+            end
+        end
+        lastFind = { q = q, gear = gearOnly, out = out, more = (#exact + #first + #rest) > 10 }
+        return out, lastFind.more
+    end
+    -- How many of an item you have: in Inventory, and in every other bag (Temporary aside). Read once a second.
+    local haveScan = { at = -10, by = {} }
+    local function have(name)
+        local now = os.clock()
+        if now - haveScan.at > 1 then
+            local inv, res, by = AshitaCore:GetMemoryManager():GetInventory(), AshitaCore:GetResourceManager(), {}
+            for bag = 0, 16 do
+                if bag ~= 3 then
+                    for i = 1, (inv:GetContainerCountMax(bag) or 0) do
+                        local it = inv:GetContainerItem(bag, i)
+                        if (it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0) then
+                            local r = res:GetItemById(it.Id)
+                            local ln = (r ~= nil) and (r.Name ~= nil) and r.Name[1] and string.lower(r.Name[1]) or nil
+                            if ln ~= nil then
+                                by[ln] = by[ln] or { 0, 0 }
+                                local k = (bag == 0) and 1 or 2
+                                by[ln][k] = by[ln][k] + it.Count
+                            end
+                        end
+                    end
+                end
+            end
+            haveScan.at, haveScan.by = now, by
+        end
+        local e = haveScan.by[string.lower(name)]
+        return (e ~= nil) and e[1] or 0, (e ~= nil) and e[2] or 0
+    end
+    local function find_gear(text) return find_items(text, true) end
     -- ElementGear's parts, each its own field (a nil one, the Zodiac Ring until you name yours, just isn't there)
     local EG_FIELDS = { { 'AnyObi', 'Any-element obi', 'e.g. Hachirin-no-Obi',
             'Worn when the day or weather helps and you have no obi of that element.' },
@@ -242,7 +335,8 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             set_tip('When your set puts one of these on (Oneiros Rope in Waist...), the obi, close-range piece, '
                 .. 'ring and back leave that slot alone.')
         end
-        local keep = W.List(id .. '_keep', cur.Keep or {}, { hint = 'e.g. Oneiros Rope' })
+        local keep = W.List(id .. '_keep', cur.Keep or {}, { hint = 'e.g. Oneiros Rope', find = find_gear, have = have,
+            what = 'gear' })
         if keep ~= nil then set('Keep', keep) end
         return out
     end
@@ -361,6 +455,9 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
             return W.List(id, v, { empty = EMPTY[key], hint = 'spell name',
                 suggest = starts_with(function() return { spellNames or {} } end) })
         end
+        if (kind == 'list') and ((key == 'PackExclude') or (key == 'CapacityCapes')) then -- whole gear names
+            return W.List(id, v, { empty = EMPTY[key], find = find_gear, have = have, what = 'gear' })
+        end
         if kind == 'list' then return W.List(id, v, { empty = EMPTY[key] }) end
         if kind == 'keep' then -- spells only: SmartSwap acts on casts
             return W.KeepList(id, v, { suggest = starts_with(function() return { spellNames or {} } end) })
@@ -369,86 +466,6 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
         if kind == 'nmap' then return W.Map(id, v, { number = true, valueHint = 'seconds' }) end
         if kind == 'keys' then return W.Keybinds(id, v) end
         return nil
-    end
-    local function item_known(name) -- the game's spelling of an item's name, nil when there is none
-        local r = AshitaCore:GetResourceManager():GetItemByName(name, 0)
-        return (r ~= nil) and (r.Name[1] or name) or nil
-    end
-    local function stack_of(name) -- the engine's (gcinclude.StackOf), 1 when it isn't loaded
-        local e = (files.Engine ~= nil) and files.Engine() or nil
-        return ((type(e) == 'table') and (e.StackOf ~= nil)) and e.StackOf(name) or 1
-    end
-    -- Item names for the Packer's find box: every named item in the game, read a slice per frame the first time (all
-    -- 65535 ids at once hitches the game, as gceditbags' index does), then kept. An id typed is looked up at once.
-    local itemIdx = { nextId = 1, rows = {}, seen = {}, done = false }
-    local function index_items()
-        if itemIdx.done then return true end
-        local res = AshitaCore:GetResourceManager()
-        local last = math.min(itemIdx.nextId + 1999, 65534)
-        for id = itemIdx.nextId, last do
-            local r = res:GetItemById(id)
-            local name = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
-            if (type(name) == 'string') and string.match(name, '%a') and not itemIdx.seen[string.lower(name)] then
-                itemIdx.seen[string.lower(name)] = true
-                itemIdx.rows[#itemIdx.rows + 1] = { id = id, name = name, lname = string.lower(name), stack = r.StackSize or 1 }
-            end
-        end
-        itemIdx.nextId = last + 1
-        itemIdx.done = itemIdx.nextId > 65534
-        return itemIdx.done
-    end
-    local function find_items(text) -- up to 10 { id, name, stack }, whether more matched; nil, why while reading
-        local id = tonumber(text)
-        if id ~= nil then
-            local r = AshitaCore:GetResourceManager():GetItemById(math.floor(id))
-            local name = (r ~= nil) and (r.Name ~= nil) and r.Name[1] or nil
-            if (type(name) ~= 'string') or (name == '') then return {}, false end
-            return { { id = math.floor(id), name = name, stack = r.StackSize or 1 } }, false
-        end
-        if #text < 2 then return {}, false end
-        if not index_items() then
-            return nil, 'Reading the game\'s item names... ' .. math.floor(itemIdx.nextId * 100 / 65534) .. '%'
-        end
-        local q, first, rest = string.lower(text), {}, {}
-        for _, e in ipairs(itemIdx.rows) do
-            local at = string.find(e.lname, q, 1, true)
-            if at == 1 then first[#first + 1] = e elseif at ~= nil then rest[#rest + 1] = e end
-        end
-        local out = {}
-        for _, list in ipairs({ first, rest }) do
-            for _, e in ipairs(list) do
-                if #out >= 10 then return out, true end
-                out[#out + 1] = e
-            end
-        end
-        return out, false
-    end
-    -- How many of an item you have: in Inventory, and in every other bag (Temporary aside). Read once a second.
-    local haveScan = { at = -10, by = {} }
-    local function have(name)
-        local now = os.clock()
-        if now - haveScan.at > 1 then
-            local inv, res, by = AshitaCore:GetMemoryManager():GetInventory(), AshitaCore:GetResourceManager(), {}
-            for bag = 0, 16 do
-                if bag ~= 3 then
-                    for i = 1, (inv:GetContainerCountMax(bag) or 0) do
-                        local it = inv:GetContainerItem(bag, i)
-                        if (it ~= nil) and (it.Id ~= 0) and (it.Id ~= 65535) and ((it.Count or 0) > 0) then
-                            local r = res:GetItemById(it.Id)
-                            local ln = (r ~= nil) and (r.Name ~= nil) and r.Name[1] and string.lower(r.Name[1]) or nil
-                            if ln ~= nil then
-                                by[ln] = by[ln] or { 0, 0 }
-                                local k = (bag == 0) and 1 or 2
-                                by[ln][k] = by[ln][k] + it.Count
-                            end
-                        end
-                    end
-                end
-            end
-            haveScan.at, haveScan.by = now, by
-        end
-        local e = haveScan.by[string.lower(name)]
-        return (e ~= nil) and e[1] or 0, (e ~= nil) and e[2] or 0
     end
     local packerList = gFunc.LoadFile('common\\gcpackerlist.lua')
 

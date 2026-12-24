@@ -95,7 +95,7 @@ local settings = {
     GearBags = { 'Where Get gear puts this job\'s gear, the first bag with room, in this order. Inventory and '
         .. 'Wardrobe 1-8 only; leave Inventory out to keep gear out of it. Wardrobes not listed are never touched.',
         "{ 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe' }" },
-    PackExclude = { 'Pack never stores these on your storage slips, on any job. Item names, any capitals. Change '
+    PackExclude = { 'Pack never stores these on your storage slips, on any job. Type part of a name and click it. Change '
         .. 'for: all jobs saves it for this character only. /meeb swap preview shows what Pack would store. In the Bags tab, '
         .. 'Unused gear: right-click a piece, Never pack.', "{ 'Nyame Helm', 'Malignance Boots' }" },
     PutAwayBags = { 'Where Get gear moves gear this job does not use, in this order, only when a gear bag needs room. '

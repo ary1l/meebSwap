@@ -200,6 +200,47 @@ return function(imgui, palette, set_tip)
         end
     end
 
+    -- The matches under a find box (Packer, W.List's opts.find), one a row; the name of the one clicked, else nil.
+    -- b: the box's state (b.top: the box's top on screen). opts: find(text) -> up to 10 { id, name, stack } and whether
+    -- more matched (nil, why: still reading names); have(name) -> Inventory count, count in your other bags.
+    local function draw_hits(id, b, text, opts)
+        if (#text < 2) and (tonumber(text) == nil) then
+            b.rows = 0
+            return nil
+        end
+        local hits, more = opts.find(text)
+        local out, rows = nil, 1
+        if hits == nil then
+            imgui.TextColored(palette.dim, tostring(more or 'Reading item names...'))
+        elseif #hits == 0 then
+            imgui.TextColored(palette.dim, 'No ' .. (opts.what or 'item') .. ' has that name or id.')
+        else
+            for i, h in ipairs(hits) do
+                local label = h.name .. '  #' .. h.id .. (((h.stack or 1) > 1) and ('  stack ' .. h.stack) or '')
+                if opts.have ~= nil then
+                    local inv, other = opts.have(h.name)
+                    if inv + other > 0 then label = label .. '  (you have ' .. (inv + other) .. ')' end
+                end
+                if imgui.Selectable(label .. '##' .. id .. '_hit' .. i) then out = h.name end
+            end
+            if more then imgui.TextColored(palette.dim, 'More match: type more of the name.') end
+            rows = #hits + (more and 1 or 0)
+        end
+        -- a box at the window's bottom: scroll once so the matches show, never past the box itself
+        if (rows > (b.rows or 0)) and (b.top ~= nil) and (imgui.GetItemRectMax ~= nil) and (imgui.GetWindowPos ~= nil)
+            and (imgui.GetWindowHeight ~= nil) and (imgui.GetScrollY ~= nil) and (imgui.SetScrollY ~= nil) then
+            local _, bottom = vec(imgui.GetItemRectMax())
+            local _, winTop = vec(imgui.GetWindowPos())
+            local d = math.min(bottom + 8 - (winTop + imgui.GetWindowHeight()), b.top - winTop - 8)
+            if d > 0 then imgui.SetScrollY(imgui.GetScrollY() + d) end
+        end
+        b.rows = rows
+        return out
+    end
+    local function box_top(b) -- right after the find box is drawn: where it is (draw_hits)
+        if imgui.GetItemRectMin ~= nil then b.top = select(2, vec(imgui.GetItemRectMin())) end
+    end
+
     -- Right-click order: the item's index per popup, and the popup itself: Earlier / Later. Returns the moved
     -- copy of list when one was picked, else nil. fixed(i): an index that keeps its place (None).
     local listMove = {}
@@ -235,7 +276,8 @@ return function(imgui, palette, set_tip)
         local x2, y2 = vec(imgui.GetItemRectMax())
         return (mx ~= nil) and (x1 ~= nil) and (x2 ~= nil) and (mx >= x1) and (mx <= x2) and (my >= y1) and (my <= y2)
     end
-    -- A list of names. opts: hint (the add box's), suggest(text) -> names, unique (default true), width.
+    -- A list of names. opts: hint (the add box's), suggest(text) -> names, unique (default true), width;
+    -- find, have, what: whole item names, found as you type (draw_hits); a click on one adds it.
     function W.List(id, list, opts)
         opts = opts or {}
         local out, changed = list_copy(list), false
@@ -303,6 +345,43 @@ return function(imgui, palette, set_tip)
             return changed and out or nil
         end
         local b = box(id)
+        if opts.find ~= nil then
+            imgui.PushItemWidth(opts.width or 220)
+            imgui.InputTextWithHint('##add_' .. id, opts.hint or 'type part of a name', b.a, 96)
+            imgui.PopItemWidth()
+            box_top(b)
+            if imgui.IsItemHovered() then
+                set_tip('Type part of its name (volte har) or its id (FFXIAH\'s item number), then click it below.')
+            end
+            local text = trim(b.a[1])
+            imgui.SameLine()
+            local add = button('+ Add##' .. id, 'accent') and (text ~= '')
+            if (b.added ~= nil) and (b.added ~= string.lower(text)) then b.added = nil end
+            if b.errFor ~= string.lower(text) then b.err = nil end
+            local name = nil
+            if add then -- the exact name, or the only match (names not read: as typed)
+                local hits, more = opts.find(text)
+                if hits == nil then name = text
+                elseif (hits[1] ~= nil) and (((#hits == 1) and not more)
+                    or (string.lower(hits[1].name) == string.lower(text))) then name = hits[1].name
+                elseif #hits > 0 then b.err = 'Several match: click one below.' end
+                b.errFor = string.lower(text)
+            end
+            if b.err ~= nil then imgui.TextColored(palette.warn, b.err) end
+            if (text ~= '') and (b.added == nil) then name = draw_hits(id, b, text, opts) or name else b.rows = 0 end
+            if name ~= nil then
+                for _, v in ipairs(out) do
+                    if string.lower(tostring(v)) == string.lower(name) then
+                        b.err, b.errFor = name .. ' is in this list already.', string.lower(text)
+                        return changed and out or nil
+                    end
+                end
+                out[#out + 1], changed = name, true
+                b.a[1], b.err = '', nil
+                b.added = string.lower(text) -- (the box keeps its text while it has focus: no matches for it again)
+            end
+            return changed and out or nil
+        end
         imgui.PushItemWidth(opts.width or 200)
         local enter = imgui.InputTextWithHint('##add_' .. id, opts.hint or 'add...', b.a, 96)
         imgui.PopItemWidth()
@@ -607,6 +686,7 @@ return function(imgui, palette, set_tip)
         imgui.PushItemWidth(220)
         imgui.InputTextWithHint('##' .. id .. '_new', 'find an item: name or id', b.a, 96)
         imgui.PopItemWidth()
+        box_top(b)
         if imgui.IsItemHovered() then
             set_tip('Type part of its name (grape dai) or its id (FFXIAH\'s item number), then click it below: it is '
                 .. 'added at once; change how many in its row.')
@@ -639,26 +719,12 @@ return function(imgui, palette, set_tip)
         if (b.added ~= nil) and (b.added ~= string.lower(text)) then b.added = nil end
         if (text ~= '') and (opts.find ~= nil) and ((b.sel == nil) or (string.lower(b.sel.name) ~= string.lower(text)))
             and (b.added == nil) then
-            local hits, more = opts.find(text)
-            if hits == nil then
-                imgui.TextColored(palette.dim, tostring(more or 'Reading item names...'))
-            elseif #hits == 0 then
-                imgui.TextColored(palette.dim, 'No item has that name or id.')
-            else
-                for i, h in ipairs(hits) do
-                    local label = h.name .. '  #' .. h.id .. (((h.stack or 1) > 1) and ('  stack ' .. h.stack) or '')
-                    if opts.have ~= nil then
-                        local inv, other = opts.have(h.name)
-                        if inv + other > 0 then label = label .. '  (you have ' .. (inv + other) .. ')' end
-                    end
-                    -- one click adds it, with the list's usual count (a stack); its row's box changes the count
-                    -- (dev 12-22: a pick, then + Add, was two clicks)
-                    if imgui.Selectable(label .. '##' .. id .. '_hit' .. i) then
-                        b.n[1] = ''
-                        add(h.name)
-                    end
-                end
-                if more then imgui.TextColored(palette.dim, 'More match: type more of the name.') end
+            -- one click adds it, with the list's usual count (a stack); its row's box changes the count
+            -- (dev 12-22: a pick, then + Add, was two clicks)
+            local name = draw_hits(id, b, text, opts)
+            if name ~= nil then
+                b.n[1] = ''
+                add(name)
             end
         elseif (text ~= '') and (opts.find == nil) then
             imgui.SameLine()
