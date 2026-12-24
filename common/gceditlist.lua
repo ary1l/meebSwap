@@ -314,7 +314,7 @@ function ctx.check_file()
     end
     -- one heading per kind, worst first (they were added set by set, so a kind's rows came apart under repeated
     -- headings); the set order kept within a kind
-    local RANK = { ['Empty main set'] = 1, Typo = 2, ['Never worn'] = 3, ['Not yours'] = 4,
+    local RANK = { ['Empty main set'] = 1, Typo = 2, ['Not yours'] = 3, ['Never worn'] = 4,
         ['Get gear moves these'] = 5, ['New gear'] = 6 }
     for i, it in ipairs(out) do it.at = i end
     table.sort(out, function(a, b)
@@ -324,16 +324,32 @@ function ctx.check_file()
     end)
     return out
 end
+-- What won't work as written (counted on the button) and what is only nice to have (dev 12-24: "Check my file (68)"
+-- on a working COR file scared a new player). Fix: an empty Idle / Tp / Ws, a typo nothing reads, gear you don't own.
+ctx.CHECK_FIX = { ['Empty main set'] = true, Typo = true, ['Not yours'] = true }
+function ctx.check_fix_count(list)
+    local n = 0
+    for _, it in ipairs(list or {}) do if ctx.CHECK_FIX[it.kind] then n = n + 1 end end
+    return n
+end
 function ctx.draw_check_file()
     if not imgui.BeginPopup('##gccheck_pop') then return end
-    local list = ctx.checkList or {}
+    local all = ctx.checkList or {}
+    local list, nice = {}, {}
+    for _, it in ipairs(all) do
+        if ctx.CHECK_FIX[it.kind] then list[#list + 1] = it else nice[#nice + 1] = it end
+    end
+    local ui = editorState.ui
     if #list == 0 then
-        imgui.TextColored(palette.ok, 'Nothing to fix: every set is worn, and the gear in them is yours.')
+        imgui.TextColored(palette.ok, 'Nothing to fix: every set works as written.')
     else
-        imgui.TextUnformatted(#list .. ' thing' .. ((#list == 1) and '' or 's') .. ' to look at:')
-        imgui.BeginChild('##gccheck_list', { 560, math.min(420, 30 + #list * 26) }, 0)
+        imgui.TextColored(palette.warn, 'Fix these (' .. #list .. '): as written, they don\'t work.')
+    end
+    local rows = #list + ((#nice > 0) and (1 + (ui.checkNiceOpen and #nice or 0)) or 0)
+    if rows > 0 then
+        imgui.BeginChild('##gccheck_list', { 560, math.min(420, 30 + rows * 26) }, 0)
         local kind = nil
-        for i, it in ipairs(list) do
+        local function row(i, it)
             if it.kind ~= kind then
                 kind = it.kind
                 imgui.TextColored(palette.section, kind)
@@ -355,6 +371,19 @@ function ctx.draw_check_file()
             imgui.PushTextWrapPos(0)
             imgui.TextUnformatted(it.text)
             imgui.PopTextWrapPos()
+        end
+        for i, it in ipairs(list) do row(i, it) end
+        if #nice > 0 then -- the rest, closed until opened: none of it stops a set working
+            if #list > 0 then imgui.Spacing() end
+            ui.checkNiceOpen = editorPanels.Section(imgui, palette, 'Nice to have (' .. #nice .. ')##gccheck_nice')
+            if imgui.IsItemHovered() then
+                set_tip('Not wrong, only worth a look: sets nothing puts on, gear Get gear moves for you, gear new in '
+                    .. 'your bags. Not counted on the button.')
+            end
+            if ui.checkNiceOpen then
+                kind = nil
+                for i, it in ipairs(nice) do row(#list + i, it) end
+            end
         end
         imgui.EndChild()
     end
@@ -1267,11 +1296,9 @@ local function draw_sets()
     -- edit, or every 5 s (gear moved between bags)
     local cc = editorState.cache
     if (cc.checkRev ~= editorState.document.revision) or (os.clock() - (cc.checkAt or 0) > 5) then
-        cc.checkRev, cc.checkAt, cc.checkN = editorState.document.revision, os.clock(), 0
+        cc.checkRev, cc.checkAt = editorState.document.revision, os.clock()
         local okC, list = pcall(ctx.check_file)
-        for _, it in ipairs(okC and list or {}) do
-            if (it.kind ~= 'New gear') and (it.kind ~= 'Get gear moves these') then cc.checkN = cc.checkN + 1 end
-        end
+        cc.checkN = ctx.check_fix_count(okC and list or {}) -- only what won't work as written (Fix these)
     end
     if cc.checkN > 0 then imgui.PushStyleColor(ImGuiCol_Text, palette.warn) end
     local checkClicked = imgui.SmallButton('Check my file' .. ((cc.checkN > 0) and (' (' .. cc.checkN .. ')') or '')
@@ -1282,8 +1309,9 @@ local function draw_sets()
         imgui.OpenPopup('##gccheck_pop')
     end
     if imgui.IsItemHovered() then
-        set_tip('Lists what needs a look, in plain words: empty main sets, gear you don\'t own or keep in a bag sets '
-            .. 'can\'t use, names nothing wears, typos. Each has Go there.')
+        set_tip(((cc.checkN > 0) and (cc.checkN .. ' thing' .. ((cc.checkN == 1) and '' or 's') .. ' to fix: ')
+            or 'Nothing to fix. ') .. 'Fix these: an empty Idle, Tp or Ws set, a typo in a set\'s name, gear you don\'t '
+            .. 'own. Under Nice to have: sets nothing puts on, gear Get gear moves for you, new gear. Each has Go there.')
     end
     ctx.draw_check_file()
     for index, filter in ipairs({
