@@ -28,6 +28,20 @@ ctx.list_width = function()
     end
     return ui.listW
 end
+-- A set row that doesn't fit on one line (dev 12-24: names and notes were cut): its notes go on a second line under
+-- the name, a name too long for the list wraps, nothing is cut. The row's Selectable is as tall as last frame's
+-- drawing measured (set.rowH), so clicking, dragging and the progress line cover all of it.
+-- ctx.row_spot(w, gap): the next piece on this line when it fits, else on a new line, indented under the name.
+ctx.row_spot = function(w, gap)
+    local R = ctx.rowAt
+    imgui.SameLine(0, gap or 8)
+    if R == nil then return end
+    local room = ctx.xy(imgui.GetContentRegionAvail())
+    if (room ~= nil) and (room < w) then
+        imgui.NewLine()
+        imgui.SetCursorPosX(R.x0 + R.indent)
+    end
+end
 ctx.list_splitter = function(lay)
     local ui = editorState.ui
     local _, h = ctx.xy(imgui.GetContentRegionAvail())
@@ -618,17 +632,6 @@ local function row_cmd(set)
         end
     end
     return nil
-end
--- The command at a row's right end, cut with '...' to the room left (the hover has it whole); nil when not even a few
--- letters fit.
-local function fit_cmd(t, room)
-    if text_w(t) <= room then return t end
-    local lo, hi = 0, #t - 1
-    while lo < hi do
-        local mid = math.floor((lo + hi + 1) / 2)
-        if text_w(string.sub(t, 1, mid) .. '...') <= room then lo = mid else hi = mid - 1 end
-    end
-    return (lo >= 5) and (string.sub(t, 1, lo) .. '...') or nil
 end
 
 -- A small filled dot at the cursor (dx from it), centred on the text line; ring: an open circle around the row's dot
@@ -1541,8 +1544,26 @@ local function draw_sets()
                     -- an empty set (nothing in it, nothing unsaved): its name dimmed, no tag
                     local blank = (not gone) and (set.code == nil) and (set.count == 0)
                         and (editorState.document.edits[set.name] == nil) and (gaps == nil)
+                    -- the row: one line, or as tall as its wrapped name and notes were last frame (ctx.row_spot)
+                    local R = ctx.rowAt or {}
+                    ctx.rowAt = R
+                    R.x0, R.y0 = imgui.GetCursorPosX(), imgui.GetCursorPosY()
+                    R.avail = ctx.xy(imgui.GetContentRegionAvail()) or 200
+                    R.indent = 14
+                    R.name = string.match(set.rowLabel, '^(.-)##') or set.name
+                    R.wrapName = text_w(R.name) > R.avail - 4
+                    local lineH = (imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 14
+                    R.h = set.rowH
+                    if R.wrapName and (R.h == nil) then
+                        R.h = lineH * (math.ceil(text_w(R.name) / math.max(40, R.avail - 4)) + 1)
+                    end
                     if gone or blank then imgui.PushStyleColor(ImGuiCol_Text, gone and palette.bad or palette.dim) end
-                    local picked = imgui.Selectable(set.rowLabel, on)
+                    local picked
+                    if R.h ~= nil then
+                        picked = imgui.Selectable((R.wrapName and '' or R.name) .. '##gcs_' .. set.name, on, 0, { 0, R.h })
+                    else
+                        picked = imgui.Selectable(set.rowLabel, on)
+                    end
                     if gone or blank then imgui.PopStyleColor(1) end
                     -- how full it is, at a glance: a thin bar along the row's foot (its slots of 16; a Weapon_ set's of
                     -- 4), the focus colour while partly filled, ok once full. Drawn under the row: nothing moves.
@@ -1593,9 +1614,20 @@ local function draw_sets()
                     drop_set_here(grp.g, (not nested) and set or nil) -- under its parent: in file order
                     if on then left_bar(palette.sel) end
                     if on and scroll and (imgui.SetScrollHereY ~= nil) then imgui.SetScrollHereY(0.5) end
+                    if R.wrapName then -- the whole name, wrapped to the list, over its (blank) Selectable
+                        imgui.SetCursorPosY(R.y0)
+                        imgui.SetCursorPosX(R.x0)
+                        imgui.PushTextWrapPos(R.x0 + R.avail - 4)
+                        if gone or blank then
+                            imgui.TextColored(gone and palette.bad or palette.dim, R.name)
+                        else
+                            imgui.TextUnformatted(R.name)
+                        end
+                        imgui.PopTextWrapPos()
+                    end
                     -- issues as numbers: (empty slots, not owned), each coloured; hover a number for what it counts
                     if set.code ~= nil then
-                        imgui.SameLine(0, 10)
+                        ctx.row_spot(text_w('code') + 10, 10)
                         pill('code', palette.dim, palette.chipBg)
                     end
                     -- a name with a typo, or one nothing wears: said on the row, not only in its hover (dev 12-22:
@@ -1603,7 +1635,7 @@ local function draw_sets()
                     if not gone then
                         local word, meant = name_hint(set)
                         if word ~= nil then
-                            imgui.SameLine(0, 10)
+                            ctx.row_spot(text_w('typo?') + 10, 10)
                             pill('typo?', palette.warn, palette.warnBg or palette.chipBg)
                             if imgui.IsItemHovered() then
                                 set_tip('Nothing reads "' .. word .. '" in this name: did you mean ' .. meant .. '?\n'
@@ -1612,7 +1644,7 @@ local function draw_sets()
                         elseif (set.code == nil) and (ctx.actions ~= nil) and (ctx.actions.Unused ~= nil) then
                             local ok, unused = pcall(is_unused, set)
                             if ok and unused then
-                                imgui.SameLine(0, 10)
+                                ctx.row_spot(text_w('never worn') + 10, 10)
                                 pill('never worn', palette.dim, palette.chipBg)
                                 if imgui.IsItemHovered() then
                                     set_tip('MeebSwap and your job file never put this set on. Rename it to a name '
@@ -1631,19 +1663,14 @@ local function draw_sets()
                     local rcmd = (cap ~= nil) and (grp.hint ~= nil) and row_cmd(set) or nil
                     if (rcmd ~= nil) and (rcmd.text ~= nil) then cap = nil end
                     if cap ~= nil then
-                        imgui.SameLine(0, 8)
-                        local room = (imgui.GetContentRegionAvail ~= nil) and ctx.xy(imgui.GetContentRegionAvail()) or nil
-                        if (room == nil) or (text_w(cap) <= room - 4) then
-                            imgui.TextColored(palette.dim, cap)
-                        else
-                            imgui.Dummy({ 1, 1 })
-                        end
+                        ctx.row_spot(text_w(cap) + 4, 8)
+                        imgui.TextColored(palette.dim, cap)
                     end
                     -- a mode that's on (/mset Acc, /wm Chango...) and this set is its version (Tp_Acc, Idle_Chango):
                     -- marked, so you can see what the mode changes (dev 12-22)
                     local modeOn = (not gone) and (set.parentName == nil) and ctx.mode_word(set.name) or nil
                     if modeOn ~= nil then
-                        imgui.SameLine(0, 8)
+                        ctx.row_spot(text_w(modeOn) + 10, 8)
                         pill(modeOn, palette.ok, palette.chipBg)
                         if imgui.IsItemHovered() then
                             set_tip(modeOn .. ' is on now, and this set is that mode\'s: it goes on with it (a version like '
@@ -1655,7 +1682,7 @@ local function draw_sets()
                     local cmd = (grp.hint ~= nil) and row_cmd(set) or nil
                     if (nGap ~= nil) or (no ~= nil) then
                         local function part(text, color, tip, bg) -- a small pill per count
-                            imgui.SameLine(0, 10)
+                            ctx.row_spot(text_w(text) + 10, 10)
                             pill(text, color, bg)
                             if (tip ~= nil) and imgui.IsItemHovered() then set_tip(tip) end
                         end
@@ -1676,7 +1703,7 @@ local function draw_sets()
                         end
                     end
                     if #status.unfinished > 0 then -- a piece in it needs RP: a small dot, the pieces on hover
-                        imgui.SameLine(0, 6)
+                        ctx.row_spot(10, 6)
                         dot(3, palette.rp)
                         imgui.Dummy({ 7, 1 })
                         if imgui.IsItemHovered() then
@@ -1694,30 +1721,38 @@ local function draw_sets()
                         if (avail ~= nil) and (avail > text_w(t) + 4) and (imgui.SetCursorPosX ~= nil)
                             and (imgui.GetCursorPosX ~= nil) then
                             imgui.SetCursorPosX(imgui.GetCursorPosX() + avail - text_w(t) - 4)
-                            imgui.TextColored(palette.dim, t)
-                            if imgui.IsItemHovered() then set_tip(t .. ' of 16 slots name gear in ' .. set.name .. '.') end
-                        else
+                        else -- no room left on this line: at the right end of the next
                             imgui.NewLine()
+                            imgui.SetCursorPosX(R.x0 + math.max(R.indent, R.avail - text_w(t) - 4))
                         end
+                        imgui.TextColored(palette.dim, t)
+                        if imgui.IsItemHovered() then set_tip(t .. ' of 16 slots name gear in ' .. set.name .. '.') end
                     end
                     if (cmd ~= nil) and (cmd.text ~= nil) then -- what puts it on, at the row's right end
                         imgui.SameLine()
                         local avail = (imgui.GetContentRegionAvail ~= nil)
                             and ctx.xy(imgui.GetContentRegionAvail()) or nil
-                        local shown = nil -- cut with '...' to the room left; kept until that or the command changes
-                        if (avail ~= nil) and (imgui.SetCursorPosX ~= nil) and (imgui.GetCursorPosX ~= nil) then
-                            if (set.cmdRoom ~= avail) or (set.cmdFor ~= cmd.text) then
-                                set.cmdRoom, set.cmdFor, set.cmdShown = avail, cmd.text, fit_cmd(cmd.text, avail - 8)
-                            end
-                            shown = set.cmdShown
-                        end
-                        if shown ~= nil then
-                            imgui.SetCursorPosX(imgui.GetCursorPosX() + avail - text_w(shown))
-                            imgui.TextColored(palette.dim, shown)
-                            if (cmd.tip ~= nil) and imgui.IsItemHovered() then set_tip(cmd.tip) end
+                        -- at the right end when it fits; else on the next line, whole (wrapped if even that is narrow)
+                        local tw = text_w(cmd.text)
+                        if (avail ~= nil) and (avail >= tw + 8) then
+                            imgui.SetCursorPosX(imgui.GetCursorPosX() + avail - tw)
                         else
-                            imgui.NewLine() -- no room even cut: the hover over the name says it
+                            imgui.NewLine()
+                            imgui.SetCursorPosX(R.x0 + math.max(R.indent, R.avail - tw))
                         end
+                        imgui.PushTextWrapPos(R.x0 + R.avail)
+                        imgui.TextColored(palette.dim, cmd.text)
+                        imgui.PopTextWrapPos()
+                        if (cmd.tip ~= nil) and imgui.IsItemHovered() then set_tip(cmd.tip) end
+                    end
+                    do -- the row's height as drawn: next frame's Selectable covers it all (one line: nil)
+                        local st = (imgui.GetStyle ~= nil) and imgui.GetStyle() or nil
+                        local sy = (st and st.ItemSpacing) and (tonumber(st.ItemSpacing.y or st.ItemSpacing[2]) or 4) or 4
+                        local lineH = (imgui.GetTextLineHeight ~= nil) and imgui.GetTextLineHeight() or 14
+                        local y = imgui.GetCursorPosY()
+                        local h = y - R.y0 - sy
+                        set.rowH = (h > lineH * 1.5) and h or nil
+                        if (R.h ~= nil) and (y < R.y0 + R.h + sy) then imgui.SetCursorPosY(R.y0 + R.h + sy) end
                     end
                     clip_drawn(clip, set)
                 end
