@@ -335,6 +335,7 @@ function M.New(g, orders)
         local free = {}
         for _, b in ipairs(M.ALL_BAGS) do free[b] = g.available(b) and g.free(b) or 0 end
         local moves = {} -- { copy, to }, in order
+        run.stayFull, run.stayUnused = {}, {}
         -- listed gear in Inventory goes to a Wardrobe (keeps Inventory free), then gear from the other bags
         local want = {}
         for _, c in ipairs(items) do if used[c] and (c.bag == 0) and M.Movable(c) then want[#want + 1] = c end end
@@ -404,7 +405,14 @@ function M.New(g, orders)
                 free[to], free[c.bag] = free[to] - 1, free[c.bag] + 1
             elseif c.bag ~= 0 then -- (gear left in Inventory is still wearable: not counted)
                 run.short = (run.short or 0) + 1
+            else -- stays in Inventory: no room before it in your gear bags (said, dev 12-24: "10 off your slips" but 7 moved)
+                run.stayFull[#run.stayFull + 1] = c
             end
+        end
+        -- taken off a slip this run but no set or Packer list claimed that copy (augments that don't match, or the
+        -- order's count was met by another copy): it stays where it came, in Inventory
+        for _, c in ipairs(items) do
+            if (c.bag == 0) and (run.tookIds or {})[c.id] and not used[c] then run.stayUnused[#run.stayUnused + 1] = c end
         end
         return moves
     end
@@ -485,14 +493,20 @@ function M.New(g, orders)
         for _, n in ipairs((g.packExclude ~= nil) and g.packExclude() or {}) do
             if type(n) == 'string' then keep[string.lower(n)] = true end
         end
-        local out = { noSlip = {}, worn = {}, augs = {} }
+        local out = { noSlip = {}, worn = {}, augs = {}, dup = {} }
+        local where = {} -- slip id -> the bag it sits in, out of reach here (nil: in none of your bags)
+        for _, c in ipairs(items) do
+            if (g.slips[c.id] ~= nil) and (mine[c.id] == nil) and (where[c.id] == nil) then where[c.id] = c.bag end
+        end
         for _, c in ipairs(items) do
             local sid, bitN = M.SlipOf(g.slips, c.id)
             if (sid ~= nil) and c.gear and (not NEVER[c.lname]) and (not keep[c.lname]) and g.available(c.bag) then
                 if c.flags ~= 0 then
                     if not (cands ~= nil and cands[sid] ~= nil and cands[sid].ids[c.id]) then out.worn[#out.worn + 1] = c end
-                elseif mine[sid] == nil then out.noSlip[#out.noSlip + 1] = { c = c, sid = sid }
-                elseif (not M.Bit(mine[sid].extra or '', 1, bitN)) and not M.CanSlip(sid, c.extra, g.bits) then
+                elseif mine[sid] == nil then out.noSlip[#out.noSlip + 1] = { c = c, sid = sid, bag = where[sid] }
+                elseif M.Bit(mine[sid].extra or '', 1, bitN) then
+                    out.dup[#out.dup + 1] = { c = c, sid = sid } -- a copy is on the slip already: one per slip
+                elseif not M.CanSlip(sid, c.extra, g.bits) then
                     out.augs[#out.augs + 1] = c
                 end
             end
@@ -571,6 +585,20 @@ function M.New(g, orders)
                 g.say(run.label .. ': moving ' .. #moves .. ((#moves == 1) and ' piece: ' or ' pieces: ')
                     .. table.concat(parts, ', ') .. '.')
             end
+            local stay = {}
+            if #run.stayFull > 0 then
+                local nm = {}
+                for _, c in ipairs(run.stayFull) do nm[#nm + 1] = g.nameOf(c.id) end
+                stay[#stay + 1] = plural(#nm, 'piece', 'pieces') .. ' stay in Inventory, no Wardrobe room left: '
+                    .. few(nm, 6)
+            end
+            if #run.stayUnused > 0 then
+                local nm = {}
+                for _, c in ipairs(run.stayUnused) do nm[#nm + 1] = g.nameOf(c.id) end
+                stay[#stay + 1] = plural(#nm, 'piece', 'pieces') .. ' off a slip stay in Inventory, no set asks for that '
+                    .. 'copy (augments differ?): ' .. few(nm, 6)
+            end
+            if #stay > 0 then g.say(run.label .. ': ' .. table.concat(stay, '; ') .. '.') end
             if run.supplies ~= nil then g.say(run.label .. ': supplies to Inventory: ' .. table.concat(run.supplies, ', ') .. '.') end
             run.supplies = nil
             run.moved = (run.moved or 0) + queue_moves(moves)
@@ -671,6 +699,8 @@ function M.New(g, orders)
             for _, c in ipairs(g.scan()) do if c.id == run.pendingId then got = true end end
             if got then
                 run.took = (run.took or 0) + 1
+                run.tookIds = run.tookIds or {}
+                run.tookIds[run.pendingId] = true
                 for i = #run.menu, 1, -1 do if run.menu[i] == run.pendingId then table.remove(run.menu, i) end end
                 run.pendingId, run.st = nil, 'request'
             elseif now - run.at > M.RETRY then
@@ -739,7 +769,14 @@ function M.New(g, orders)
                     why[#why + 1] = plural(#lo.augs, 'piece', 'pieces') .. ' with augments a slip can\'t keep ('
                         .. few(nm, 3) .. ')'
                 end
-                if #why > 0 then g.say(run.label .. ': staying out: ' .. table.concat(why, '; ') .. '.') end
+                if #lo.dup > 0 then
+                    local nm = {}
+                    for _, x in ipairs(lo.dup) do nm[#nm + 1] = g.nameOf(x.c.id) end
+                    why[#why + 1] = plural(#lo.dup, 'piece', 'pieces') .. ' already on its slip once (' .. few(nm, 3) .. ')'
+                end
+                if #why > 0 then
+                    g.say(run.label .. ': staying out: ' .. table.concat(why, '; ') .. '. Every piece: /meeb pack out.')
+                end
             end
             local best, bestN = nil, 0
             for sid, t in pairs(cands) do
@@ -829,6 +866,45 @@ function M.New(g, orders)
     end
 
     function r.Busy() return run ~= nil end
+    -- Pack's left-out pieces, every one, by why: { { name = heading, items = { names } } }. Works with no run going
+    -- (/meeb pack out, the editor's Pack window): read from your bags as they are now.
+    function r.LeftOut()
+        local items = g.scan()
+        local saved = run
+        run = run or { orders = orders() }
+        local ok, res = pcall(function()
+            local lo = pack_left_out(items, run.orders, pack_candidates(items, run.orders))
+            local out, bySlip, order = {}, {}, {}
+            for _, x in ipairs(lo.noSlip) do
+                local k = x.sid
+                if bySlip[k] == nil then
+                    local at
+                    if x.bag == nil then at = 'not in any of your bags'
+                    else at = 'it is in your ' .. g.bagName(x.bag) .. ', out of reach here' end
+                    bySlip[k] = { name = slip_name(k) .. ' (' .. at .. ')', items = {} }
+                    order[#order + 1] = k
+                end
+                table.insert(bySlip[k].items, g.nameOf(x.c.id))
+            end
+            table.sort(order)
+            for _, k in ipairs(order) do table.sort(bySlip[k].items); out[#out + 1] = bySlip[k] end
+            local function one(title, list, get)
+                if #list == 0 then return end
+                local nm = {}
+                for _, x in ipairs(list) do nm[#nm + 1] = get(x) end
+                table.sort(nm)
+                out[#out + 1] = { name = title, items = nm }
+            end
+            one('Worn or in your bazaar (take it off first)', lo.worn, function(c) return g.nameOf(c.id) end)
+            one('Augments a slip can\'t keep', lo.augs, function(c) return g.nameOf(c.id) end)
+            one('A copy is on its slip already (a slip holds one)', lo.dup,
+                function(x) return g.nameOf(x.c.id) .. ' (' .. slip_name(x.sid) .. ')' end)
+            return out
+        end)
+        run = saved
+        if not ok then return nil, tostring(res) end
+        return res
+    end
     function r.Cancel() stop('stopped.', true) end
     -- The escape (/meeb swap stop): end the run, drop queued bag moves, and back out of the moogle's menu if you are
     -- still in it. Works with no run going too. Returns what it did.
@@ -871,6 +947,7 @@ function M.New(g, orders)
                 packed[g.nameOf(sid)] = list
             end
             res.pack = group(packed)
+            res.out = r.LeftOut() or {}
             local want, taken = wanted_ids(items), {}
             for sid, slip in pairs(my_slips(items)) do
                 for _, iid in ipairs(M.OnSlip(g.slips, sid, slip.extra or '', 1)) do

@@ -1971,8 +1971,9 @@ function gcinclude.PackCommand(word)
     word = string.lower(tostring(word or ''))
     if word == '' then return gcinclude.Pack() end
     if word == 'preview' then return gcinclude.PackPreview() end
+    if (word == 'out') or (word == 'why') then return gcinclude.PackOut() end
     if (word == 'stop') or (word == 'cancel') then return gcinclude.SwapCommand('stop') end
-    gcinclude.Err('/meeb pack [preview|stop]')
+    gcinclude.Err('/meeb pack [preview|out|stop]')
     return false
 end
 -- After a job change: 'off', 'gear' (Get gear) or 'swap' (Pack, then Get gear, by a Porter Moogle). AutoSwapOnJob,
@@ -2040,6 +2041,23 @@ function gcinclude.PackPlan()
     return runner.Preview()
 end
 
+-- /meeb pack out: every piece Pack leaves out and why (its slip isn't with you, and where that slip is; worn; augments;
+-- a copy already on the slip), read from your bags now. Works anywhere, before or after a run.
+function gcinclude.PackOut()
+    local ok, why = gcinclude.PackerReady()
+    if not ok then gcinclude.Err('Pack needs ' .. why); return false end
+    local runner = moogle_runner()
+    if runner == nil then return false end
+    local list, err = runner.LeftOut()
+    if list == nil then gcinclude.Err('Pack: ' .. tostring(err)); return false end
+    local n = 0
+    for _, s in ipairs(list) do n = n + #s.items end
+    if n == 0 then gcinclude.Say('Pack leaves nothing out: every piece this job doesn\'t use can go onto a slip.'); return true end
+    gcinclude.Say('Pack leaves out ' .. n .. ((n == 1) and ' piece' or ' pieces') .. ':')
+    for _, s in ipairs(list) do gcinclude.Say('  ' .. s.name .. ': ' .. table.concat(s.items, ', ')) end
+    return true
+end
+
 -- /meeb swap preview: what /meeb swap would do now, in a run's order (Pack, off the slips, into your bags), moving and
 -- trading nothing. Works away from a Porter Moogle; only slips you carry in a bag you can open there count.
 function gcinclude.PackPreview()
@@ -2059,6 +2077,9 @@ function gcinclude.PackPreview()
     local excl = gcinclude.settings.PackExclude or {}
     part('1. Pack onto slips' .. ((#excl > 0) and (' (' .. #excl .. ' never packed: PackExclude)') or ''), res.pack,
         'nothing (needs a slip you carry and gear on its list this job does not use)')
+    local nOut = 0
+    for _, s in ipairs(res.out or {}) do nOut = nOut + #s.items end
+    if nOut > 0 then gcinclude.Say('   Pack leaves out ' .. nOut .. ': /meeb pack out lists each and why.') end
     part('2. Off your slips', res.unpack, 'nothing (this job\'s pieces you own nowhere, on a slip you carry)')
     part('3. Into your bags', res.fill, 'nothing (this job\'s gear is in your gear bags already)')
     if (res.short or 0) > 0 then
@@ -3794,7 +3815,7 @@ function gcinclude.HelpRows()
         'bar    : /meeb bar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
         'grid   : /meeb grid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings] (worn gear 4x4: locks, holds, RP; settings: its page in MeebSwap settings)',
         'getgear: /meeb gear [stop] (Get gear: this job\'s gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a porter moogle)',
-        'pack   : /meeb pack [preview|stop] (by a porter moogle: gear this job doesn\'t use onto your storage slips)',
+        'pack   : /meeb pack [preview|out|stop] (by a porter moogle: gear this job doesn\'t use onto your storage slips. out: every piece it leaves out and why)',
         'porter : /meeb swap [preview|stop] (by a porter moogle: /meeb pack then /meeb gear; //po swap. preview: what it would do. stop: the escape), /meeb swap auto [on|off|gear] (this character, after a job change: no word flips it)',
         'moves  : /meeb move [release|cancel] (bag moves from /meeb edit: put taken-off pieces back and let their slots swap, or stop moving)',
         'app    : /meeb app [on|off|drop] (the companion app\'s link, on by itself: off for this game session or on again; drop: confirm the app\'s Drop; no word: its state)',

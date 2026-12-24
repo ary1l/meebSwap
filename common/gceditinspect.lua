@@ -1684,22 +1684,27 @@ local function draw_set(set)
             if res == nil then
                 feedback('Pack: ' .. tostring(why))
             else
-                local n = 0
+                local n, nOut = 0, 0
                 for _, sl in ipairs(res.pack or {}) do n = n + #(sl.items or {}) end
-                if n == 0 then
+                for _, sl in ipairs(res.out or {}) do nOut = nOut + #(sl.items or {}) end
+                if (n == 0) and (nOut == 0) then
                     feedback('Pack: nothing to store (it needs a storage slip you carry and gear on it this job does '
                         .. 'not use).')
-                else
-                    editorState.ui.packAsk = { list = res.pack, n = n }
+                else -- (also with nothing to store: what stays out, and why, is shown)
+                    editorState.ui.packAsk = { list = res.pack or {}, n = n, out = res.out or {}, nOut = nOut }
                     imgui.OpenPopup('##gcedit_packask')
                 end
             end
         end
     end
     if imgui.BeginPopup('##gcedit_packask') then
-        local ask = editorState.ui.packAsk or { list = {}, n = 0 }
-        imgui.TextUnformatted('Pack stores ' .. ask.n .. ' piece' .. ((ask.n == 1) and '' or 's')
-            .. ' this job file does not use on your storage slips:')
+        local ask = editorState.ui.packAsk or { list = {}, n = 0, out = {}, nOut = 0 }
+        if ask.n > 0 then
+            imgui.TextUnformatted('Pack stores ' .. ask.n .. ' piece' .. ((ask.n == 1) and '' or 's')
+                .. ' this job file does not use on your storage slips:')
+        else
+            imgui.TextUnformatted('Pack has nothing to store now.')
+        end
         imgui.PushTextWrapPos(520)
         for _, sl in ipairs(ask.list) do
             if #(sl.items or {}) > 0 then
@@ -1708,10 +1713,19 @@ local function draw_set(set)
                 imgui.TextUnformatted(table.concat(sl.items, ', '))
             end
         end
+        if (ask.nOut or 0) > 0 then -- what stays out, every piece, and why (dev 12-24: the chat line names a few)
+            imgui.Spacing()
+            imgui.TextColored(palette.warn or palette.dim, 'Staying out (' .. ask.nOut .. '):')
+            for _, sl in ipairs(ask.out or {}) do
+                imgui.TextColored(palette.dim, tostring(sl.name) .. ':')
+                imgui.SameLine()
+                imgui.TextUnformatted(table.concat(sl.items or {}, ', '))
+            end
+        end
         imgui.PopTextWrapPos()
         imgui.TextColored(palette.dim, 'Gear you want kept out: "Pack: never store" in MeebSwap settings.')
         local engine = (ctx.settingsFiles ~= nil) and ctx.settingsFiles.Engine() or nil
-        if imgui.Button('Pack these##gcedit_packgo') then
+        if (ask.n > 0) and imgui.Button('Pack these##gcedit_packgo') then
             imgui.CloseCurrentPopup()
             editorState.ui.packAsk = nil
             if (engine ~= nil) and engine.Pack() then
@@ -1720,8 +1734,8 @@ local function draw_set(set)
                 feedback('Pack did not start: stand by a Porter Moogle (the chat line says why).')
             end
         end
-        imgui.SameLine()
-        if imgui.Button('Cancel##gcedit_packno') then
+        if ask.n > 0 then imgui.SameLine() end
+        if imgui.Button(((ask.n > 0) and 'Cancel' or 'Close') .. '##gcedit_packno') then
             imgui.CloseCurrentPopup()
             editorState.ui.packAsk = nil
         end

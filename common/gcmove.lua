@@ -225,7 +225,8 @@ function M.Release()
     end
 end
 
-function M.Busy() return (active ~= nil) or (#legs > 0) end
+function M.Busy() return (active ~= nil) or (#legs > 0) or (report ~= nil) end -- (report: its line not said yet;
+-- Get gear's own end line waits for it, dev 12-24 'bag moves done' came before 'Moved 7 of 7')
 function M.Pending() return #legs + ((active ~= nil) and 1 or 0) end
 function M.Cancel()
     legs, active = {}, nil
@@ -362,7 +363,7 @@ start_pump = function(queued)
             end
         end)
     end
-    if (queued == 0) and not M.Busy() then
+    if (queued == 0) and (active == nil) and (#legs == 0) then
         report = nil
     end
 end
