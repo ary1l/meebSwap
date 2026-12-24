@@ -1,6 +1,6 @@
 # meebSwap
 
-[![Downloads](https://img.shields.io/github/downloads/ary1l/goomswap/total?label=downloads)](https://github.com/ary1l/goomswap/releases)
+[![Downloads](https://img.shields.io/github/downloads/ary1l/meebSwap/total?label=downloads)](https://github.com/ary1l/meebSwap/releases)
 
 A LuAshitacast framework for FFXI on **Ashita v4**: one engine, a job file for each of the 22 jobs, and a set editor
 in game and in the MeebSuite app. Pick gear you own; the editor writes the Lua.
@@ -30,7 +30,7 @@ Optional:
 
 ## Install
 
-1. Download the newest [release](https://github.com/ary1l/goomswap/releases) zip.
+1. Download the newest [release](https://github.com/ary1l/meebSwap/releases) zip.
 2. Copy its `common` and `examples` folders into `<Ashita>/config/addons/luashitacast/`.
 3. Copy `examples/<JOB>.lua` into your character folder `luashitacast/<Name>_<ID>/`.
    No folder yet? Type `/lac newlua` in game, then replace the file it made with the example.
