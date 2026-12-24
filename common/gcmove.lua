@@ -2,11 +2,10 @@
 --
 -- How a leg goes (outgoing 0x029, atom0s XiPackets GP_CLI_COMMAND_ITEM_MOVE: ItemNum u32 @4, Category1 @8,
 -- Category2 @9, ItemIndex1 @10, ItemIndex2 @11; 82 = 0x52 when moving to another container):
---   - Bellhop (Thorny's plugin) when it is loaded and the item's id is the only one of it in the bag it leaves:
---     /bh get <id> <n> <bag> (bag to Inventory) or /bh put <id> <n> <bag> (Inventory to bag). Bellhop names items by
---     id, never by slot, so it is only asked when it can't pick the wrong copy.
---   - else the packet itself, for that exact slot: two augmented copies of one item move the one asked for.
--- A move between two bags that aren't Inventory goes through Inventory (Bellhop only moves to or from Inventory).
+--   - always the packet itself, for that exact slot: two augmented copies of one item move the one asked for.
+--     (Before 12-24 a loaded Bellhop plugin was asked instead, /bh get / put; its own "no space" refusals then showed
+--     up as MeebSwap's, so MeebSwap no longer calls Bellhop at all.)
+-- A move between two bags that aren't Inventory goes through Inventory.
 -- Paced: one leg in flight, then MOVE_GAP before the next (a burst of item moves reads as a flood to the server).
 -- Dropping (M.Drop) goes through the same queue: outgoing 0x028 (atom0s XiPackets GP_CLI_COMMAND_ITEM_DUMP: ItemNum
 -- u32 @4, Category @8, ItemIndex @9; 12 bytes), from Inventory only, as the game's own menu, each confirmed (Inventory
@@ -17,9 +16,6 @@ local M = {}
 
 M.BAG_NAMES = { [0] = 'Inventory', 'Safe', 'Storage', 'Temporary', 'Locker', 'Satchel', 'Sack', 'Case', 'Wardrobe',
     'Safe 2', 'Wardrobe 2', 'Wardrobe 3', 'Wardrobe 4', 'Wardrobe 5', 'Wardrobe 6', 'Wardrobe 7', 'Wardrobe 8' }
--- Bellhop's container names (its main.cpp ContainerNames), by bag id
-local BH_NAMES = { [0] = 'inventory', 'safe', 'storage', 'temporary', 'locker', 'satchel', 'sack', 'case', 'wardrobe',
-    'safe2', 'wardrobe2', 'wardrobe3', 'wardrobe4', 'wardrobe5', 'wardrobe6', 'wardrobe7', 'wardrobe8' }
 M.WARDROBES = { 8, 10, 11, 12, 13, 14, 15, 16 }
 M.STORE_BAGS = { 5, 6, 7, 1, 9, 4, 2 } -- Satchel, Sack, Case, Safe, Safe 2, Locker, Storage: where unused gear goes
 M.TO_BAGS = { 5, 6, 7, 1, 9, 4, 2, 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- every bag a piece can go to: those, then
@@ -114,11 +110,6 @@ local function copies_in(bag, id)
     return n
 end
 
-local function bellhop_loaded()
-    local pm = AshitaCore:GetPluginManager()
-    return (pm ~= nil) and ((pm:Get('Bellhop') ~= nil) or (pm:Get('bellhop') ~= nil))
-end
-
 -- The packet: 12 bytes, header id 0x029 with size 3 (dwords) in its top 7 bits, sync 0.
 local function send_packet(from, to, index, count)
     local p = { 0x29, 0x06, 0x00, 0x00,
@@ -137,13 +128,7 @@ end
 
 local function send(leg, it, index)
     local count = leg.count or it.Count or 1
-    if bellhop_loaded() and (copies_in(leg.from, it.Id) == 1) then
-        local cmd = (leg.to == 0) and string.format('/bh get %d %d %s', it.Id, count, BH_NAMES[leg.from])
-            or string.format('/bh put %d %d %s', it.Id, count, BH_NAMES[leg.to])
-        AshitaCore:GetChatManager():QueueCommand(-1, cmd)
-    else
-        send_packet(leg.from, leg.to, index, count)
-    end
+    send_packet(leg.from, leg.to, index, count)
 end
 
 -- The equip slot (LAC's 1-16) wearing bag/index, or nil.

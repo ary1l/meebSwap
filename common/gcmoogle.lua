@@ -430,6 +430,8 @@ function M.New(g, orders)
         r.gearBags, bad1 = M.Bags(gearList, true, M.GEAR_BAGS)
         r.putBags, bad2 = M.Bags(putList, false, M.STORE_BAGS)
         for _, b in ipairs(r.gearBags) do if b == 0 then r.invIsGearBag = true end end
+        -- dev 12-24: with no Wardrobe room a piece stays in (or comes to) Inventory, even when GearBags leaves it out
+        if not r.invIsGearBag then r.gearBags[#r.gearBags + 1], r.invIsGearBag = 0, true end
         return bad1, bad2
     end
 

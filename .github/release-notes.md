@@ -19,6 +19,7 @@ The first full release. The big changes are a set editor that shows you what to 
 - Gear you got this session shows NEW. The search box also finds settings and commands.
 - Ranged sets and pet sets have headings of their own (Ranged, Pet). Your own heading order is kept.
 - + New set warns about a name MeebSwap never wears and offers the near miss.
+- Get gear and bag moves never call the Bellhop plugin any more (its "no space" lines read as MeebSwap's): MeebSwap moves every piece itself. With no Wardrobe room, a piece stays in or comes to Inventory.
 - Get gear and Pack ask you to save first, and Pack shows what goes on which slip before anything moves.
 - Messages show in the middle of the editor, and the Messages button lists the last 20.
 
