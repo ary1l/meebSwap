@@ -625,6 +625,7 @@ return function(imgui, palette, set_tip)
             else n = stack end
             rows[#rows + 1] = { name = real, n = n }
             b.a[1], b.n[1], b.err, b.sel, changed = '', '', nil, nil, true
+            b.added = string.lower(text) -- (the box keeps its text while it has focus: no list for it again)
         end
         if b.sel ~= nil then
             imgui.SameLine()
@@ -635,7 +636,9 @@ return function(imgui, palette, set_tip)
             imgui.SameLine()
             if button('+ Add ' .. b.sel.name .. '##' .. id, 'accent') then add(b.sel.name) end
         end
-        if (text ~= '') and (opts.find ~= nil) and ((b.sel == nil) or (string.lower(b.sel.name) ~= string.lower(text))) then
+        if (b.added ~= nil) and (b.added ~= string.lower(text)) then b.added = nil end
+        if (text ~= '') and (opts.find ~= nil) and ((b.sel == nil) or (string.lower(b.sel.name) ~= string.lower(text)))
+            and (b.added == nil) then
             local hits, more = opts.find(text)
             if hits == nil then
                 imgui.TextColored(palette.dim, tostring(more or 'Reading item names...'))

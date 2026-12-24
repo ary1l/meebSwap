@@ -224,8 +224,11 @@ function ctx.check_file()
                         add('Not yours', s.name, slot, s.name .. ' ' .. slot .. ': ' .. v.name .. ' is not in your '
                             .. 'bags. Pick another piece, or Get gear if it is on a slip.')
                     elseif equippable == false then
-                        add('In the wrong bag', s.name, slot, s.name .. ' ' .. slot .. ': ' .. v.name .. ' is in your '
-                            .. tostring(bag) .. ', where gear can\'t be put on. Move it to a wardrobe.')
+                        -- not a fault: Get gear moves it (off a slip by a Porter Moogle), so it isn't counted on the
+                        -- button (dev 12-24: the count read 69 on a file with nothing wrong)
+                        add('Get gear moves these', s.name, slot, s.name .. ' ' .. slot .. ': ' .. v.name .. ' is in your '
+                            .. tostring(bag) .. ' (sets can\'t use it there). Get gear on this job moves it into a '
+                            .. 'wardrobe' .. (string.find(tostring(bag), '^Slip') and ', by a Porter Moogle.' or '.'))
                     end
                 end
             end
@@ -242,6 +245,16 @@ function ctx.check_file()
             end
         end
     end
+    -- one heading per kind, worst first (they were added set by set, so a kind's rows came apart under repeated
+    -- headings); the set order kept within a kind
+    local RANK = { ['Empty main set'] = 1, Typo = 2, ['Never worn'] = 3, ['Not yours'] = 4,
+        ['Get gear moves these'] = 5, ['New gear'] = 6 }
+    for i, it in ipairs(out) do it.at = i end
+    table.sort(out, function(a, b)
+        local ra, rb = RANK[a.kind] or 9, RANK[b.kind] or 9
+        if ra ~= rb then return ra < rb end
+        return a.at < b.at
+    end)
     return out
 end
 function ctx.draw_check_file()
@@ -1201,7 +1214,7 @@ local function draw_sets()
         cc.checkRev, cc.checkAt, cc.checkN = editorState.document.revision, os.clock(), 0
         local okC, list = pcall(ctx.check_file)
         for _, it in ipairs(okC and list or {}) do
-            if it.kind ~= 'New gear' then cc.checkN = cc.checkN + 1 end
+            if (it.kind ~= 'New gear') and (it.kind ~= 'Get gear moves these') then cc.checkN = cc.checkN + 1 end
         end
     end
     if cc.checkN > 0 then imgui.PushStyleColor(ImGuiCol_Text, palette.warn) end
