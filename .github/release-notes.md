@@ -1,77 +1,45 @@
 ## MeebSwap next
 
-**New**
-- App: the open set editor picks up bags that arrive late (opened just after a login) and gear you get while it is open, by itself, unsaved edits kept. (untested in game)
-- App Home: Rescan bags, under the characters. Every connected game sends its bags again and the open set editor reads them, unsaved edits kept: for items missing when the app was opened just after a login. (untested in game)
-- Bar pill menus look: more room around and between rows, a thin border, the title bright with a line under it, the round buttons shown in a legend with words (loads on it, the key skips it), and hide this pill / reset all on one row. (untested)
-- Bar pill menus (right-click): the title shows its command (Tank mode /tankset); hovering a value shows the command that picks it (/tankset 2), for macros; a line says what the two round buttons are; plainer words (Changes here are for, hide this pill, reset all to how they loaded, Hotkey). (untested)
-- Set editor: New job file asks which job first. In the companion app, From my gear's draft opens (it stayed on the waiting screen). (untested)
-- Settings, Packer and Get gear lists: one click on a found item adds it (with a stack; change the count in its row). Was a pick, then + Add. (untested)
-- Item tooltips no longer name a color for augments ("In blue"): a theme can change it. (untested)
-- Companion app: the set editor no longer closes when a /wm weapon mode is on (mode pills called a function the app doesn't have). (untested)
-- Bar: right-click Edit to take it off the bar (saved as `edit` in Hidden on the bar, Settings > Bar & HUD, which brings it back); /meeb edit still opens the editor. (untested)
-- Set editor: "Check my file" shows how many things it found, in yellow ("Check my file (3)"), counted again on each edit and every few seconds; new gear doesn't count. Each typo it lists has "Rename to <the name it likely meant>", which opens the rename box filled in. (untested)
-- Set editor: while /wm, /mset, /idleset, /rset, /magset, /shotset or /qdset has a mode on, the sets made for that mode (Tp_Acc, Idle_Chango, Nuke_Macc...) show a green "/mset Acc"-style pill in the list, so you can see what the mode changes. (untested)
-- Set editor: the set search box finds more than sets. Under it, "Also:" offers Settings with "<what you typed>" (opens MeebSwap settings searched for it) and up to 4 matching commands from /meeb help (hover for the line, click for it in chat). (untested)
-- Set editor, New job file: "From a friend's MeebSwap file" (its whole path) takes only that file's sets, checked to be plain gear (anything that runs code is refused), puts them in MeebSwap's own example code for the job picked, and opens it as a draft; their rules and code are not copied, and nothing changes until Save. (untested)
-- Set editor: the first time it shows BST, PUP, COR, RNG, BRD, THF or SMN for a character, a short card says what MeebSwap does by itself on that job (jugs and pet food, /pupmode auto, Quick Draw, True Shot, songs, TH, Blood Pacts), until Got it. (untested)
-- Set editor: gear you got since the editor first opened this game session shows "NEW" in the gear list, and Check my file lists new pieces that no set has yet. (untested)
-- Set editor, Save review: "Heads up" lines in plain words when this save leaves Idle or Tp_Default empty or deletes one, or takes one piece out of 5 or more sets. Saving still works; it only says so first. (untested)
-- Set editor, a set's More menu: "Wear it now (15 seconds)" puts the set on and holds it for 15 seconds, so you can look at it in the game's equipment and status screens, then gear swaps as before. Unsaved pieces go on by name. Locked slots are left alone. (untested)
-- Set editor: "Undo last save" for 10 minutes after a Save (while nothing new is unsaved): after a Yes, it puts the job file back as it was before that save, from the backup the save made, and reloads it. The file as it was is kept as a backup too. (untested)
-- Set editor: a quick tour, three steps on the Next: line, each pulsing its pane (your sets on the left, the slots in the middle, the gear on the right and Save + reload), with Next and Skip tour. It runs once per character on a new job file (when Getting started shows); the Editor menu's "Quick tour" runs it again any time. (untested)
-- Set editor, an imported draft (/meeb import, Find my GearSwap files): "From your import:" at the top lists what the import renamed, merged or left out, how many sets your file didn't have, and a button to each set it names, until "Done, hide this". (untested)
-- Set editor, a set's More menu: "Copy set as text" puts its gear on the clipboard (as a job file has it) to send a friend; "Paste gear from text..." opens a box to paste a set into the open set, MeebSwap / LuAshitacast or GearSwap text (`sets.engaged = { head=... }` works too). Unsaved until Save; gear you don't own shows in To fill. (untested)
-- Set editor: an "On now" line under Next: shows the sets your last action put on, in order (Engaged: Tp_Default, Tp_Acc...; a weapon skill: its sets), with how long ago; click one to open it. Hidden with the tips. (untested)
-- Set editor: "Check my file" beside the set list's filters lists what needs a look, in plain words and grouped: an empty Idle / Tp_Default / Ws_Default, gear you don't own, gear in a bag sets can't use (safe, storage, satchel...), set names that read like typos, sets nothing puts on. Each line has Go there (the set, and the slot when it's one piece). (untested)
-- Set editor, set list: the main sets say when they're on in a word beside their name (Idle standing, Tp_Default fighting, Ws_Default weapon skills, Precast fast cast, Midcast casting, Dt with /dt, Movement running, PetAction pet moves, Idle_Pet, Preshot snapshot, Midshot ranged shots), and each Weapon_ set its /wm command (Weapon_Naegling: /wm naegling); an open weapon set's Next: line says what it does. (untested)
-- Set editor: a "Next:" line under the top bar says the one thing to do now (open a set, fill an empty set, pick the piece for the slot you clicked, the To fill tab, Save + reload when edits wait, the Rules page's steps), and a soft pulsing frame shows where to click: the set list, the slots, the right pane, the To fill tab or the Save button. The layout is the same. "Hide tips" turns it off for the character; the Editor menu's "Show tips again" brings it back. While Getting started is shown it has the steps, and Next waits. (untested)
-- PUP: `gcinclude.PupAutoMode = true` (or MeebSwap settings, This job: "Pup mode follows the automaton") sets /pupmode from your automaton's head and frame when they change: Valoredge Frame Melee (with a Soulsoother Head Tank), Sharpshot Frame Ranger, a Sharpshot / Stormwaker / Spiritreaver Head Mage, Harlequin Frame Melee with its own head, else Tank. Read from the game's job data packet (0x0044). Off by default until tested; `/pupmode auto` turns it on or off for the session and says what it reads now. (untested)
-- Rules: "Or start from:" buttons beside + New rule (HP low, A buff is up, Asleep, In a zone, One spell, Pet HP low) open the rule builder filled in: change the value, pick the set, Save rule. (untested)
-- Set editor, + New job file: "Find my GearSwap files" lists the GearSwap files that make sets (Selindrile's `Name_BST_Gear.lua`, Mote's, your own) in your character's folder, luashitacast\, luashitacast\gearswap\ and Windower's `addons\GearSwap\data` (and its folder for your character) at the usual install places, each with an Import button, plus a box for a file's whole path. Import is `/meeb import` without typing: a `<JOB>.proposed.lua` draft to check, nothing changed until Save. (untested)
-- Set editor: its messages show in the middle of the screen for a few seconds (longer ones stay longer), and a Messages button on the top bar lists the last 20 (dev 12-22: they were small, at the top right). (untested)
-- Set editor: one Undo / Redo for every change, with Ctrl+Z and Ctrl+Y: slot edits, Copy from, Use worn, Revert set, new / deleted / renamed sets, rules and settings staged for this job (100 steps; a Save or reload starts it over). Undo slot stays for one slot. (untested)
-- The MeebSwap bar is on by default, with an **Edit** button that opens the set editor in one click. Anyone who turned the bar off (`/meeb bar`, or `DisplayBar = false` in char.lua) keeps it off. On the example file (a new player), the set editor opens by itself once per character. (untested)
-- BST: Call Beast and Bestial Loyalty put a jug in Ammo by themselves (your set's jug when you carry it, else the one `/jug` picked, else the first carried), and Reward puts in your best carried pet food. With none carried the ability is stopped with "no jug in your bags" instead of failing. `/jug` cycles carried jugs, `/jug furious` picks one. Reward, Ready, Repair and Maintenance with no pet out are stopped with a line saying so. A jug of your own not on MeebSwap's list: `gcinclude.Jugs = { 'My Broth' }`; turn it all off with `gcinclude.PetItemAuto = false`. (untested)
+The first full release. The big changes are a set editor that shows you what to do next, job files made or imported with a few clicks, and a BST that brings its own jugs.
 
-- BST: Ready moves by kind. Make `Ready_Physical`, `Ready_Magic`, `Ready_Debuff` (over Ready_Magic), `Ready_MultiHit` or `Ready_PhysicalDebuff` and MeebSwap knows each move's kind: they go on over `PetAction`, and a set named after the move goes over them. The BST example has them empty; the set editor says when each goes on. New BST, PUP and DRG files call `gcinclude.WearPetAction` (PetAction, kind, move: each over the last, where a move's own set used to replace PetAction). Your own job file is not changed. `/meeb import` of a Selindrile BST file puts its MagicReady / DebuffReady / MultiHitReady / PhysicalDebuffReady there, and notes that its JugMode / RewardMode sets are no longer needed. (untested)
+**New players**
+- The MeebSwap bar is on by default, with an **Edit** button that opens the set editor. If you had turned the bar off, it stays off. Right-click Edit to take it off the bar.
+- On a new job file the editor opens by itself once, gives a three-step tour, and a **Next:** line says the one thing to do now while a soft frame shows where to click. Hide tips turns it off; Editor > Show tips again brings it back.
+- **+ New job file** asks which job, then starts from MeebSwap's example, the gear you carry, a friend's MeebSwap file (only its sets are taken) or a GearSwap file. **Find my GearSwap files** lists the ones on your PC. Everything opens as a draft: nothing changes until you Save.
+- On BST, PUP, COR, RNG, BRD, THF and SMN a short card says once what MeebSwap already does by itself.
 
-- BST and PUP examples: `Tp_Pet`, worn over your Tp set while you and your pet both fight (empty: nothing changes). New files only. (untested)
+**Set editor**
+- **Check my file** lists what needs a look, in plain words: empty main sets, gear you don't own or can't reach, names that look like typos, sets nothing puts on, new gear no set has yet. Each line takes you there.
+- Undo and Redo for every change (Ctrl+Z / Ctrl+Y), and **Undo last save** for 10 minutes after a Save. 10 backups are kept per job file (a number you set stays).
+- Unsaved edits survive a job change, `/lac reload` or a crash: the editor puts them back.
+- Save says "Heads up" before it leaves Idle or Tp_Default empty or takes one piece out of 5 or more sets.
+- **On now** shows the sets your last action put on. The main sets say when they're worn (standing, fighting, fast cast...), and the sets a mode changes are marked while that mode is on.
+- A set's More menu: **Wear it now (15 seconds)**, **Copy set as text** to send a friend, and **Paste gear from text** (MeebSwap, LuAshitacast or GearSwap).
+- Gear you got this session shows NEW. The search box also finds settings and commands.
+- Ranged sets and pet sets have headings of their own (Ranged, Pet). Your own heading order is kept.
+- + New set warns about a name MeebSwap never wears and offers the near miss.
+- Get gear and Pack ask you to save first, and Pack shows what goes on which slip before anything moves.
+- Messages show in the middle of the editor, and the Messages button lists the last 20.
 
-**Fixed**
-- Set editor: Preshot, Midshot, DoubleShot, TripleShot and their versions have their own Ranged heading, after Melee. They were under Casting or Other. "Wear this when..." on one starts from a shot, not a spell. (untested)
-- App: the set editor no longer closes with an error when you hold Ctrl (Ctrl+Z / Ctrl+Y undo and redo there now) or pick a job under New job file, and Copy set as text copies. (Ctrl tested in the app)
-- Set editor: one note at a time over the sets, the most pressing first (a problem, the tour, an import's checklist, Getting started, the job card, then Next: or On now); the next comes up when you finish or hide the one before. They used to stack, up to eight. "Undo last save" is beside "saved" at the top, and a draft says "draft" there. (untested in game)
-- Set editor: the job card (what MeebSwap does by itself on BST, PUP, COR, RNG, BRD, THF, SMN) never showed; now it does, once per job. (untested in game)
-- Set editor: its messages show over the editor's own window, not the middle of the game screen, and Confirm save + reload blinks as Save + reload does. (untested in game)
-- `/meeb` with a word it doesn't know says where MeebUI's commands are too (`/mui help`).
-- Chat lines in plain words with what to do: no ranged modes / no weapon modes say where in the editor to add them, a skipped or misplaced rule points to the Rules page and the fix, and a part that failed to load says to copy MeebSwap's common folder again. (untested)
-- `/meeb import`: a set named after a spell, ability or weapon skill with a typo or other spelling (`Eviceration`, `Ragin Axe`, `HealingBreath`, `Chant Du Cygne`) gets the game's name (`Evisceration`, `Raging Axe`, `Healing Breath`...), so it is worn; only when one game name is that close, never a name MeebSwap itself uses. Listed in the draft's notes. (untested)
-- Set editor, Getting started on the example file: "Coming from GearSwap? Import my GearSwap file" under its first step. (untested)
-- `/meeb import` of Mirdain's files (checked on all 22 of its sample jobs): BST's `Pet_Midcast.TP` / `.MAB` / `.MACC` / `.Multi` become `Ready_Physical` / `Ready_Magic` / `Ready_Debuff` / `Ready_MultiHit` (they were sets named TP, MAB, MACC and Multi that nothing wears); its base tables that are only copied into other sets (`WS.MAB`, `Midcast.MAB`, `QuickDraw.ACC` / `.DMG` / `.STP`, DRG's `Pet_Midcast.Breath`) and the example `Pet_Midcast['TP Drainkiss']` are left out with a note instead of landing as dead sets. Selindrile's and the maintained fork's files import as before. (untested in game)
-- Set editor, Create sets from this on pet sets: on BST's `PetAction`, the five Ready kinds (`Ready_Physical`, `Ready_Magic`...); on PUP's `Idle_Pet`, `Pet_Only_Tp` and `Pet_WS`, their /pupmode versions (`Idle_Pet_Tank`, `Pet_Melee`, `Pet_WS_Ranger`...); and on `PetAction` or a `Ready_` kind, a set for each move your pet used this session (of that kind), one tick each instead of typing move names. (untested)
-- Set editor, Create sets from this on a weapon mode's shot set (`Midshot_Gandiva`, `Midshot_Gandiva_PDL`, `Midshot_Gandiva_TrueShot`, Preshot too) offers that weapon's buff sets (`Buffs_Midshot_Gandiva['Aftermath: Lv.3']`...), which were only reachable by typing the whole name. (untested)
-- Set editor, new weapon mode (/wm): the name starts filled in from your main hand (Naegling; Mpu Gandring -> Mpu) when that name is free. New melee mode (/mset): the usual names (Acc, MidAcc, HighAcc, Hybrid, DT, SubtleBlow, Refresh) are one click each, minus the ones you have. (untested)
-- MeebSwap settings: one way to put changes to use. Whatever waits, a change for this job (written by Save) or a setting saved for all jobs or everyone (used after a reload), one "Save + reload" button at the top of the window does it, and says what waits. Messages name the setting the way the window does ("Gear on job change", not `AutoSwapOnJob`). (untested)
-- Set editor: Pack first shows what it would store on which storage slip, with Pack these / Cancel; nothing moves on one click. (untested)
-- Set editor, New job file: "From my gear" for a job you're not on is greyed and says "change to BST first" (it reads the gear you carry for that job), instead of a chat line after the click. (untested)
-- Rules: Buff up / Buffs all up / Buff not up get a "+ Buff" pick list from the game's buffs, Action name a "+ Pick" list of the spells and abilities you know; a typed buff, action or item (One item) the game doesn't know is said under the box ("this never matches"). (untested)
-- Set editor: when Save finds the job file changed on disk, "Save mine anyway" keeps the other version as a backup and saves your edits (before, the only choice dropped them). (untested)
-- Set editor: 10 backups kept per job file by default (was 3); a number you set in EditorBackupKeep is kept. (untested)
-- Set editor: Getting started's Hide (and finishing it) is remembered after a game restart, per character and file, and Getting started also shows on a job file whose sets are all empty (New job file, Empty sets). (untested)
-- Set editor, plain words: "Keep only my gear (/meeb build)" -> "Keep only gear I own", "Set displaced rule" -> "Leave empty (2-handed weapon)", "Drop commented line" -> "Clear this slot", "Rename on Save" -> "Rename", "/meeb build notes" -> "build notes", "Weapon cycle removals" -> "Weapon modes removed"; Rules: "Job layer / Over everything" -> "Normal / Always wins", "with its weapon and /mset versions" -> "also its weapon and Acc versions", "More: layer, cancel it, note" -> "More options", "(Lua pattern)" -> "a pattern (advanced)"; the Save review says "Rules: N" instead of code. Commands stay in the hover text. (untested)
-- Set editor, set list: a set name with a likely typo shows a "typo?" mark and one nothing ever puts on shows "never worn", on the row itself (hover for what to do), not only in the hover or the filters. (untested)
-- Set editor: a "+ New job file" button beside the file name (it was inside the file list). (untested)
-- Set editor, + New set: shot sets (Preshot, Midshot, Midshot_Acc, Buffs_Preshot, Buffs_Midshot, Buffs_Midshot_TrueShot) and a buff row's Shot button are offered only on RNG and COR or a file whose Preshot / Midshot sets have gear; Buffs_MultiShot_TP / _Dmg only on RNG and COR. (dev 12-22: an RDM file was offered them) (untested)
-- Set editor: pet sets have a Pet heading of their own (PetAction, Pet_*, Idle_Pet, Ready_*, Tp_Pet, BloodPact*, BP_Delay), so a BST / PUP / SMN player finds them in one place. Your own heading order is kept; Pet joins it. (untested)
-- Set editor: Get gear and Pack with unsaved edits read "(save first)" and open Save instead of running on your old sets. (untested)
-- Set editor never loses unsaved edits: a job change, `/lac reload` or a crash keeps them beside the job file, and the editor puts them back the next time it opens on that job (a plain `/lac reload` opens it again by itself). If the job file changed in the meantime they're kept in `<JOB>.lua.gcedit-unsaved.old` instead of being put back. (untested)
-- Set editor, + New set: a typed name MeebSwap never wears no longer gets a plain Make. It says so, offers the near-miss as one click (`Tp_Acurracy` -> Make `Tp_Accuracy` instead) and keeps a small "Make anyway (only my own code wears it)". "from..." is now "Copy of...". (untested)
-- Set editor, Rename: a buff set's new name must be the game's buff name(s), as + Buff checks. (untested)
-- Rules: Wear has a Pick set list beside the box, and Save rule refuses a set you don't have (or, ticked, its _weapon / _mode versions). (untested)
-- `/meeb import` of a Selindrile / Mote BRD file: its song precast sets get names MeebSwap wears (`SongDebuff_Precast` -> `Wind_Precast`, `DaurdablaDummy_Precast` -> `Dummy_Precast`, `Lullaby_Precast` -> `Foe Lullaby_Precast`, each worn by a rule; `Mazurka_Precast` by a rule) and its FullLength `Daurdabla` set becomes `Harp` (`/forcestring`). CastingMode AoE / Resistant precast sets, a tier's precast that is the same as its family's (`Horde Lullaby II_Precast`) and the unused `SongRecast` are left out with a note, instead of sitting in the file as sets nothing wears. (untested)
-- BRD example: Pining Nocturne and Maiden's Virelai (enemy songs, bg-wiki) wear Wind like the other enemy songs. Only new files and imports get it; your BRD.lua is not changed. (untested)
-- Set editor: the X with unsaved edits asks every time (Save first / Discard them / Keep editing); a second X no longer throws them away. (untested)
+**Rules**
+- **Or start from:** buttons (HP low, A buff is up, Asleep, In a zone, One spell, Pet HP low) open the builder filled in. Buffs, spells and abilities are picked from lists, and one the game doesn't know is pointed out.
+
+**Jobs**
+- BST: Call Beast and Bestial Loyalty put a jug in Ammo by themselves: your set's, else the one picked with `/jug`, else the first you carry. Reward uses your best pet food. With none you can use, the ability is stopped and chat says why. `gcinclude.PetItemAuto = false` turns this off.
+- BST: Ready moves by kind: `Ready_Physical`, `Ready_Magic`, `Ready_Debuff`, `Ready_MultiHit` and `Ready_PhysicalDebuff`.
+- PUP: `/pupmode auto` follows your automaton's head and frame. Off by default.
+- BST and PUP examples have `Tp_Pet`, for when you and your pet both fight.
+- BRD example: Pining Nocturne and Maiden's Virelai wear Wind, like the other enemy songs. Your own BRD file is not changed.
+
+**App**
+- The open set editor picks up bags that arrive late and gear you get while it is open. **Rescan bags** on Home reads them again by hand.
+- The editor stays open while a weapon mode is on, when you hold Ctrl, and when you pick a job under New job file.
+
+**Also better**
+- `/meeb import` reads more GearSwap files correctly: Mirdain's BST and DRG pet sets, Selindrile's and Mote's BRD song sets, and misspelled spell, ability and weapon skill names. What it changed or left out is listed at the top of the draft.
+- Bar menus (right-click a pill) are roomier, name their commands for macros and say what each button does.
+- MeebSwap settings has one Save + reload button for whatever is waiting. Lists add a found item with one click.
+- Plainer words across the editor, the rules and chat lines.
 
 ## MeebSwap 0.99.18
 
