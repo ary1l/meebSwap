@@ -1,6 +1,7 @@
 ## MeebSwap next
 
 **New**
+- App: the open set editor picks up bags that arrive late (opened just after a login) and gear you get while it is open, by itself, unsaved edits kept. (untested in game)
 - App Home: Rescan bags, under the characters. Every connected game sends its bags again and the open set editor reads them, unsaved edits kept: for items missing when the app was opened just after a login. (untested in game)
 - Bar pill menus look: more room around and between rows, a thin border, the title bright with a line under it, the round buttons shown in a legend with words (loads on it, the key skips it), and hide this pill / reset all on one row. (untested)
 - Bar pill menus (right-click): the title shows its command (Tank mode /tankset); hovering a value shows the command that picks it (/tankset 2), for macros; a line says what the two round buttons are; plainer words (Changes here are for, hide this pill, reset all to how they loaded, Hotkey). (untested)

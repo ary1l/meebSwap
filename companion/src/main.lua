@@ -363,6 +363,13 @@ L.On.hello = function(c)
     if c.eng == nil then c.eng = E.NewEngine(c) end
     if (app.db == nil) and (app.dbLoad == nil) then c.Send({ t = 'resources' }) end
 end
+-- its bags changed: the open set editor reads them again a second after the last one, unsaved edits kept (gcedit's
+-- watch_bags; in game the item packets tell it). A game still logging in sends most of them after the first read, so
+-- what comes in the first minute is not marked NEW.
+local function bags_came(c)
+    if (c ~= app.active) or (app.openFor ~= c.key) then return end
+    E.Fire('packet_in', { id = 0x01E, loading = love.timer.getTime() - (c.readyAt or 0) < 60 })
+end
 -- its game's world is whole (a new connection's): the editor uses it from now
 L.On.ready = function(c)
     E.FillEngine(c.eng, c.world.engine)
@@ -370,13 +377,17 @@ L.On.ready = function(c)
     c.stale = stale(c)
     if not c.seen then E.Note(name_of(c) .. ' connected.', false) end
     if c.rescan ~= nil then c.rescan.n = 17 end -- (all its bags just came)
+    c.readyAt = love.timer.getTime()
+    bags_came(c)
     c.seen = true
     L.Save(c)
 end
 L.On.part = function(c, name)
     if (name == 'engine') and (c.world.engine ~= nil) then E.FillEngine(c.eng, c.world.engine) end
+    if string.match(tostring(name), '^bag%d+$') == nil then return end
+    bags_came(c)
     local rs = c.rescan -- Home > Rescan bags: its bags as they come
-    if (rs ~= nil) and string.match(tostring(name), '^bag%d+$') and not rs[name] then rs[name], rs.n = true, rs.n + 1 end
+    if (rs ~= nil) and not rs[name] then rs[name], rs.n = true, rs.n + 1 end
 end
 L.On.resources = function(_, path)
     if (app.db ~= nil) and not app.dbFresh then return end

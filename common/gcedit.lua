@@ -359,8 +359,9 @@ local function where(name)
     return g.bag, g.equippable
 end
 
-local function rescan()
+local function rescan(loading) -- loading: the game was still filling its bags (the companion app): not new gear
     local timing = profiler.Start()
+    local before = editorState.inventory.firstByName
     editorState.inventory.items, editorState.inventory.firstByName = scan_owned()
     -- new gear marks (dev 12-22): the pieces held when the editor first scanned this game session (per character);
     -- a piece not in it is new
@@ -370,6 +371,11 @@ local function rescan()
         local seen = {}
         for _, g in ipairs(editorState.inventory.items or {}) do seen[g.lname or string.lower(tostring(g.name))] = true end
         GcEditFirstSeen[who] = seen
+    elseif loading and (before ~= nil) then
+        for _, g in ipairs(editorState.inventory.items or {}) do
+            local name = g.lname or string.lower(tostring(g.name))
+            if before[name] == nil then GcEditFirstSeen[who][name] = true end
+        end
     end
     editorState.inventory.copiesByName = {}
     for _, gear in ipairs(editorState.inventory.items) do
@@ -3564,12 +3570,16 @@ local function guarded(fn)
 end
 -- Bag changes from outside the editor (Porter, trades, the auction house, another addon): the server's item packets
 -- (atom0s XiPackets: 0x001E ITEM_NUM, 0x001F ITEM_LIST, 0x0020 ITEM_ATTR) mark the scan stale; it runs again once
--- they have stopped for a second.
+-- they have stopped for a second. In the companion app its link says so (main.lua L.On.part), with e.loading just
+-- after a game connected.
 ctx.watch_bags = function(on) -- (a ctx field: this file is at Lua's 200 locals)
     if on then
         local bagPackets = { [0x001E] = true, [0x001F] = true, [0x0020] = true }
         ashita.events.register('packet_in', 'gcedit_bags', function(e)
-            if bagPackets[e.id] and editorState.open then editorState.inventory.changedAt = os.clock() end
+            if bagPackets[e.id] and editorState.open then
+                editorState.inventory.changedAt = os.clock()
+                editorState.inventory.loading = editorState.inventory.loading or (e.loading == true)
+            end
         end)
     else
         ashita.events.unregister('packet_in', 'gcedit_bags')
@@ -3580,8 +3590,10 @@ local function render()
     if not editorState.open then return end
     local changedAt = editorState.inventory.changedAt
     if (changedAt ~= nil) and (os.clock() - changedAt > 1) then
-        editorState.inventory.changedAt = nil
-        rescan()
+        local loading = editorState.inventory.loading
+        editorState.inventory.changedAt, editorState.inventory.loading = nil, nil
+        rescan(loading)
+        editorState.cache.bagsRev = (editorState.cache.bagsRev or 0) + 1
         editorState.ui.bagsC, editorState.ui.tpWorn = nil, nil -- the Bags tab's Unused gear, the worn weapons
     end
     if (AshitaCore:GetFontManager():GetVisible() == false) or (AshitaCore:GetGuiManager():GetVisible() == false) then
