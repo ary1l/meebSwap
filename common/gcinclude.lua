@@ -3251,6 +3251,39 @@ function gcinclude.AmmoFor(range, ammo)
     return false
 end
 
+-- Item, spell and buff names: LuAshitacast turns each one from the game's text (Shift-JIS) into UTF-8 again at every
+-- look at your gear (encoding.lua, two 4096-character buffers and two Windows calls a name), several hundred times a
+-- swap. The same text always gives the same name, so each is kept the first time. LuAshitacast's files stay as they
+-- are; Unload puts its function back.
+local NAMES_MAX = 4000 -- names kept, then it starts over
+function gcinclude.WrapNames()
+    local ok, enc = pcall(require, 'encoding')
+    if (not ok) or (type(enc) ~= 'table') then return end
+    local raw = enc.ShiftJIS_To_UTF8
+    if (type(raw) ~= 'function') then return end
+    if (type(enc.GcNames) == 'table') and (enc.GcNames.fn == raw) then return end -- on already
+    local seen, count = {}, 0
+    local function convert(self, input, ...)
+        if (type(input) ~= 'string') then return raw(self, input, ...) end
+        local name = seen[input]
+        if (name ~= nil) then return name end
+        name = raw(self, input, ...)
+        if (type(name) == 'string') then
+            if (count >= NAMES_MAX) then seen, count = {}, 0 end
+            seen[input], count = name, count + 1
+        end
+        return name
+    end
+    enc.GcNames = { raw = raw, fn = convert }
+    enc.ShiftJIS_To_UTF8 = convert
+end
+function gcinclude.UnwrapNames()
+    local ok, enc = pcall(require, 'encoding')
+    if (not ok) or (type(enc) ~= 'table') or (type(enc.GcNames) ~= 'table') then return end
+    if (enc.ShiftJIS_To_UTF8 == enc.GcNames.fn) then enc.ShiftJIS_To_UTF8 = enc.GcNames.raw end
+    enc.GcNames = nil
+end
+
 function gcinclude.WrapBuffer()
     if (gEquip == nil) or (gEquip.GcRawToBuffer ~= nil) then return end
     gEquip.GcRawToBuffer, gEquip.GcRawClear, gEquip.GcRawProcess = gEquip.EquipItemToBuffer, gEquip.ClearBuffer,
@@ -4709,6 +4742,7 @@ function gcinclude.Unload()
             gEquip.ProcessImmediateBuffer, gEquip.GcRawImmediate = gEquip.GcRawImmediate, nil
         end
     end
+    gcinclude.UnwrapNames()
     gcdisplay.Unload()
     if (gcinclude.Editor ~= nil) then -- unsaved editor edits are kept on disk first (gcedit.Unload)
         if gcinclude.Editor.Unload ~= nil then gcinclude.Editor.Unload() else gcinclude.Editor.Close() end
@@ -5152,6 +5186,7 @@ function gcinclude.Initialize()
     gcinclude.WrapHoldHandlers()
     gcinclude.WrapEquip()
     gcinclude.WrapBuffer()
+    gcinclude.WrapNames()
     gcinclude.WrapActionPacket()
     gcinclude.InitStep(0)
 end

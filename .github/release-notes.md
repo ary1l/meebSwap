@@ -11,6 +11,7 @@
 - Settings > Items & Packer > **Pack: never store** finds gear names as you type, from the game's own list: type part of a name (volte har) and click the match to add it. Capacity capes and the element gear's "never swapped out" list do the same. Matches under a box at the window's bottom scroll into view.
 - App > Hotbars: picking another palette works again when a subjob is in the Job box (BRD/DNC). It stayed on the same one, so Delete could remove the wrong palette.
 - App > Hotbars: New, Copy, Rename and Delete sit beside the palette list. Delete names the palette and how many slots it holds, and a deleted one can be put back later (**Deleted**), here or in game. Each bar says, with your own actions, what goes away and what stays when you change subjob, and right-click > **Show only on** puts an action on one subjob only.
+- Gear swaps do less work and make far less throwaway memory: MeebSwap keeps each item name after reading it once, instead of having LuAshitacast convert it again at every check. The gear you wear doesn't change, and there's nothing to set.
 
 ## MeebSwap 0.99.21
 
