@@ -28,6 +28,7 @@
 - **Burst gear mid-cast.** A skillchain that lands while you're already casting puts your burst gear on for that cast, when the spell's element fits it. Your locks and /dt work as they do at the start of a cast. Settings > Casting > **Burst gear mid-cast** turns it off.
 - Burst gear stays on after a weapon skill with no skillchain property (Sanguine Blade, Mystic Boon, Spirit Taker, Spirits Within, Myrkr...), a Jump, a Bash or Steal on the mob. These don't end the magic burst window, and MeebSwap took them as if they did.
 - An error that closes the set editor (in game or in the app), stops Hotbars or stops the MeebSuite app itself is saved, and the app offers to send it, after a restart too. A crash report holds every new crash file and the app's details.
+- Monstrosity: no more red "No ???.lua" message when you become a monster.
 
 ## MeebSwap 0.99.21
 

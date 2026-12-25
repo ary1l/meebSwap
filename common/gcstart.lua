@@ -9,6 +9,9 @@ if (type(job) == 'string') then job = job:trimend('\x00') end
 local function say(msg) print(chat.header('MeebSwap'):append(chat.message(msg))) end
 local function err(msg) print(chat.header('MeebSwap'):append(chat.error(msg))) end
 
+-- Monstrosity (job 23, '???' in the names): no gear there, so no job file and nothing to say
+if gState.PlayerJob == 23 then return { Sets = {}, HandleCommand = function() end } end
+
 local example = install .. 'examples\\' .. tostring(job) .. '.lua'
 local chunk = (type(job) == 'string') and (job ~= '') and loadfile(example) or nil
 if chunk == nil then
