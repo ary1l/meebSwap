@@ -2174,6 +2174,21 @@ function G.JobOf(file)
     end
     return nil
 end
+-- The job file LuAshitacast loads for this job (state.lua AutoLoadProfile): <JOB>.lua in the character's folder, else
+-- luashitacast\<name>_<JOB>.lua, unless that one is a GearSwap file. nil: none.
+function G.Own(job)
+    local root = AshitaCore:GetInstallPath() .. 'config\\addons\\luashitacast\\'
+    for i, p in ipairs({ string.format('%s%s_%u\\%s.lua', root, gState.PlayerName, gState.PlayerId, job),
+        string.format('%s%s_%s.lua', root, gState.PlayerName, job) }) do
+        local f = io.open(p, 'rb')
+        if f ~= nil then
+            local text = f:read('*a') or ''
+            f:close()
+            if (i == 1) or (string.find(text, 'get_sets', 1, true) == nil) then return p end
+        end
+    end
+    return nil
+end
 -- args: the command's words after /meeb import. Writes <JOB>.proposed.lua in the character's folder (as /meeb build does).
 -- Returns the job, the draft's path and the folder when it was written.
 -- new: written as the job's own file instead (every job at once), only while the job has none; never over one.
@@ -2252,8 +2267,7 @@ function G.Run(args, say, err, setFile, new)
     if draft == nil then err('/meeb import: ' .. tostring(counts)) return end
     local file = job .. (new and '.lua' or '.proposed.lua')
     if new then
-        local there = io.open(dir .. file, 'rb')
-        if there ~= nil then there:close() err(job .. ' has a file already: left as it is.') return end
+        if G.Own(job) ~= nil then err(job .. ' has a file already: left as it is.') return end
         local fn, bad = loadstring(draft)
         if fn == nil then err(name .. ': not written, it would not load (' .. tostring(bad) .. ')') return end
     end

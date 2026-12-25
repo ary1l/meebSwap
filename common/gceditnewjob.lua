@@ -299,13 +299,12 @@ return function(o)
     local function job_files(files)
         local ok, mod = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
         if (not ok) or (type(mod) ~= 'table') then return {} end
-        local _, _, dir = paths('WAR')
         local me, best = string.lower(gState.PlayerName), {}
         for _, f in ipairs(files) do
             local bare = string.lower(f.name) -- (a character called Sam: Sam_RUN.lua is RUN)
             if string.sub(bare, 1, #me) == me then bare = string.gsub(string.sub(bare, #me + 1), '^[_%-]', '') end
             local job = mod.JobOf(bare)
-            if (job ~= nil) and (read(dir .. job .. '.lua') == nil) then
+            if (job ~= nil) and (mod.Own(job) == nil) then
                 local who = string.match(string.lower(f.name), '^(%a+)[_%-]')
                 if (who ~= nil) and (string.upper(who) == job) then who = nil end -- (WAR_Gear.lua)
                 if (who == nil) or (who == me) then
