@@ -1,5 +1,5 @@
 -- Shared gear engine and lifecycle.
-local gcinclude = T{}
+local gcinclude = {} -- plain: with T, each field that isn't set costs two function calls to say so
 gcinclude.Version = '0.99.21' -- MeebSwap's release (tagged with this; a change on main releases it: .github/workflows/release.yml); /meeb help's first line
 local enchantRuntime, equippedId
 function gcinclude.Relay(msg, isErr) -- also shown on the box with the HUD open (gchud)
@@ -568,6 +568,10 @@ local function carriedName(name)
     local hit = carriedSeen[name]
     if (hit ~= nil) and (os.clock() < hit[1]) then return hit[2], hit[3] end
     local want, res = string.lower(name), AshitaCore:GetResourceManager()
+    if (gcinclude.FindCarried ~= nil) and (gcinclude.settings.FastSwaps ~= false) then -- gcfind.lua's list has it
+        local ok, it, n = pcall(gcinclude.FindCarried, want)
+        if ok and (it ~= nil) then return it, n end
+    end
     local first, count = nil, 0
     gcinclude.EachItem(equipBags(), function(it)
         local n = idName[it.Id]
@@ -3259,6 +3263,34 @@ end
 -- are; Unload puts its function back.
 local NAMES_MAX = 4000 -- names kept, then it starts over
 function gcinclude.WrapNames()
+    -- a slot's number by its name: LuAshitacast goes through all 16 names for every piece of every set
+    if (type(gData.GetEquipSlot) == 'function') and (gData.GcRawSlot == nil) then
+        local raw, slots = gData.GetEquipSlot, {}
+        gData.GcRawSlot = raw
+        gData.GetEquipSlot = function(slot)
+            if type(slot) ~= 'string' then return raw(slot) end
+            local n = slots[slot]
+            if n == nil then n = raw(slot) slots[slot] = n end
+            return n
+        end
+    end
+    -- a piece's augments, read from its data: the same data always reads the same
+    if (type(gData.GetAugment) == 'function') and (gData.GcRawAugment == nil) then
+        local raw, read, count = gData.GetAugment, {}, 0
+        gData.GcRawAugment = raw
+        gData.GetAugment = function(item)
+            local extra = item.Extra
+            local kind = (type(extra) == 'string') and string.byte(extra, 1) or nil
+            if (kind ~= 2) and (kind ~= 3) then return raw(item) end -- no augments (an enchantment's timer changes)
+            local a = read[extra]
+            if a == nil then
+                a = raw(item)
+                if (count >= 1000) then read, count = {}, 0 end
+                read[extra], count = a, count + 1
+            end
+            return a
+        end
+    end
     local ok, enc = pcall(require, 'encoding')
     if (not ok) or (type(enc) ~= 'table') then return end
     local raw = enc.ShiftJIS_To_UTF8
@@ -3280,6 +3312,8 @@ function gcinclude.WrapNames()
     enc.ShiftJIS_To_UTF8 = convert
 end
 function gcinclude.UnwrapNames()
+    if gData.GcRawSlot ~= nil then gData.GetEquipSlot, gData.GcRawSlot = gData.GcRawSlot, nil end
+    if gData.GcRawAugment ~= nil then gData.GetAugment, gData.GcRawAugment = gData.GcRawAugment, nil end
     local ok, enc = pcall(require, 'encoding')
     if (not ok) or (type(enc) ~= 'table') or (type(enc.GcNames) ~= 'table') then return end
     if (enc.ShiftJIS_To_UTF8 == enc.GcNames.fn) then enc.ShiftJIS_To_UTF8 = enc.GcNames.raw end
@@ -3293,7 +3327,7 @@ function gcinclude.WrapBuffer()
     gEquip.GcRawImmediate = gEquip.ProcessImmediateBuffer
     local shadow = {}
     local find = gFunc.LoadFile('common\\gcfind.lua') or {}
-    gcinclude.OnBagChange = find.Stale
+    gcinclude.OnBagChange, gcinclude.FindCarried = find.Stale, find.Carried
     gcinclude.InEquipBags = find.Has -- nil when gcfind.lua is missing
     gcinclude.BagLooks = function() return find.Looks or 0 end
     gcinclude.ShadowItem = function(slot) return shadow[slot] end

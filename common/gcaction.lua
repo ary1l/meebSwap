@@ -151,6 +151,16 @@ function gcaction.RecClear()
     rec, label, why = { writes = {} }, nil, nil
 end
 
+local plain = {} -- a file's path as matched below, worked out once per file (code run from text isn't kept)
+local function plain_path(p)
+    local r = plain[p]
+    if (r == nil) then
+        r = string.lower((string.gsub((string.gsub(p, '^@', '')), '/', '\\')))
+        if (#p < 300) then plain[p] = r end
+    end
+    return r
+end
+
 -- A set name gcinclude.FindSet looked for and did not find, during the handler being recorded.
 function gcaction.RecMiss(name)
     if not live() then return end
@@ -162,12 +172,11 @@ function gcaction.RecMiss(name)
         -- the job file line that looked for it (/meeb edit shows it): the first call on the stack from that file
         local path = (gProfile ~= nil) and gProfile.FilePath or nil
         if (type(path) == 'string') and (debug ~= nil) and (debug.getinfo ~= nil) then
-            path = string.lower((string.gsub(path, '/', '\\')))
+            path = plain_path(path)
             for lv = 2, 12 do
                 local info = debug.getinfo(lv, 'Sl')
                 if (info == nil) then break end
-                local src = string.lower((string.gsub((string.gsub(tostring(info.source), '^@', '')), '/', '\\')))
-                if (src == path) then
+                if (plain_path(tostring(info.source)) == path) then
                     rec.missLine = rec.missLine or {}
                     rec.missLine[l] = info.currentline
                     break

@@ -1,50 +1,126 @@
 -- Where each piece is: LuAshitacast looks through every slot of every gear bag for a swap's pieces, each time. This
--- remembers (in memory only) which slots hold which name, and looks only there. What it finds is checked live, with
+-- remembers (in memory only) which slots hold which name, and looks only there; a packet about one slot has only that
+-- slot read again. What it finds is checked live, with
 -- LuAshitacast's own check (name, job, level, bag, augments). A piece that isn't where it was: the bags are looked
 -- through again in that same swap. Anything it can't settle goes the old way, LuAshitacast's full search.
 -- settings.FastSwaps = false: LuAshitacast's search every time.
 local M = {}
 local index, builtAt, dirty, staleAt = nil, -100, false, -100
 M.Looks = 0 -- times the bags were looked through (/meeb perf)
+-- index: name -> its places { bag, bag slot, item id }, in the order LuAshitacast looks. at: a place's key -> its item id.
+local at, rank = {}, {}
+local open, openAt = {}, -100 -- each bag's size as last looked (0: can't be used), and when
+local touched, soft = {}, false -- places a packet named -> when; a bag packet since the last full look
 local encoding = require('encoding')
 local function inv() return AshitaCore:GetMemoryManager():GetInventory() end
 local function res(id) return AshitaCore:GetResourceManager():GetItemById(id) end
+local names = {} -- item id -> the name sets use, false: not gear. The game's own data, the same all session.
+local function nameOf(id)
+    local n = names[id]
+    if n == nil then
+        local r = res(id)
+        n = (r ~= nil) and (bit.band(r.Flags, 0x800) ~= 0) and string.lower(encoding:ShiftJIS_To_UTF8(r.Name[1])) or false
+        names[id] = n
+    end
+    return n
+end
 
+local function size(bag) return (gData.GetContainerAvailable(bag) == true) and gData.GetContainerMax(bag) or 0 end
 local function build()
-    index, builtAt, dirty = {}, os.clock(), false
+    index, builtAt, dirty, at, rank, touched, soft = {}, os.clock(), false, {}, {}, touched, false
     M.Looks = M.Looks + 1
+    open, openAt = {}, builtAt
     local I = inv()
-    for _, bag in ipairs(gSettings.EquipBags) do
-        if gData.GetContainerAvailable(bag) == true then
-            for i = 1, gData.GetContainerMax(bag) do
-                local it = I:GetContainerItem(bag, i)
-                if (it ~= nil) and (it.Count > 0) and (it.Id > 0) then
-                    local r = res(it.Id)
-                    if (r ~= nil) and (bit.band(r.Flags, 0x800) ~= 0) then
-                        local n = string.lower(encoding:ShiftJIS_To_UTF8(r.Name[1]))
-                        local l = index[n]
-                        if l == nil then l = {} index[n] = l end
-                        l[#l + 1] = { bag, i, it.Id }
-                    end
+    for order, bag in ipairs(gSettings.EquipBags) do
+        rank[bag] = rank[bag] or order
+        open[bag] = size(bag)
+        for i = 1, open[bag] do
+            local it = I:GetContainerItem(bag, i)
+            if (it ~= nil) and (it.Count > 0) and (it.Id > 0) then
+                local n = nameOf(it.Id)
+                if n then
+                    local l = index[n]
+                    if l == nil then l = {} index[n] = l end
+                    l[#l + 1] = { bag, i, it.Id }
+                    at[bag * 256 + i] = it.Id
                 end
             end
         end
     end
 end
--- A bag, zone or job packet came in (gcruntime.lua): the next piece not found gets a fresh look at once, any other
--- swap one within 2 seconds (a new copy of a piece).
-function M.Stale() dirty, staleAt = true, os.clock() end
--- The last look still tells which pieces no bag has: made within 2 seconds, or (for a minute) made a second or more
--- after the last bag packet, once the game had put that change in its bags.
+-- Once a second: a bag that opened, closed or changed size since the list was made (a Wardrobe just after login)?
+local function reopened()
+    if (os.clock() - openAt) < 1 then return false end
+    openAt = os.clock()
+    for _, bag in ipairs(gSettings.EquipBags) do if size(bag) ~= open[bag] then return true end end
+    return false
+end
+-- One place read again: what it holds now goes in, what it held comes out.
+local function reread(key)
+    local bag, i = math.floor(key / 256), key % 256
+    if rank[bag] == nil then return end -- not a gear bag
+    local id = nil
+    if gData.GetContainerAvailable(bag) == true then
+        local it = inv():GetContainerItem(bag, i)
+        if (it ~= nil) and (it.Count > 0) and (it.Id > 0) and nameOf(it.Id) then id = it.Id end
+    end
+    local old = at[key]
+    if id == old then return end
+    if old ~= nil then
+        local l = index[nameOf(old)] or {}
+        for n = #l, 1, -1 do if (l[n][1] == bag) and (l[n][2] == i) then table.remove(l, n) end end
+    end
+    at[key] = id
+    if id == nil then return end
+    local name = nameOf(id)
+    local l = index[name]
+    if l == nil then l = {} index[name] = l end
+    local n = 1
+    while (l[n] ~= nil) and ((rank[l[n][1]] < rank[bag]) or ((l[n][1] == bag) and (l[n][2] < i))) do n = n + 1 end
+    table.insert(l, n, { bag, i, id })
+end
+-- The list up to date: a full look when it needs one, else only the places packets named. The game takes a packet in
+-- after we see it, so a place is read again until its packet is a second old.
+local function refresh()
+    if (index == nil) or (dirty and ((os.clock() - builtAt) >= 2)) or reopened() then build() end
+    if next(touched) == nil then return end
+    local now = os.clock()
+    for key, t in pairs(touched) do
+        reread(key)
+        if (now - t) > 1 then touched[key] = nil end
+    end
+end
+-- Bag packets (gcruntime.lua). bag, slot: one place changed (0x01E, 0x01F, 0x020), only it is read again. No place: a
+-- zone or the bags' sizes changed, the next piece not found gets a fresh look at once, any other swap one within 2
+-- seconds. bag == false: the game says the bags are whole again (0x01D), every place was named already.
+function M.Stale(bag, slot)
+    if bag == nil then dirty, staleAt = true, os.clock() return end
+    soft = true
+    if bag then touched[bag * 256 + slot] = os.clock() end
+end
+-- The list still tells which pieces no bag has: looked through within 2 seconds, or (for a minute) no named place still
+-- to be read again, and made a second or more after a zone, once the game had put that change in its bags.
 local function sure()
     local age = os.clock() - builtAt
-    return (not dirty) and ((age < 2) or ((age < 60) and ((builtAt - staleAt) >= 1)))
+    return (not dirty) and ((age < 2) or ((age < 60) and (next(touched) == nil) and ((builtAt - staleAt) >= 1)))
 end
--- Is a piece of this name in an equip bag, by the last look.
+-- Is a piece of this name in an equip bag, by the list.
 function M.Has(name)
-    if (index == nil) or (dirty and ((os.clock() - builtAt) >= 2)) then build() end
-    if (index[string.lower(name)] == nil) and not sure() and ((os.clock() - builtAt) >= 2) then build() end
-    return index[string.lower(name)] ~= nil
+    refresh()
+    name = string.lower(name)
+    if (next(index[name] or {}) == nil) and not sure() and ((os.clock() - builtAt) >= 2) then build() end
+    return next(index[name] or {}) ~= nil
+end
+-- The first copy of a piece you carry, and how many, by its name in small letters. nil: not in the list.
+function M.Carried(name)
+    if dirty then return nil end
+    refresh()
+    local I, first, count = inv(), nil, 0
+    for _, c in ipairs(index[name] or {}) do
+        local it = (gData.GetContainerAvailable(c[1]) == true) and I:GetContainerItem(c[1], c[2]) or nil
+        if (it ~= nil) and (it.Id == c[3]) and (it.Count > 0) then first, count = first or it, count + it.Count end
+    end
+    return first, count
 end
 
 -- set: [slot] = LuAshitacast's item table.
@@ -89,13 +165,15 @@ local function try(set, known, final)
 end
 function M.Settle(set)
     gEquip.UpdateJobLevel()
-    if (index == nil) or (dirty and ((os.clock() - builtAt) >= 2)) then build() end
-    -- a piece in no bag (a set names gear you don't carry): a full look, only when the last one can't be trusted for it
+    refresh()
+    -- a piece in no bag (a set names gear you don't carry): a full look, only when the list can't be trusted for it
     local r, got = try(set, sure(), false)
     if r == false then
         build()
         r, got = try(set, true, true)
     end
+    -- nothing to put on: a good moment for a full look after the bags changed, every 10 seconds at most
+    if (r == 'on') and soft and ((os.clock() - builtAt) >= 10) then build() end
     return r, got
 end
 

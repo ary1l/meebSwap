@@ -106,7 +106,7 @@ end
 local function try_connect()
     if ws2 == nil then
         local ok, lib = pcall(ffi.load, 'ws2_32')
-        if not ok then return end
+        if not ok then backoff(); return end
         ws2 = lib
         local wsa = ffi.new('char[512]')
         ws2.WSAStartup(0x0202, wsa)

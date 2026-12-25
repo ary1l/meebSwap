@@ -172,11 +172,14 @@ end
 -- A bar pill (its column id) of this box no longer on what it loaded with: def (any of dt mdt aminon), the weapon
 -- pill (the mode or a slot pick), a mode, a toggle.
 local CHANGE_PARTS = { Def = { 'DTset', 'MDTset', 'Aminon' }, wpn = { 'Weapons', 'Main', 'Sub', 'Ammo' } }
-function gcdisplay.ChangedSinceLoad(id)
-    for _, k in ipairs(CHANGE_PARTS[id] or { id }) do
-        if (Cycles[k] ~= nil) and (DefCycles[k] ~= nil) and not gcdisplay.IsDefault('cycle', k) then return true end
-        if (Toggles[k] ~= nil) and (DefToggles[k] ~= nil) and not gcdisplay.IsDefault('toggle', k) then return true end
-    end
+local function changed(k)
+    return ((Cycles[k] ~= nil) and (DefCycles[k] ~= nil) and not gcdisplay.IsDefault('cycle', k))
+        or ((Toggles[k] ~= nil) and (DefToggles[k] ~= nil) and not gcdisplay.IsDefault('toggle', k))
+end
+function gcdisplay.ChangedSinceLoad(id) -- (per pill, every frame: no new table)
+    local parts = CHANGE_PARTS[id]
+    if (parts == nil) then return changed(id) end
+    for _, k in ipairs(parts) do if changed(k) then return true end end
     return false
 end
 

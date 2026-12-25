@@ -2716,8 +2716,8 @@ function runtime.NewAuto()
 
     gcauto.Tick = tick -- called from gcinclude.Tick (the engine's one per-frame hook)
 
-    local BAG_PACKETS = { [0x000A] = true, [0x001C] = true, [0x001D] = true, [0x001E] = true, [0x001F] = true,
-        [0x0020] = true }
+    local BAG_PACKETS = { [0x000A] = true, [0x001C] = true, [0x001D] = false, [0x001E] = 0x08, [0x001F] = 0x0A,
+        [0x0020] = 0x0E }
     function gcauto.Start()
         ashita.events.register('packet_in', 'gcauto_packet', function (e)
             if (e.id == 0x0028) then
@@ -2730,7 +2730,13 @@ function runtime.NewAuto()
             end
             if (e.id == 0x0029) then pcall(refused_packet, e.data, e) end
             -- the bags, a zone or their number changed: gcfind.lua looks again
-            if BAG_PACKETS[e.id] and (inc ~= nil) and (inc.OnBagChange ~= nil) then inc.OnBagChange() end
+            local at = BAG_PACKETS[e.id]
+            if (at ~= nil) and (inc ~= nil) and (inc.OnBagChange ~= nil) then
+                -- at: where the packet has its bag, the slot in the byte after (XiPackets 0x001E, 0x001F, 0x0020)
+                if at == false then inc.OnBagChange(false) -- the bags are whole again
+                elseif (at == true) or (#e.data < at + 2) then inc.OnBagChange() -- all of them
+                else inc.OnBagChange(string.byte(e.data, at + 1, at + 2)) end
+            end
             -- job extra data (PUP: the automaton's head and frame)
             if (e.id == 0x0044) and (inc ~= nil) and (inc.OnPupData ~= nil) then pcall(inc.OnPupData, e.data) end
             -- LogoutState
