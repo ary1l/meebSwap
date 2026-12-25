@@ -19,7 +19,7 @@
 
 ## Magic burst
 
-`Burst` goes on when a nuke lands in a live skillchain of its element (within `MBWindow`, 10s), also when the chain lands while you're already casting. `/burst`: every nuke.
+`Burst` goes on when a nuke lands in a live skillchain of its element (within `MBWindow`, 10s). With Settings > Casting > Burst gear mid-cast on (off at first), also when the chain lands while you're already casting. `/burst`: every nuke.
 
 ## Spells that need an item
 

@@ -149,7 +149,7 @@ do
                 Keep = T{ 'Oneiros Rope' }, -- items that are never displaced by the picks above
             },
             MBWindow = 10, -- magic burst window in seconds from the skillchain (BG: 10); another WS with a skillchain property ends it
-            BurstMidcast = true, -- a chain landing while you're already casting: burst gear goes on for that cast
+            BurstMidcast = false, -- true: a chain landing while you're already casting puts burst gear on for that cast
             -- spells of these skills wear Burst when they land in a live skillchain; add 'Dark Magic' etc. as you like
             MBSkills = T{ 'Elemental Magic' },
             ElementSkills = T{ 'Elemental Magic', 'Blue Magic' }, -- spell skills that get obi/Orpheus/element ring
@@ -2450,10 +2450,10 @@ function runtime.NewAuto()
     -- A chain landed on the mob I'm casting at, with the cast still going: the damage is worked out when the cast
     -- ends, so gear put on now counts. The job file's Midcast runs again, as it did when the cast started (the same
     -- /dt, locks and layers), only when the spell's element fits the chain and lands in the window (BurstWanted), and
-    -- the burst gear isn't on already. settings.BurstMidcast = false: decided when the cast starts, as before.
+    -- the burst gear isn't on already. Only with settings.BurstMidcast = true; else decided when the cast starts, as before.
     -- target nil: my cast's start packet came, for a chain that landed between the press and it.
     local function midcast_burst(target)
-        if (inc == nil) or (inc.settings.BurstMidcast == false) or (castStart == nil) then return end
+        if (inc == nil) or (inc.settings.BurstMidcast ~= true) or (castStart == nil) then return end
         local a = gState.PlayerAction
         if (a == nil) or (a.Type ~= 'Spell') or (a.Block == true) or (a.Resource == nil)
             or (a.Resource.Index ~= castStart.id) or (inc.BurstOn == a) then return end
