@@ -913,7 +913,7 @@ function gcinclude.UpdateHold()
     end
 end
 
--- /meeb perf: times the idle/engaged handler, the bar and the engine tick; a chat line every 10s until off.
+-- /meeb perf: times the idle/engaged handler, finding and sending gear, the bar and the engine tick; a chat line every 10s until off.
 -- ashita.time.qpc/qpf (QueryPerformanceCounter, Ashita's time table); os.clock where this Ashita has neither.
 local perfFreq = nil
 local function perfNow()
@@ -938,7 +938,8 @@ function gcinclude.PerfAdd(name, t0)
     e.n, e.total = e.n + 1, e.total + ms
     if (ms > e.max) then e.max = ms end
 end
-local PERF_ORDER = { { 'default', 'idle/engaged handler' }, { 'rules', 'rules' }, { 'bar', 'bar' },
+local PERF_ORDER = { { 'default', 'idle/engaged handler' }, { 'rules', 'rules' },
+    { 'find', 'finding and sending gear' }, { 'look', 'the same with a look through every bag' }, { 'bar', 'bar' },
     { 'gear', 'gear grid' }, { 'tick', 'engine tick' }, { 'link', 'app link' } }
 function gcinclude.PerfReport(force)
     local p = gcinclude.Perf
@@ -3293,6 +3294,8 @@ function gcinclude.WrapBuffer()
     local shadow = {}
     local find = gFunc.LoadFile('common\\gcfind.lua') or {}
     gcinclude.OnBagChange = find.Stale
+    gcinclude.InEquipBags = find.Has -- nil when gcfind.lua is missing
+    gcinclude.BagLooks = function() return find.Looks or 0 end
     gcinclude.ShadowItem = function(slot) return shadow[slot] end
     local fallback = {} -- [slot index] = the set entry with When / Else that put its piece there (fallbackPending)
     -- gcaction.Rec*: the /meeb edit layer record (each write, who made it, the final gear).
@@ -3317,7 +3320,7 @@ function gcinclude.WrapBuffer()
         rec('RecWrite', slot, itemTable, immediate, blocked)
         return gEquip.GcRawToBuffer(slot, itemTable, immediate)
     end
-    gEquip.ProcessBuffer = function(...)
+    local function process(...)
         -- fallbacks first: what goes on in their slot is still the set's piece
         for slot, spec in pairs(fallback) do
             local cur = shadow[slot]
@@ -3390,6 +3393,12 @@ function gcinclude.WrapBuffer()
             end
         end
         return gEquip.GcRawProcess(...)
+    end
+    gEquip.ProcessBuffer = function(...)
+        if (gcinclude.Perf == nil) then return process(...) end
+        local t0, looks = perfNow(), gcinclude.BagLooks() -- /meeb perf
+        process(...)
+        gcinclude.PerfAdd((gcinclude.BagLooks() > looks) and 'look' or 'find', t0)
     end
     if (gEquip.GcRawImmediate ~= nil) then
         gEquip.ProcessImmediateBuffer = function(...) -- a delayed midcast (LAC state.lua)
@@ -4606,6 +4615,8 @@ function gcinclude.CheckMoonshade(trail)
     if (player == nil) or (ws == nil) then return end
     local skip = (type(cfg.MoonshadeSkip) == 'table') and cfg.MoonshadeSkip:contains(ws.Name)
     local want = (player.TP < limit) and (not skip)
+    -- not carried: the ear keeps the WS set's own earring
+    if want and (gcinclude.InEquipBags ~= nil) and not gcinclude.InEquipBags('Moonshade Earring') then want = false end
     local slot = string.lower(cfg.MoonshadeSlot or 'Ear1')
     local own = nil -- an ear the WS sets put Moonshade in themselves: it stays there
     for _, ear in ipairs({ 'ear1', 'ear2' }) do

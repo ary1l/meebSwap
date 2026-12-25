@@ -4,13 +4,15 @@
 -- through again in that same swap. Anything it can't settle goes the old way, LuAshitacast's full search.
 -- settings.FastSwaps = false: LuAshitacast's search every time.
 local M = {}
-local index, builtAt, dirty = nil, -100, false
+local index, builtAt, dirty, staleAt = nil, -100, false, -100
+M.Looks = 0 -- times the bags were looked through (/meeb perf)
 local encoding = require('encoding')
 local function inv() return AshitaCore:GetMemoryManager():GetInventory() end
 local function res(id) return AshitaCore:GetResourceManager():GetItemById(id) end
 
 local function build()
     index, builtAt, dirty = {}, os.clock(), false
+    M.Looks = M.Looks + 1
     local I = inv()
     for _, bag in ipairs(gSettings.EquipBags) do
         if gData.GetContainerAvailable(bag) == true then
@@ -31,7 +33,19 @@ local function build()
 end
 -- A bag, zone or job packet came in (gcruntime.lua): the next piece not found gets a fresh look at once, any other
 -- swap one within 2 seconds (a new copy of a piece).
-function M.Stale() dirty = true end
+function M.Stale() dirty, staleAt = true, os.clock() end
+-- The last look still tells which pieces no bag has: made within 2 seconds, or (for a minute) made a second or more
+-- after the last bag packet, once the game had put that change in its bags.
+local function sure()
+    local age = os.clock() - builtAt
+    return (not dirty) and ((age < 2) or ((age < 60) and ((builtAt - staleAt) >= 1)))
+end
+-- Is a piece of this name in an equip bag, by the last look.
+function M.Has(name)
+    if (index == nil) or (dirty and ((os.clock() - builtAt) >= 2)) then build() end
+    if (index[string.lower(name)] == nil) and not sure() and ((os.clock() - builtAt) >= 2) then build() end
+    return index[string.lower(name)] ~= nil
+end
 
 -- set: [slot] = LuAshitacast's item table.
 -- 'on': it is all worn, nothing to send. true, places: { bag index, bag } for each slot's piece that is there to wear
@@ -76,8 +90,8 @@ end
 function M.Settle(set)
     gEquip.UpdateJobLevel()
     if (index == nil) or (dirty and ((os.clock() - builtAt) >= 2)) then build() end
-    -- a piece in no bag (a set names gear you don't carry): a full look, but no more than once in 2 seconds
-    local r, got = try(set, (not dirty) and ((os.clock() - builtAt) < 2), false)
+    -- a piece in no bag (a set names gear you don't carry): a full look, only when the last one can't be trusted for it
+    local r, got = try(set, sure(), false)
     if r == false then
         build()
         r, got = try(set, true, true)
