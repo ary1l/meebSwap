@@ -85,7 +85,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     end
     -- HoldExempt's entries: a spell skill (every spell of it), an ability type (every ability of it), else a name
     local HOLD_SKILLS = { ['Divine Magic'] = true, ['Healing Magic'] = true, ['Enhancing Magic'] = true,
-        ['Enfeebling Magic'] = true, ['Elemental Magic'] = true, ['Dark Magic'] = true, ['Summoning Magic'] = true,
+        ['Enfeebling Magic'] = true, ['Elemental Magic'] = true, ['Dark Magic'] = true, Summoning = true,
         Ninjutsu = true, Singing = true, ['Blue Magic'] = true, Geomancy = true }
     local HOLD_TYPES = { ['Corsair Roll'] = 'every roll', ['Quick Draw'] = 'every shot', Ready = 'every Ready move',
         ['Blood Pact: Rage'] = 'every Rage pact', ['Blood Pact: Ward'] = 'every Ward pact',

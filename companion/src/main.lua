@@ -1547,6 +1547,9 @@ local function import_dropped(path)
         E.Note('Which job is ' .. base .. ' for? Name it <Name>_<JOB>.lua and drop it again.', true)
         return
     end
+    -- gear.X from a gear library or globals file that stays behind (GearSets-Include, <Char>-Globals): written in
+    local okL, L = pcall(gFunc.LoadFile, 'common\\gcgslayouts.lua')
+    if okL and (type(L) == 'table') and (L.WithGear ~= nil) then text = L.WithGear(path, text, io.open) end
     local ask = { c = c, base = base, text = text, job = job, dir = string.match(tostring(path), '^(.*[\\/])') }
     if c.online then app.importAsk = ask else import_go(ask, true) end -- no game: only here
 end

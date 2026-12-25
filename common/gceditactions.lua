@@ -509,7 +509,7 @@ function actionModel.New(context)
         [35] = 'Enfeebling Magic',
         [36] = 'Elemental Magic',
         [37] = 'Dark Magic',
-        [38] = 'Summoning Magic',
+        [38] = 'Summoning', -- (LuAshitacast's name for it)
         [39] = 'Ninjutsu',
         [40] = 'Singing',
         [41] = 'String Instrument',

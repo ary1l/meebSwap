@@ -12,6 +12,7 @@
 -- ['Savage Blade'] -> ['Savage Blade'], sets.midcast.RA -> Midshot ...); anything else keeps its path, joined by _.
 local G = {}
 local C = gFunc.LoadFile('common\\gcconvert.lua')
+local L = gFunc.LoadFile('common\\gcgslayouts.lua') -- gear libraries, the layout that comes with one, plain files
 
 local SLOT = {
     main = 'Main', sub = 'Sub', range = 'Range', ranged = 'Range', ammo = 'Ammo', head = 'Head', body = 'Body',
@@ -86,6 +87,10 @@ local function evaluator()
                 return combine(args)
             end
             if (fn == 'T') or (fn == 'S') or (fn == 'L') then return eval(e.args[1]) end
+            local args = {}
+            for i, a in ipairs(e.args) do args[i] = eval(a) end
+            local made = L.Maker(fn, args)
+            if made ~= nil then return made end
             unknown[#unknown + 1] = fn or 'a call'
             return nil
         end
@@ -190,11 +195,14 @@ function G.Name(path)
         if lb == 'corsairshot' then
             return string.match(tostring(rest3), '^%a+ Shot$') and rest3 or with('Quick Draw', 3)
         end
-        return with(tostring(b), 3) .. '_Precast'
+        return with((lb == 'summoning magic') and 'Summoning' or tostring(b), 3) .. '_Precast'
     end
     if la == 'midcast' then
         if #path == 1 then return 'Midcast' end
         if lb == 'fastrecast' then return with('Midcast', 3) end
+        if (lb == 'corsairshot') and not string.match(tostring(rest3), '^%a+ Shot$') then return with('Quick Draw', 3) end
+        if lb == 'corsairshot' then return rest3 end
+        if lb == 'summoning magic' then return with('Summoning', 3) end -- LuAshitacast's name for the skill
         if lb == 'ra' then return with('Midshot', 3) end
         return join(path, 2)
     end
@@ -255,7 +263,7 @@ local MIRDAIN_PRECAST = { enhancing = 'Enhancing Magic_Precast', cure = 'Cure_Pr
     utsusemi = 'Utsusemi_Precast', ra = 'Preshot', fastcast = 'Precast_FastCast' }
 local MIRDAIN_MIDCAST = { sird = 'SIR', ra = 'Midshot', enhancing = 'Enhancing Magic', enfeebling = 'Enfeebling Magic',
     dark = 'Dark Magic', divine = 'Divine Magic', nuke = 'Elemental Magic', burst = 'Elemental Magic_Burst',
-    bp = 'BP_Delay', summon = 'Summoning Magic', summoningmagic = 'Elemental Siphon', dummysongs = 'Dummy',
+    bp = 'BP_Delay', summon = 'Summoning', summoningmagic = 'Elemental Siphon', dummysongs = 'Dummy',
     bluemagic = 'Blue Magic' }
 local MIRDAIN_UNDER = { -- Midcast.<kind>.<x>
     ra = { tripleshot = 'TripleShot', doubleshot = 'DoubleShot', barrage = 'Barrage' },
@@ -402,7 +410,7 @@ function G.MirdainPost(out, modes)
     local function over(a, b) local c = copy(a); for k, v in pairs(b) do c[k] = v end; return c end
     local function key(v)
         if type(v) ~= 'table' then return tostring(v) end
-        return tostring(v.Name) .. '|' .. table.concat(v.Augment or {}, ',')
+        return tostring(v.Name) .. '|' .. tostring(v.AugPath) .. '|' .. table.concat(v.Augment or {}, ',')
     end
     local function same(a, b)
         for k, v in pairs(a) do if key(v) ~= key(b[k]) then return false end end
@@ -454,6 +462,10 @@ function G.MirdainPost(out, modes)
             and (G.WeaponKind(out.sets[n].Main) == '1h') then
             out.sets[n .. '_1h'], out.from[n .. '_1h'] = over(out.sets[n], shield), out.from[n] .. ' + Weapons.Shield'
             out.order[#out.order + 1] = n .. '_1h'
+        elseif (n == 'Weapon_Unlocked') or (n == 'Weapon_Locked') then
+            drop(n, 'its weapon mode that leaves your weapons alone: MeebSwap\'s None')
+        elseif out.lib and string.match(n, '_AM%d?%f[%W_]') then
+            -- the gear library layout: a tier for any weapon, a weapon's own over it (rules from L.Name)
         elseif amLv ~= nil then
             local on = ((amBase == 'Tp') and 'Default') or ((amBase == 'Midshot') and 'Midshot') or 'Weaponskill'
             rule(n, "{ on = '" .. on .. "', when = { buff = '" .. AM_BUFF[amLv] .. "', mode = { wm = '" .. amW .. "' }"
@@ -486,7 +498,7 @@ function G.MirdainPost(out, modes)
                 .. n .. "' },")
         end
         local el = string.match(n, '^Elemental Magic_(%u%l+)$')
-        if (el ~= nil) and (el ~= 'Burst') and (el ~= 'Precast') then
+        if (el ~= nil) and (el ~= 'Burst') and (el ~= 'Precast') and not out.lib and not modes[string.lower(el)] then
             rule(n, "{ on = 'Midcast', when = { skill = 'Elemental Magic', element = '" .. el .. "' }, wear = '" .. n
                 .. "' },")
         end
@@ -538,7 +550,7 @@ function G.MirdainPost(out, modes)
     end
     out.rules = rules
     if #merged > 0 then
-        out.notes[#out.notes + 1] = 'Mirdain\'s TP mode is MeebSwap\'s Default, merged into the base sets (with '
+        out.notes[#out.notes + 1] = 'its TP mode is MeebSwap\'s Default, merged into the base sets (with '
             .. 'Precast.FastCast): ' .. table.concat(merged, ', ')
     end
     for _, w in ipairs(whyOrder) do
@@ -546,7 +558,17 @@ function G.MirdainPost(out, modes)
     end
 end
 
--- An item as LAC takes it: 'Name', { Name, Augment, Priority }, 'remove' for empty; nil and why when it isn't one.
+-- Every { order, sets } of an import: its sets, Buffs, Buffs_Idle, and the other buff holders (Buffs_Tp...).
+function G.Groups(imported)
+    local out = { { imported.order, imported.sets }, { imported.buffOrder or {}, imported.buffs or {} },
+        { imported.idleBuffOrder or {}, imported.idleBuffs or {} } }
+    for _, h in ipairs(imported.holderOrder or {}) do
+        out[#out + 1] = { imported.holders[h].order, imported.holders[h].sets }
+    end
+    return out
+end
+
+-- An item as LAC takes it: 'Name', { Name, Augment, AugPath, Priority }, 'remove' for empty; nil and why when it isn't one.
 function G.Item(v)
     if v == EMPTY then return 'remove' end
     if type(v) == 'string' then
@@ -555,24 +577,64 @@ function G.Item(v)
     end
     if (type(v) == 'table') and (type(v.name) == 'string') then
         local out = { Name = v.name }
-        if type(v.augments) == 'table' then
-            local augs = {}
-            for _, x in ipairs(v.augments) do if type(x) == 'string' then augs[#augs + 1] = x end end
-            if #augs > 0 then out.Augment = augs end
-        elseif type(v.augment) == 'string' then
-            out.Augment = { v.augment }
+        local augs = {}
+        for _, x in ipairs((type(v.augments) == 'table') and v.augments or { v.augments or v.augment }) do
+            -- 'Path: A' (Windower's extdata.lua) is LuAshitacast's AugPath: as an augment text it never matches there
+            -- (equip.lua CheckAugments), and the piece never goes on
+            local way = (type(x) == 'string') and string.match(x, '^%s*[Pp]ath:%s*(%a)%s*$') or nil
+            if way ~= nil then out.AugPath = string.upper(way)
+            elseif (type(x) == 'string') and (x ~= '') then augs[#augs + 1] = x end
         end
+        if #augs > 0 then out.Augment = augs end
         if type(v.priority) == 'number' then out.Priority = v.priority end
-        if (out.Augment == nil) and (out.Priority == nil) then return v.name end
+        if (out.Augment == nil) and (out.AugPath == nil) and (out.Priority == nil) then return v.name end
         return out
     end
     return nil, 'not an item'
 end
 
+-- A job ability or weapon skill by that name in the game; ws: a weapon skill only (ability ids under 0x200).
+function G.IsAbility(name, ws)
+    local ok, r = pcall(function() return AshitaCore:GetResourceManager():GetAbilityByName(name, 0) end)
+    return ok and (r ~= nil) and (not ws or (r.Id < 0x200))
+end
+-- What L.Name asks about a gear library layout's names: the file's modes and weapons, the game's buffs and spells.
+function G.LibNames(plain, modes, job)
+    local function options(mode)
+        local t = {}
+        local args = string.match(plain, 'state%.' .. mode .. '%s*:%s*options%s*(%b())')
+        for _, w in string.gmatch(args or '', "(['\"])(.-)%1") do t[string.lower(w)] = true end
+        return (args ~= nil) and t or nil
+    end
+    local buffs = nil
+    local function isBuff(name)
+        if buffs == nil then
+            buffs = {}
+            pcall(function()
+                local res = AshitaCore:GetResourceManager()
+                for i = 0, 1023 do
+                    local n = res:GetString('buffs.names', i)
+                    if (type(n) == 'string') and (n ~= '') then buffs[string.lower(n)] = true end
+                end
+            end)
+        end
+        return buffs[string.lower(tostring(name))] == true
+    end
+    local petname = {}
+    for _, n in ipairs((job == 'SMN') and { 'carbuncle', 'cait sith', 'fenrir', 'diabolos', 'ifrit', 'titan', 'leviathan',
+        'garuda', 'shiva', 'ramuh', 'siren', 'odin', 'alexander', 'atomos', 'spirit' } or {}) do petname[n] = true end
+    return { modes = modes, mode = G.MirdainMode, isBuff = isBuff, isSpell = function(n) return G.IsSpell(n) end,
+        isWs = function(n) return G.IsAbility(n, true) end, base = function(p) return G.MirdainName(p, modes) end,
+        lists = MIRDAIN_LISTS, ranged = RANGED_WS, weapons = options('WeaponMode'), jobmodes = options('JobMode') or {},
+        job = job, petname = petname, petonly = (job == 'SMN') or (job == 'BST') or (job == 'PUP'),
+        pupmodes = (job == 'PUP') }
+end
+
 -- text: the GearSwap file. { sets = { [name] = set }, order = { names }, buffs = { [buff] = set }, notes = { lines } }.
 -- items: the character's -Items.lua text (G.ItemsFile), read first for its gear.X; its own sets.X are for every job:
 -- left out unless MeebSwap has a name for them (sets.TreasureHunter: TH).
-function G.Import(text, items)
+-- job: the file's job (WAR), when known.
+function G.Import(text, items, job)
     local fromItems, itemSets = {}, {}
     for line in string.gmatch(items or '', '[^\n]+') do
         local n = string.match(line, '^%s*sets%.([%a_][%w_]*)%s*=')
@@ -588,17 +650,37 @@ function G.Import(text, items)
     walk(chunk)
     -- Mirdain's layout (G.MirdainName): its OffenseMode options name its mode sets (TP ACC DT by default; the
     -- sample files' other modes too)
-    local mirdain = (string.find(text, 'Mirdain%-Include') ~= nil)
+    local plain = L.Plain(text)
+    local lib = L.IsLibrary(plain) -- a gear library's layout: Mirdain's names, with more under them (L.Name)
+    local mirdain = lib or (string.find(plain, 'Mirdain%-Include') ~= nil)
     local modes = { tp = true, acc = true, dt = true, pdt = true, pdl = true, meva = true, sb = true, crit = true }
-    local optText = string.match(text, 'state%.OffenseMode%s*:%s*options%s*(%b())') or ''
+    local optText = string.match(plain, 'state%.OffenseMode%s*:%s*options%s*(%b())') or ''
     for _, x in string.gmatch(optText, "(['\"])(.-)%1") do modes[string.lower(x)] = true end
+    local out = { sets = {}, order = {}, buffs = {}, buffOrder = {}, idleBuffs = {}, idleBuffOrder = {}, notes = {},
+        from = {}, holders = {}, holderOrder = {}, lib = lib }
+    -- a file with no framework's words in it: its own names, read by L.PlainPath
+    local full = not mirdain and not string.find(plain, '[MS][oe][tl]e?%-[Ii]nclude')
+        and not string.find(plain, 'sets%.engaged') and not string.find(plain, 'sets%.defense')
+    local x = lib and G.LibNames(plain, modes, job) or nil
+    local libRules, left, leftOrder, versions, bagged = {}, {}, {}, {}, {}
     local function nameOf(path)
+        if x ~= nil then
+            local name, rules, parent, rule = L.Name(path, x)
+            if name == false then
+                if left[rules] == nil then left[rules], leftOrder[#leftOrder + 1] = {}, rules end
+                table.insert(left[rules], 'sets.' .. table.concat(path, '.'))
+                return nil
+            end
+            if name ~= nil then
+                for _, line in ipairs(rules or {}) do libRules[#libRules + 1] = { name, line } end
+                if rule ~= nil then versions[#versions + 1] = { name, parent, rule[1] } end
+                return name
+            end
+        end
         local m = mirdain and G.MirdainName(path, modes) or nil
         if m ~= nil then return m end
-        return G.Name(path)
+        return G.Name((not mirdain and L.PlainPath(path, full, G.IsAbility)) or path)
     end
-    local out = { sets = {}, order = {}, buffs = {}, buffOrder = {}, idleBuffs = {}, idleBuffOrder = {}, notes = {},
-        from = {} }
     local seen, takenNote, seenName = {}, {}, {}
     -- Mirdain: one table under two names (sets.WS['Burning Blade'] = sets.WS.MAB) is worn by both: a copy for a
     -- weapon skill, ability or spell by name, unless the first is a kind MeebSwap wears for all of them (Waltz)
@@ -615,7 +697,8 @@ function G.Import(text, items)
         for k, v in pairs(out.sets[first]) do c[k] = v end
         out.sets[name], out.order[#out.order + 1], out.from[name] = c, name, table.concat(path, '.')
     end
-    local function visit(t, path)
+    local numbered, visit = {}, nil
+    visit = function(t, path)
         if seen[t] then return alias(t, path) end
         seen[t] = true
         local set, any = {}, false
@@ -625,21 +708,56 @@ function G.Import(text, items)
                 local item, why = G.Item(v)
                 if item ~= nil then
                     set[s], any = item, true
+                    if (type(v) == 'table') and (v.bag ~= nil) and (type(v.name) == 'string') and not bagged[v.name] then
+                        bagged[v.name], bagged[#bagged + 1] = true, v.name
+                    end
                 elseif (v ~= nil) and not ((type(v) == 'table') and (v ~= EMPTY)) then -- a table: a child set, below
                     out.notes[#out.notes + 1] = 'sets.' .. table.concat(path, '.') .. ' ' .. s .. ': ' .. why .. ' (left out)'
                 end
             end
         end
-        if any and (#path > 0) then
-            local name = nameOf(path)
-            if type(name) == 'table' then
+        if any and (#path == 1) and (string.match(string.lower(tostring(path[1])), '^weapons?$') ~= nil) then
+            local main = (type(set.Main) == 'table') and set.Main.Name or set.Main -- sets.weapons = { main = ... }
+            if (type(main) == 'string') and (main ~= 'remove') then path = { 'weapons', (string.gsub(main, '[^%w]', '')) } end
+        end
+        local name = (any and (#path > 0)) and nameOf(path) or nil
+        if name ~= nil then
+            if (type(name) == 'table') and (name.holder ~= nil) then
+                if name.holder == 'Buffs_Idle' then
+                    if out.idleBuffs[name.buff] == nil then out.idleBuffOrder[#out.idleBuffOrder + 1] = name.buff end
+                    out.idleBuffs[name.buff] = set
+                else
+                    local h = out.holders[name.holder]
+                    if h == nil then
+                        h = { order = {}, sets = {} }
+                        out.holders[name.holder], out.holderOrder[#out.holderOrder + 1] = h, name.holder
+                    end
+                    if h.sets[name.buff] == nil then h.order[#h.order + 1] = name.buff end
+                    h.sets[name.buff] = set
+                end
+            elseif type(name) == 'table' then
                 local into, order = out.buffs, out.buffOrder
                 if name.idle then into, order = out.idleBuffs, out.idleBuffOrder end
                 if into[name.buff] == nil then order[#order + 1] = name.buff end
                 into[name.buff] = set
             else
                 local base, n = name, 1
-                while out.sets[name] ~= nil do
+                -- a shot wears both in turn (sets.precast.CorsairShot, then sets.midcast.CorsairShot): one set here
+                if (string.sub(name, 1, 10) == 'Quick Draw') and (out.sets[name] ~= nil) then
+                    local last = string.lower(tostring(path[1])) == 'midcast'
+                    for k, v in pairs(set) do
+                        if last or (out.sets[name][k] == nil) then out.sets[name][k] = v end
+                    end
+                    out.from[name] = 'midcast.CorsairShot'
+                    seenName[t], name, base = name, nil, nil
+                end
+                if lib and (name ~= nil) and (out.sets[name] ~= nil) then -- the plain mode's set (sets.Idle.TP), over the one it sits on
+                    for k, v in pairs(set) do out.sets[name][k] = v end
+                    out.merged = out.merged or {}
+                    table.insert(out.merged, 'sets.' .. table.concat(path, '.') .. ' -> ' .. name)
+                    seenName[t], name, base = name, nil, nil
+                end
+                while (name ~= nil) and (out.sets[name] ~= nil) do
                     n = n + 1
                     name = base .. '_' .. n
                 end
@@ -647,8 +765,10 @@ function G.Import(text, items)
                     takenNote[name] = 'sets.' .. table.concat(path, '.') .. ' -> ' .. name .. ' (' .. base
                         .. ' was taken by sets.' .. out.from[base] .. ')'
                 end
-                out.sets[name], out.order[#out.order + 1], out.from[name] = set, name, table.concat(path, '.')
-                seenName[t] = name
+                if name ~= nil then
+                    out.sets[name], out.order[#out.order + 1], out.from[name] = set, name, table.concat(path, '.')
+                    seenName[t] = name
+                end
             end
         end
         local keys = {}
@@ -658,6 +778,27 @@ function G.Import(text, items)
                 and ((slot_of(k) == nil) or (G.Item(v) == nil)) then keys[#keys + 1] = k end
         end
         table.sort(keys)
+        -- versions by number (sets.weapons[1], sets.WS.Evisceration[0]): a weapon set by its weapon's name; else the
+        -- first is the set itself when it has no gear of its own, the others left out with a note
+        local nums = {}
+        for k, v in pairs(t) do
+            if ((type(k) == 'number') or (type(k) == 'boolean')) and (type(v) == 'table') and (v ~= EMPTY) then
+                nums[#nums + 1] = k
+            end
+        end
+        table.sort(nums, function(a, b) return tostring(a) < tostring(b) end)
+        for i, k in ipairs(nums) do
+            local top = string.lower(tostring(path[1]))
+            local main = ((top == 'weapons') or (top == 'weapon')) and G.Item(t[k].main) or nil
+            main = (type(main) == 'table') and main.Name or main
+            if (type(main) == 'string') and (main ~= 'remove') then
+                visit(t[k], { 'weapons', (string.gsub(main, '[^%w]', '')) })
+            elseif (i == 1) and not any and (#path > 0) then
+                visit(t[k], path)
+            elseif next(t[k]) ~= nil then
+                numbered[#numbered + 1] = 'sets.' .. table.concat(path, '.') .. '[' .. tostring(k) .. ']'
+            end
+        end
         for _, k in ipairs(keys) do
             local p = {}
             for i, x in ipairs(path) do p[i] = x end
@@ -683,6 +824,25 @@ function G.Import(text, items)
     for _, name in ipairs(tops) do
         if (type(env.sets[name]) == 'table') and not fromItems[name] then visit(env.sets[name], { name }) end
     end
+    if #numbered > 0 then
+        out.notes[#out.notes + 1] = 'left out, versions its own code picks by number: ' .. table.concat(numbered, ', ')
+    end
+    if #bagged > 0 then
+        table.sort(bagged)
+        out.notes[#out.notes + 1] = 'the file asks for a copy in one wardrobe; MeebSwap takes any copy. If yours have '
+            .. 'different augments, pick the copy in /meeb edit: ' .. table.concat(bagged, ', ')
+    end
+    if lib then
+        for _, why in ipairs(leftOrder) do
+            out.notes[#out.notes + 1] = 'left out: ' .. table.concat(left[why], ', ') .. ': ' .. why
+        end
+        L.Post(out, x)
+        for _, v in ipairs(versions) do -- a version of a set with no gear is worn by a rule
+            if (out.sets[v[1]] ~= nil) and (out.sets[v[2]] == nil) then libRules[#libRules + 1] = { v[1], v[3] } end
+        end
+    elseif full then
+        L.PlainFirst(out, plain)
+    end
     if #itemSets > 0 then
         out.notes[#out.notes + 1] = 'left out, the Items file\'s sets for every job: ' .. table.concat(itemSets, ', ')
     end
@@ -692,7 +852,7 @@ function G.Import(text, items)
         .. 'MoonshadeTP)'
     local DROP = { MaxTP = { MOONSHADE }, AccMaxTP = { MOONSHADE }, DayMaxTPWSEars = { MOONSHADE },
         AccDayMaxTPWSEars = { MOONSHADE }, DayWSEars = { MOONSHADE }, AccDayWSEars = { MOONSHADE },
-        Schere = { 'an ear its WS enmity-down mode puts on' }, Obi = { 'MeebSwap picks obis itself (ElementGear)' },
+        Schere = { 'an ear its WS enmity-down mode puts on' }, Obi = { 'MeebSwap picks obis itself (ElementGear)' }, Obis = { 'MeebSwap picks obis itself (ElementGear)' },
         DrainWeapon = { "Drain's weapons: put them in ['Drain'], and Drain in Always swap weapons for "
             .. '(HoldExempt)', true },
         DreadWeapon = { "Dread Spikes' weapons: put them in ['Dread Spikes'], and Dread Spikes in Always swap weapons "
@@ -733,6 +893,11 @@ function G.Import(text, items)
     out.mirdain = mirdain
     if mirdain then -- Selindrile's names: none of these
         G.MirdainPost(out, modes)
+        for _, line in ipairs(libRules) do out.rules[#out.rules + 1] = line end
+        if (out.merged ~= nil) and (#out.merged > 0) then
+            out.notes[#out.notes + 1] = 'its TP mode is MeebSwap\'s Default, merged into the base sets: '
+                .. table.concat(out.merged, ', ')
+        end
         DROP, SKIPPED, RENAME = {}, {}, {}
     end
     local hasMdt = false -- sets.defense.MDT: /mdt wears it, MEVA left out
@@ -866,7 +1031,6 @@ function G.Import(text, items)
     end
     -- Mote's / Selindrile's mode lists, as text (comments dropped): state.Weapons:options('Naegling', ...),
     -- OffenseMode, HybridMode, WeaponskillMode. For the /wm and /mset lists (G.ModeLists) and the notes below.
-    local plain = string.gsub(string.gsub(text, '%-%-%[(=*)%[.-%]%1%]', ''), '%-%-[^\n]*', '')
     out.modes = {}
     for _, st in ipairs({ 'Weapons', 'OffenseMode', 'HybridMode', 'WeaponskillMode' }) do
         local args = string.match(plain, 'state%.' .. st .. '%s*:%s*options%s*(%b())')
@@ -905,10 +1069,11 @@ function G.Import(text, items)
         end
         out.modes.OffenseMode, out.modes.Weapons = om, wm
         local start = string.match(plain, "state%.OffenseMode%s*:%s*set%s*%(%s*['\"]([^'\"]+)")
-        out.notes[#out.notes + 1] = "Mirdain's OffenseMode is /mset (TP: Default, ACC: acc, SB: sb), its WeaponMode /wm"
+        out.notes[#out.notes + 1] = "Its OffenseMode is /mset (TP: Default, ACC: acc, SB: sb), its WeaponMode /wm"
             .. (((start ~= nil) and (string.lower(start) ~= 'tp')) and ("; it starts in " .. start .. ': /mset '
             .. string.lower(G.MirdainMode(start)) .. ' after loading') or '') .. ". Its WS[mode] went over a weapon "
             .. "skill's own set; MeebSwap's Ws_<mode> goes under it (<WS>_<mode>, as WS[ws][mode], over it)"
+            .. (lib and '. BuffLevel HighBuff: /wsset high' or '')
 
     end
     -- sets MeebSwap has no moment for, by name: say what to do with them
@@ -925,7 +1090,7 @@ function G.Import(text, items)
         out.notes[#out.notes + 1] = 'WeaponskillMode sets: ' .. low .. ' UncappedAtt -> _LowBuff (/wsset low), '
             .. pdl .. ' PDL -> _PDL (/wsset pdl)'
     end
-    if #am > 0 then
+    if (#am > 0) and not mirdain then
         out.notes[#out.notes + 1] = 'Aftermath engaged sets (' .. table.concat(am, ', ', 1, math.min(#am, 6))
             .. ((#am > 6) and ', ...' or '') .. '): MeebSwap wears these by buff, Buffs_Tp[\'Aftermath: Lv.3\'] '
             .. '(or the level yours used): rename the one you want in /meeb edit'
@@ -1006,7 +1171,15 @@ function G.Import(text, items)
         out.notes[#out.notes + 1] = #wsm .. ' WS sets for WeaponskillMode Match: MeebSwap\'s WS variants follow /mset '
             .. '(_Acc) already; rename or delete them'
     end
-    if #out.idleBuffOrder > 0 then
+    if lib and (#out.idleBuffOrder + #out.holderOrder > 0) then
+        local names = {}
+        for _, b in ipairs(out.idleBuffOrder) do names[#names + 1] = "Buffs_Idle['" .. b .. "']" end
+        for _, h in ipairs(out.holderOrder) do
+            for _, b in ipairs(out.holders[h].order) do names[#names + 1] = h .. "['" .. b .. "']" end
+        end
+        out.notes[#out.notes + 1] = 'sets named after a buff became buff sets, worn while it is up: '
+            .. table.concat(names, ', ')
+    elseif #out.idleBuffOrder > 0 then
         out.notes[#out.notes + 1] = 'sets.idle.Weak became Buffs_Idle[\'Weakness\']: worn standing (not engaged) '
             .. 'while Weakness is up, after a raise'
     end
@@ -1060,9 +1233,9 @@ function G.FixNames(imported, lookup)
             end
         end
     end
-    for _, n in ipairs(imported.order) do fix(imported.sets[n]) end
-    for _, b in ipairs(imported.buffOrder) do fix(imported.buffs[b]) end
-    for _, b in ipairs(imported.idleBuffOrder or {}) do fix(imported.idleBuffs[b]) end
+    for _, group in ipairs(G.Groups(imported)) do
+        for _, n in ipairs(group[1]) do fix(group[2][n]) end
+    end
     local function list(t)
         table.sort(t)
         if #t <= 12 then return table.concat(t, ', ') end
@@ -1288,8 +1461,7 @@ function G.FixAugments(imported, copies, names)
         end
         v.Augment = out
     end
-    for _, group in ipairs({ { imported.order, imported.sets }, { imported.buffOrder, imported.buffs },
-        { imported.idleBuffOrder or {}, imported.idleBuffs or {} } }) do
+    for _, group in ipairs(G.Groups(imported)) do
         for _, n in ipairs(group[1]) do
             for _, v in pairs(group[2][n] or {}) do fix(v) end
         end
@@ -1319,6 +1491,7 @@ function G.SetText(set, quote, key)
                 val = quote(v)
             else
                 local f = { 'Name = ' .. quote(v.Name) }
+                if v.AugPath ~= nil then f[#f + 1] = "AugPath = '" .. v.AugPath .. "'" end
                 if v.Augment ~= nil then
                     local a = {}
                     for _, x in ipairs(v.Augment) do a[#a + 1] = quote(x) end
@@ -1382,6 +1555,16 @@ function G.ModeLists(text, imported, whole)
         for i, x in ipairs(names) do q[i] = "'" .. x .. "'" end
         return '{' .. table.concat(q, ', ') .. '}'
     end
+    -- an example without the list (PLD, SCH, WHM): the line is added, or /wm would never have the file's weapon sets
+    if ((#wm > 0) or (#ms > 0)) and not string.find(text, 'gcinclude%.WeaponModes%s*=') then
+        text = string.gsub(text, '\n([ \t]*)(gcinclude%.Initialize%(%))', function(ind, init)
+            local line = '\n' .. ind .. "gcinclude.WeaponModes = {'None'}; -- /wm modes: a Weapon_<mode> set each"
+            if not string.find(text, 'gcinclude%.DefaultWeapons%s*=') then
+                line = line .. '\n' .. ind .. "gcinclude.DefaultWeapons = 'None';"
+            end
+            return line .. '\n' .. ind .. init
+        end, 1)
+    end
     local hadMelee = string.find(whole or text, 'gcinclude%.MeleeModes%s*=') ~= nil
     local first = nil -- the GearSwap file's default weapons: its first state.Weapons option with a set
     for _, m in ipairs(opts.Weapons or {}) do
@@ -1389,6 +1572,8 @@ function G.ModeLists(text, imported, whole)
     end
     if (first ~= nil) and not opts.KeepNone then
         text = string.gsub(text, "(gcinclude%.DefaultWeapons%s*=%s*)(['\"])None%2", "%1'" .. first .. "'", 1)
+        -- (PLD's: the example's own weapons by slot, which the file's player may not have)
+        text = string.gsub(text, '(gcinclude%.DefaultWeapons%s*=%s*)%b{}', "%1'" .. first .. "'", 1)
     end
     text = string.gsub(text, '(gcinclude%.MeleeModes%s*=%s*T?)(%b{})', function(pre, list)
         local new = merge(list, ms, { 'Default' })
@@ -1427,9 +1612,13 @@ function G.Draft(template, imported, info, setFile)
         -- precast.FC.BardSong is every song's fast cast
         { 'SongEffect', 'Buff' }, { 'SongDebuff', 'Wind' }, { 'DaurdablaDummy', 'Dummy' },
         { 'BardSong_Precast', 'Singing_Precast' },
+        -- GEO's Indi- spells, SMN's idle with an avatar out (CustomIdleGroups Avatar), idle while the pet fights
+        { 'Geomancy_Indi', 'Indi' }, { 'Idle_Avatar', 'Idle_Pet' }, { 'Idle_Pet_Engaged', 'Pet_Only_Tp_Default' },
+        { 'Helix_Burst', 'HelixBurst' },
         -- Selindrile's SMN pet midcast by its spell map (job_get_spell_map): physical / magical Rage, Ward on you,
         -- Ward on a mob; precast.BloodPactRage / Ward: on using the pact (the example's BP_Delay, one for both)
         { 'Pet_PhysicalBloodPactRage', 'BloodPact' }, { 'Pet_MagicalBloodPactRage', 'BloodPact_Magical' },
+        { 'Pet_PhysicalBloodPactRage_Acc', 'BloodPact_Acc' }, { 'Pet_MagicalBloodPactRage_Acc', 'BloodPact_Magical_Acc' },
         { 'Pet_BloodPactWard', 'BloodPact_Skill' }, { 'Pet_DebuffBloodPactWard', 'BloodPact_Enfeebling' },
         { 'BloodPactRage_Precast', 'BP_Delay' }, { 'BloodPactWard_Precast', 'BP_Delay' },
         -- its BST: Pet.WS every Ready move, Pet.ReadyRecast on using Ready
@@ -1448,7 +1637,8 @@ function G.Draft(template, imported, info, setFile)
     if imported.mirdain then PREFER[#PREFER + 1] = { 'Enfeebling Magic', 'Wind' } end
     for _, pr in ipairs(PREFER) do
         local from, to = pr[1], pr[2]
-        if (imported.sets[from] ~= nil) and (imported.sets[to] == nil) and has[to] then
+        if (imported.sets[from] ~= nil) and (imported.sets[to] == nil)
+            and (has[to] or has[string.gsub(to, '_Acc$', '')]) then
             imported.sets[to], imported.from[to], imported.sets[from] = imported.sets[from], imported.from[from], nil
             for i, n in ipairs(imported.order) do if n == from then imported.order[i] = to end end
             preferred[#preferred + 1] = from .. ' -> ' .. to
@@ -1484,6 +1674,21 @@ function G.Draft(template, imported, info, setFile)
         imported.order = keep
         imported.notes[#imported.notes + 1] = 'its PetWSGear by PetMode, as /pupmode\'s Pet_WS_ sets (on at 950 automaton '
             .. 'TP; its other modes left out): ' .. table.concat(moved, ', ')
+    end
+    -- PUP: idle while the automaton fights by its PetMode (sets.idle.Pet.Engaged.Ranged), as /pupmode's Pet_<mode>
+    if has.Pet_Tank then
+        for _, m in ipairs({ { 'Melee', 'Melee', 'Bruiser' }, { 'Ranger', 'Ranged', 'HybridRanged' },
+            { 'Tank', 'Tank', 'LightTank' }, { 'Mage', 'Magic', 'Nuke', 'Heal' } }) do
+            local to = 'Pet_' .. m[1]
+            for i = 2, #m do
+                local from = 'Idle_Pet_Engaged_' .. m[i]
+                if (imported.sets[from] ~= nil) and (imported.sets[to] == nil) then
+                    imported.sets[to], imported.from[to], imported.sets[from] = imported.sets[from], imported.from[from], nil
+                    for k, n in ipairs(imported.order) do if n == from then imported.order[k] = to end end
+                    preferred[#preferred + 1] = from .. ' -> ' .. to
+                end
+            end
+        end
     end
     -- SMN: a pact's own set (sets.midcast.Pet['Flaming Crush'], .Acc) by the pact's name: the example wears it by
     -- name over BloodPact (its _Acc with /mset acc)
@@ -1633,9 +1838,12 @@ function G.Draft(template, imported, info, setFile)
     local BUFFS = { Buffs = { imported.buffOrder, imported.buffs, ' -- while the buff is up: idle and engaged' },
         Buffs_Idle = { imported.idleBuffOrder or {}, imported.idleBuffs or {},
             ' -- while the buff is up, not engaged' } }
+    for _, h in ipairs(imported.holderOrder or {}) do
+        BUFFS[h] = { imported.holders[h].order, imported.holders[h].sets, ' -- while the buff is up' }
+    end
     local function buff_table(name)
         local b = BUFFS[name]
-        lines[#lines + 1] = '    ' .. name .. ' = {' .. b[3]
+        lines[#lines + 1] = '    ' .. key(name) .. ' = {' .. b[3]
         for _, buff in ipairs(b[1]) do
             lines[#lines + 1] = '        ' .. key(buff) .. ' = ' .. G.SetText(b[2][buff], quote, key) .. ','
             counts.buffs = counts.buffs + 1
@@ -1673,12 +1881,19 @@ function G.Draft(template, imported, info, setFile)
             counts.sets = counts.sets + 1
         end
     end
-    for _, name in ipairs({ 'Buffs', 'Buffs_Idle' }) do -- the example has no such table: added last
+    local holders = { 'Buffs', 'Buffs_Idle' }
+    for _, h in ipairs(imported.holderOrder or {}) do holders[#holders + 1] = h end
+    for _, name in ipairs(holders) do -- the example has no such table: added last
         if (not done[name]) and (#BUFFS[name][1] > 0) then buff_table(name) end
     end
     lines[#lines + 1] = '}'
     local after = G.GroupRules(G.ModeLists(string.sub(template, model.close + 1), imported, template), imported,
         template)
+    local idle = L.Unworn(imported, string.sub(template, 1, model.open) .. after, G)
+    if #idle > 0 then
+        imported.notes[#imported.notes + 1] = 'kept, but nothing puts these on yet (the file\'s own code did): rename them '
+            .. 'to a set that is worn, add a rule, or delete them: ' .. table.concat(idle, ', ')
+    end
     local text = string.sub(template, 1, model.open - 1)
     local head = { '-- Imported from ' .. tostring(info.file) .. ' (GearSwap) by /meeb import on ' .. tostring(info.date) .. ': '
         .. counts.sets .. ' sets, ' .. counts.buffs .. ' buff sets. Its logic (states, functions, binds) is not',
@@ -1802,7 +2017,7 @@ function G.GroupRules(text, imported, template)
     if not string.find(template, "_Precast')", 1, true) then
         local SKILL = { ['Healing Magic'] = true, ['Enhancing Magic'] = true, ['Enfeebling Magic'] = true,
             ['Elemental Magic'] = true, ['Dark Magic'] = true, ['Divine Magic'] = true, Ninjutsu = true, Singing = true,
-            ['Blue Magic'] = true, Geomancy = true, ['Summoning Magic'] = true }
+            ['Blue Magic'] = true, Geomancy = true, Summoning = true }
         for _, n in ipairs(imported.order) do
             local x = string.match(n, '^(.+)_Precast$')
             if (x ~= nil) and not string.find(x, '_', 1, true) then
@@ -1852,7 +2067,7 @@ function G.ItemsFile(path, open)
 end
 
 -- A set named after an action with a typo (Mirdain's sample BRD: sets.WS["Eviceration"]) is never worn: renamed to
--- the game's spelling when one action name is that close (one or two letters off, names of 6+ letters). names: the
+-- the game's spelling when one action name is that close (one letter off, two from 9 letters up, names of 6+). names: the
 -- game's spell / ability / weapon skill names. Set names the example uses, or with _ or a digit, are left alone.
 local function edits(a, b) -- Levenshtein distance, stopping at 3
     if math.abs(#a - #b) > 2 then return 3 end
@@ -1872,16 +2087,22 @@ local function edits(a, b) -- Levenshtein distance, stopping at 3
 end
 G.Edits = edits
 function G.FixActionNames(imported, names, template)
-    local known, lower = {}, {}
-    for _, n in ipairs(names or {}) do known[n] = true; lower[#lower + 1] = { n, string.lower(n) } end
+    local known, lower, squeezed = {}, {}, {}
+    local function squeeze(n) return (string.gsub(string.lower(n), '[^%w]', '')) end
+    for _, n in ipairs(names or {}) do
+        known[n] = true
+        lower[#lower + 1] = { n, string.lower(n) }
+        squeezed[squeeze(n)] = n
+    end
     local fixed = {}
     for i, n in ipairs(imported.order) do
-        if (not known[n]) and (#n >= 6) and not string.find(n, '[_%d]')
+        local whole = (not known[n]) and squeezed[squeeze(n)] or nil -- MightyStrikes, Savage_Blade
+        if (not known[n]) and (#n >= 6) and ((whole ~= nil) or not string.find(n, '[_%d]'))
             and not string.find(template or '', "'" .. n .. "'", 1, true) then
-            local ln, hit, count = string.lower(n), nil, 0
-            for _, k in ipairs(lower) do
+            local ln, hit, count = string.lower(n), whole, (whole ~= nil) and 1 or 0
+            for _, k in ipairs((whole == nil) and lower or {}) do
                 if k[2] == ln then hit, count = k[1], 1 break end -- only the case differs
-                if edits(ln, k[2]) <= 2 then hit, count = k[1], count + 1 end
+                if edits(ln, k[2]) <= ((#n >= 9) and 2 or 1) then hit, count = k[1], count + 1 end
             end
             if (count == 1) and (hit ~= n) and (imported.sets[hit] == nil) then
                 imported.sets[hit], imported.sets[n] = imported.sets[n], nil
@@ -1913,7 +2134,7 @@ local function action_names()
         if (type(n) == 'string') and (n ~= '') and not seen[n] then seen[n] = true; out[#out + 1] = n end
     end
     for i = 1, 0x400 do add(res:GetSpellById(i)) end
-    for i = 0x200, 0x600 do add(res:GetAbilityById(i)) end
+    for i = 1, 0x600 do add(res:GetAbilityById(i)) end -- weapon skills under 0x200, abilities from there
     return out
 end
 
@@ -1958,10 +2179,21 @@ function G.Run(args, say, err, setFile)
     local items, itemsName = G.ItemsFile(path, io.open) -- its gear.X tables
     job = job or G.JobOf(name) or JOBS[AshitaCore:GetMemoryManager():GetPlayer():GetMainJob()]
     if job == nil then err('/meeb import: which job? /meeb import ' .. name .. ' WAR') return end
-    local imported, why = G.Import(text, items)
+    -- gear.X kept in a file it includes (a gear library, a globals file), looked for where GearSwap looks
+    local gearText, gearFrom, gearFound = L.GearText(path, text, io.open)
+    if not gearFound then
+        err('/meeb import: ' .. name .. ' takes its gear from GearSets-Include.lua, which isn\'t beside it. Import the file '
+            .. 'where GearSwap has it (addons\\GearSwap\\data\\...), or put that file next to it.')
+        return
+    end
+    if #gearFrom > 0 then items = gearText .. '\n' .. (items or '') end
+    local imported, why = G.Import(text, items, job)
     if imported == nil then err('/meeb import: ' .. tostring(why)) return end
-    if items ~= nil then imported.notes[#imported.notes + 1] = 'gear.X read from ' .. itemsName .. ' beside it' end
-    if #imported.order + #imported.buffOrder + #imported.idleBuffOrder == 0 then
+    if itemsName ~= nil then gearFrom[#gearFrom + 1] = itemsName end
+    if #gearFrom > 0 then imported.notes[#imported.notes + 1] = 'gear.X read from ' .. table.concat(gearFrom, ', ') end
+    local any = 0
+    for _, group in ipairs(G.Groups(imported)) do any = any + #group[1] end
+    if any == 0 then
         err('/meeb import: no sets found in ' .. name .. '.')
         return
     end

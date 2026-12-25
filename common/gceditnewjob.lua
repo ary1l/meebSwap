@@ -240,7 +240,8 @@ return function(o)
 
     -- == From a GearSwap file (/meeb import, without typing) ==
     -- Looks in the character's folder, luashitacast\, luashitacast\gearswap\ and a Windower GearSwap data folder at
-    -- the usual places (and its <character> folder) for .lua files that look like GearSwap job files.
+    -- the usual places (and its <character> and common folders, and %APPDATA%\Windower\GearSwap) for
+    -- .lua files that look like GearSwap job files.
     local found, typed = nil, { '' }
     local WINDOWER = { 'C:\\Windower\\', 'C:\\Windower4\\', 'C:\\Program Files (x86)\\Windower\\',
         'C:\\Program Files (x86)\\Windower4\\', 'C:\\Program Files\\Windower\\', 'D:\\Windower\\', 'D:\\Windower4\\' }
@@ -257,6 +258,12 @@ return function(o)
             local data = w .. 'addons\\GearSwap\\data\\'
             dirs[#dirs + 1] = data
             dirs[#dirs + 1] = data .. gState.PlayerName .. '\\'
+            dirs[#dirs + 1] = data .. 'common\\'
+        end
+        local okA, appdata = pcall(os.getenv, 'APPDATA') -- GearSwap looks there too
+        if okA and (type(appdata) == 'string') and (appdata ~= '') then
+            dirs[#dirs + 1] = appdata .. '\\Windower\\GearSwap\\'
+            dirs[#dirs + 1] = appdata .. '\\Windower\\GearSwap\\' .. gState.PlayerName .. '\\'
         end
         local out, seen = {}, {}
         for _, d in ipairs(dirs) do

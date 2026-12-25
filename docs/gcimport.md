@@ -16,3 +16,7 @@ kept; GearSwap logic (functions, `if`s) is not: add rules in the editor ([Rules]
 
 Your weapon sets become `/wm` modes, your `OffenseMode` options `/mset` modes. Set names the example spells
 differently are renamed (`Cure_Self` → `Self_Cure`...); the top of the new file lists every change.
+
+The file's own gear entries (`gear.X`) are read too, also when they sit in a file it includes: a gear library, a
+`<Name>-Globals.lua`. Import the file where GearSwap has it (**Find my GearSwap files**, or its whole path), so those
+are found.

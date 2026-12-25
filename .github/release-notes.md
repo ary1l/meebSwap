@@ -15,6 +15,11 @@
 - MeebSwap bar: a pill at its default or off has a thin, dim, solid outline instead of dashes, so the bar takes less work to draw every frame. It keeps its ring and dim text; what's on still has its colour, tint and dot.
 - BST: Acid Mist, Acid Spray and Drainkiss wear Ready_Magic, and Predatory Glare wears Ready_Magic with Ready_Debuff over it. They wore Ready_Physical before.
 - SMN example job file: more blood pacts wear their own kind of set instead of the physical one. Magical: Judgment Bolt (its name was misspelled), Impact, Sonic Buffet, Tornado II, Clarsach Call, Zantetsuken. Enfeebling: Lunar Cry, Lunatic Voice, Bitter Elegy. Skill: Chinook, Katabatic Blades. New SMN files get this; one you already have isn't changed.
+- From GearSwap: gear with a path augment (`'Path: A'`) now comes over so it really equips. Before, `/meeb import` wrote the path as an augment text LuAshitacast never matches, so those pieces stayed off. If a job file you imported earlier has `Augment = { 'Path: A' }` in it, change it to `AugPath = 'A'` or import again.
+- From GearSwap: files that keep their gear in a separate gear library or globals file import with all their gear, and sets for a buff, an aftermath level or a mode land where MeebSwap wears them. The top of the draft says what was left out.
+- From GearSwap: simple files that need no other files (`sets.TP`, `sets.WS`, `sets.JA`, `sets.aftercast`...) land under names MeebSwap wears.
+- From GearSwap: PLD, SCH and WHM get their weapon sets as `/wm` modes like the other jobs. GEO's Indi set, SMN's avatar idle, PUP's pet idles, COR's Quick Draw and Summoning Magic sets are worn too, and a weapon skill set named with a typo gets the game's spelling.
+- **Find my GearSwap files** also looks in GearSwap's `common` folder and in `%APPDATA%\Windower\GearSwap`.
 
 ## MeebSwap 0.99.21
 
