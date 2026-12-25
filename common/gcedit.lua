@@ -3588,14 +3588,18 @@ local function guarded(fn)
             return real.PopStyleVar(n)
         end
     end)
-    local fine, err = pcall(fn)
+    local trace = nil -- where it failed, for the crash file
+    local fine, err = xpcall(fn, function(e)
+        trace = debug.traceback(tostring(e), 2)
+        return e
+    end)
     pcall(function()
         for k, f in pairs(real) do
             imgui[k] = f
         end
     end) -- the real calls back, whatever happened
     if not ok then
-        return fine, err
+        return fine, err, trace
     end -- could not count: as before
     if not fine then
         for i = #open, 1, -1 do
@@ -3604,7 +3608,13 @@ local function guarded(fn)
         if cols > 0 then pcall(real.PopStyleColor, cols) end
         if vars > 0 then pcall(real.PopStyleVar, vars) end
     end
-    return fine, err
+    return fine, err, trace
+end
+-- An error that closed the editor or its Settings: said, and saved as a crash file (gcinclude.Crash; the app keeps its
+-- own), so a report holds it (dev 12-25, report 36: it had nothing on the editor). An older engine only says it.
+function ctx.crashed(where, err, trace)
+    if gearEngine.Crash ~= nil then gearEngine.Crash(where, trace or err)
+    else gearEngine.Err(where .. ': ' .. tostring(err)) end
 end
 -- Bag changes from outside the editor (Porter, trades, the auction house, another addon): the server's item packets
 -- (atom0s XiPackets: 0x001E ITEM_NUM, 0x001F ITEM_LIST, 0x0020 ITEM_ATTR) mark the scan stale; it runs again once
@@ -3697,14 +3707,14 @@ local function render()
     end
     iconBudget = ICONS_PER_FRAME
     ctx.iconBudget = iconBudget
-    local ok, err = true, nil
+    local ok, err, trace = true, nil, nil
     -- Settings' Home asked for one of this file's tools: the editor comes in front, its popup with it
     if editorState.ui.focusEditor and (imgui.SetNextWindowFocus ~= nil) then
         editorState.ui.focusEditor = nil
         imgui.SetNextWindowFocus()
     end
     if imgui.Begin('MeebSwap set editor###gcedit_w2', editorState.ui.open, ImGuiWindowFlags_NoCollapse) then
-        ok, err = guarded(body) -- an error must not skip End/PopStyleColor, nor leave a panel open
+        ok, err, trace = guarded(body) -- an error must not skip End/PopStyleColor, nor leave a panel open
     end
     if editorState.open and (editorState.ui.drag ~= nil) then
         if (imgui.IsMouseDown ~= nil) and imgui.IsMouseDown(0) then
@@ -3737,20 +3747,21 @@ local function render()
         if (imgui.SetNextWindowSizeConstraints ~= nil) and (settingsPanel.MinWidth ~= nil) then -- every name whole
             pcall(imgui.SetNextWindowSizeConstraints, { settingsPanel.MinWidth(), 320 }, { 100000, 100000 })
         end
-        local sok, serr = true, nil
+        local sok, serr, strace = true, nil, nil
         -- solid, whatever the editor's window is (the companion app's backdrop thins that one)
         ctx.panelSolid = ctx.panelSolid or { 0, 0, 0, 1 }
         for i = 1, 3 do ctx.panelSolid[i] = palette.panel[i] end
         imgui.PushStyleColor(ImGuiCol_WindowBg, ctx.popupBg)
         imgui.PushStyleColor(ImGuiCol_ChildBg, ctx.panelSolid)
         if imgui.Begin('MeebSwap settings###gcedit_settings', editorState.ui.settingsOpen, 0) then
-            sok, serr = guarded(settingsPanel.Body)
+            sok, serr, strace = guarded(settingsPanel.Body)
         end
         imgui.End()
         imgui.PopStyleColor(2)
         if not sok then
             editorState.ui.settingsOpen[1] = false
             feedback('Settings closed after an error: ' .. tostring(serr))
+            ctx.crashed('MeebSwap settings closed after an error', serr, strace)
         end
     end
     imgui.PopStyleVar(nv)
@@ -3766,8 +3777,8 @@ local function render()
             pcall(ctx.unsaved.keep) -- and on disk, so a reload or job change doesn't lose them either
         end
         gcedit.Close()
-        gearEngine.Err('/meeb edit closed after an error: ' .. tostring(err)
-            .. (kept and ' Unsaved edits kept: /meeb edit to reopen them.' or ''))
+        ctx.crashed('/meeb edit closed after an error', err, trace)
+        if kept then gearEngine.Say('Unsaved edits kept: /meeb edit to reopen them.') end
     elseif editorState.open and (editorState.ui.open[1] == false) then
         -- the X with unsaved changes asks every time: only Discard drops them
         if editorState.ui.force or (dirty_count() == 0) then

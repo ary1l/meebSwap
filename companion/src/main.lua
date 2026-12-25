@@ -1678,6 +1678,13 @@ local function private_path(p)
         return (last ~= nil) and ('.../' .. last) or '...'
     end))
 end
+local function no_names(text) -- the characters' names left out
+    for i, key in ipairs(L.order) do
+        local h = L.chars[key].world.hello or {}
+        if h.char then text = string.gsub(text, lit(h.char), 'Character ' .. i) end
+    end
+    return text
+end
 local function diagnostics()
     local out = {}
     local function add(...) out[#out + 1] = string.format(...) end
@@ -1753,36 +1760,71 @@ end
 -- crash files the addons save (MeebUI: config/addons/meebui/crash, MeebSwap: .../luashitacast/meebswap/crash; each
 -- keeps its newest names in list.txt there): the newest one not offered yet, as a card (draw_crash) whose Send opens
 -- the report with the file as its details; either button sets aside every one found with it (no card per old file).
--- Set aside: crashes.txt in the app's own folder. Looked at every 30 s.
-rep.crashes = { seen = nil, new = nil, found = {}, next = 0 }
--- the app's own crash: LOVE's error screen comes up, and appcrash.txt (its own folder: a name line, then the report)
--- keeps what broke; the next start offers it on the same card
-function rep.app_crash(msg)
-    local trace = string.gsub(debug.traceback('', 3), '^%s+', '')
-    local ok, info = pcall(diagnostics) -- (what broke may break this too: the error alone then)
-    love.filesystem.write('appcrash.txt', 'app-' .. os.date('%Y%m%d-%H%M%S') .. '.txt\n'
-        .. 'The app stopped: ' .. private_path(msg) .. '\n' .. private_path(trace) .. '\n\n' .. (ok and info or ''))
+-- Set aside: crashes.txt in the app's own folder. Looked at every 30 s. The report holds the newest file of each
+-- (dev 12-25, report 36: only MeebUI's went, and nothing said what the app had logged) and the app's own notes.
+-- The app's own errors are kept the same way, in crash\ in its folder (the newest 10): the set editor's, Hotbars', and one
+-- that stops the app (love.errorhandler).
+rep.crashes = { seen = nil, new = nil, found = {}, next = 0, said = {} }
+function rep.crash_save(where, trace)
+    trace = tostring(trace)
+    local cr, first = rep.crashes, string.match(tostring(trace), '[^\n]*')
+    if cr.said[where .. first] then return end
+    cr.said[where .. first] = true
+    local lines = {}
+    for l in string.gmatch(trace, '[^\n]+') do
+        if #lines == 14 then break end
+        lines[#lines + 1] = '  ' .. l
+    end
+    love.filesystem.createDirectory('crash')
+    local name, n = os.date('app-%Y%m%d-%H%M%S'), 1
+    while love.filesystem.getInfo('crash/' .. name .. '.txt') do n = n + 1; name = os.date('app-%Y%m%d-%H%M%S-') .. n end
+    -- (with the app's state then: a report sent after a restart no longer has it. What broke may break this too)
+    local ok, info = pcall(diagnostics)
+    love.filesystem.write('crash/' .. name .. '.txt', string.format('MeebSuite %s\n%s:\n%s\n%s\n', tostring(updater.appVersion),
+        where, no_names(private_path(table.concat(lines, '\n'))), ok and ('\n' .. string.sub(info, 1, 1800)) or ''))
+    local list = rep.crash_own()
+    for i = 1, #list - 10 do love.filesystem.remove('crash/' .. list[i]) end
+    cr.next = 0 -- (offered now, not in 30 s)
+end
+function rep.crash_own() -- the app's own files, oldest first
+    local list = {}
+    for _, f in ipairs(love.filesystem.getDirectoryItems('crash')) do
+        if string.match(f, '^app%-%d.*%.txt$') then list[#list + 1] = f end
+    end
+    table.sort(list)
+    return list
+end
+function E.Crash(where, trace) -- (the set editor's gearEngine.Crash: said once, as in game, and kept)
+    E.Note(where .. ': ' .. (string.gsub(string.match(tostring(trace), '[^\n]*'), '^.*[\\/]([^\\/]-%.lua:%d+:)', '%1')), true)
+    pcall(rep.crash_save, where, trace)
 end
 do
-    local screen = love.errorhandler or love.errhand
+    local shown = love.errorhandler or love.errhand -- LÖVE's own error screen
     love.errorhandler = function(msg)
-        pcall(rep.app_crash, msg)
-        return screen(msg)
+        pcall(rep.crash_save, 'The app stopped on an error', debug.traceback(tostring(msg), 2))
+        return shown(msg)
     end
 end
 function rep.crash_check()
     local cr = rep.crashes
     local now = love.timer.getTime()
     if (now < cr.next) or rep.open or (cr.new ~= nil) then return end
-    cr.next, cr.found = now + 30, {}
+    cr.next, cr.found, cr.newest = now + 30, {}, {}
     if cr.seen == nil then
         cr.seen = {}
         for l in string.gmatch(love.filesystem.read('crashes.txt') or '', '[^\r\n]+') do cr.seen[l] = true end
     end
-    local name, text = string.match(love.filesystem.read('appcrash.txt') or '', '^(app%-[%d%-]+%.txt)\n(.*)$')
-    if (name ~= nil) and not cr.seen[name] then
-        cr.found[1] = name
-        cr.new = { key = name, name = name, cat = 7, who = 'MeebSuite', text = text, app = true }
+    local function found(key, name, cat, who, text)
+        cr.found[#cr.found + 1] = key
+        local x = { key = key, name = name, cat = cat, who = who, text = text, at = string.match(name, '%d.*') }
+        if (cr.newest[who] == nil) or (x.at > cr.newest[who].at) then cr.newest[who] = x end
+        if (cr.new == nil) or (x.at > cr.new.at) then cr.new = x end
+    end
+    for _, name in ipairs(rep.crash_own()) do
+        if not cr.seen['app/' .. name] then
+            local text = love.filesystem.read('crash/' .. name) or ''
+            found('app/' .. name, name, 7, 'MeebSuite', text) -- (7: Freeze / crash)
+        end
     end
     for _, root in ipairs(updater.installs()) do
         for _, d in ipairs({ { 'config/addons/meebui/crash/', 6, 'MeebUI' },
@@ -1796,14 +1838,22 @@ function rep.crash_check()
                 if g then
                     local text = g:read('*a')
                     g:close()
-                    cr.found[#cr.found + 1] = key
-                    if (cr.new == nil) or (string.match(name, '%d.*') > string.match(cr.new.name, '%d.*')) then
-                        cr.new = { key = key, name = name, cat = d[2], who = d[3], text = text }
-                    end
+                    found(key, name, d[2], d[3], text)
                 end
             end
         end
     end
+end
+-- what a crash report holds: the newest file of each, newest first, then the app's own notes (the relay keeps 12000)
+function rep.crash_info(cr)
+    local list, out = {}, {}
+    for _, x in pairs(cr.newest) do list[#list + 1] = x end
+    table.sort(list, function(a, b) return a.at > b.at end)
+    for _, x in ipairs(list) do
+        out[#out + 1] = '== ' .. x.who .. ', ' .. x.name .. ' ==\n' .. string.sub(x.text, 1, 3000)
+    end
+    out[#out + 1] = '== The app, when this was sent ==\n' .. string.sub(diagnostics(), 1, 2500)
+    return table.concat(out, '\n\n')
 end
 local function crash_seen(cr)
     for _, k in ipairs(cr.found) do cr.seen[k] = true end
@@ -1825,10 +1875,14 @@ local function draw_crash()
             .. ': the error, versions, zone and job. No names.')
         cimgui.Spacing()
         if button('Send crash report##crash_send', P.save, nil, true) then
-            -- (a game crash: the app's own state goes along, since what they saw may have been here)
-            rep.info = n.app and n.text or (n.text .. '\n\nThe app, when this was sent:\n' .. diagnostics())
-            rep.at, rep.crash = os.date('%H:%M:%S'), n.name
-            rep.cat = string.find(n.text, 'gcedit', 1, true) and 1 or n.cat -- (editor crash: Set editor)
+            cr.new, cr.next = nil, 0 -- (read again: one may have come since the card)
+            rep.crash_check()
+            n = cr.new or n
+            rep.info, rep.at, rep.crash = rep.crash_info(cr), os.date('%H:%M:%S'), n.name
+            rep.cat = n.cat
+            for _, f in pairs(cr.newest) do -- (editor crash: Set editor)
+                if string.find(f.text, 'gcedit', 1, true) then rep.cat = 1 end
+            end
             rep.open, rep.said, rep.bad, rep.focus = true, nil, false, true
             crash_seen(cr)
         end
@@ -1853,7 +1907,7 @@ local function draw_report()
         cimgui.BeginGroup()
         card_title(P, 'Something went wrong?')
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
-        cimgui.TextUnformatted(rep.crash and 'From the crash file, with the app\'s details.' or ('Data was collected (' .. tostring(rep.at) .. ').'))
+        cimgui.TextUnformatted(rep.crash and 'From the crash files, with the app\'s details.' or ('Data was collected (' .. tostring(rep.at) .. ').'))
         cimgui.PopStyleColor(1)
         cimgui.EndGroup()
         cimgui.Spacing()
@@ -3614,7 +3668,7 @@ function love.draw()
     local bars = hotbars.IsOpen() and (app.active ~= nil)
     local ok, err = true, nil
     if app.showHome or shorthand.IsOpen() then -- (Home and Shorthand show instead of the editor: drawn below)
-    elseif bars then ok, err = pcall(hotbars.Draw, P)
+    elseif bars then ok, err = xpcall(hotbars.Draw, debug.traceback, P)
     else
         local own = (app.editor ~= nil) and (app.editor.Palette ~= nil) and app.editor.Palette() or nil
         if (own ~= nil) and (own.bg ~= nil) then own.bg[4] = bg_alpha() end -- (the backdrop through it)
@@ -3622,11 +3676,11 @@ function love.draw()
             GcEditLook.panelAlpha, GcEditLook.cardAlpha = home.bg and panel_a(), home.bg and card_a()
             GcEditLook.brightText = bright
         end
-        ok, err = pcall(E.Fire, 'd3d_present')
+        ok, err = xpcall(E.Fire, debug.traceback, 'd3d_present')
     end
     if not ok and (err ~= app.lastErr) then
         app.lastErr = err
-        E.Note('Render: ' .. tostring(err), true)
+        E.Crash(bars and 'Hotbars stopped on an error' or 'The set editor stopped on an error', err)
     end
     draw_welcome()
     draw_chars()

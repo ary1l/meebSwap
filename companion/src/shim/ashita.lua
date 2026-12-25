@@ -235,6 +235,7 @@ function E.NewEngine(char) -- char: the link's record of that character (its wor
     local FN = {
         Say = function(t) E.Note(t, false) end,
         Err = function(t) E.Note(t, true) end,
+        Crash = function(where, trace) E.Crash(where, trace) end, -- (main.lua: said, and kept for a report)
         Family = family,
         CanDualWield = function() return eng._now.CanDualWield == true end,
         DualWielding = function() return eng._now.DualWielding == true end,
