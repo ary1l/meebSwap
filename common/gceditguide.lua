@@ -214,22 +214,26 @@ return function(o)
         local d = o.char_dir()
         return (d ~= nil) and (d .. 'gcedit-jobcards.txt') or nil
     end
-    function M.DrawJobCard(job)
-        if (job == nil) or (JOB_CARD[job] == nil) then return end
+    local function card_done(word) -- nil: no folder yet
         if cards == nil then
             local f = cards_file()
             cards = (f ~= nil) and (o.read(f) or '') or nil
         end
-        if (cards == nil) or string.find('\n' .. cards, '\n' .. job .. '\n', 1, true) then return end
+        if cards == nil then return nil end
+        return string.find('\n' .. cards, '\n' .. word .. '\n', 1, true) ~= nil
+    end
+    local function card_mark(word)
+        cards = (cards or '') .. word .. '\n'
+        local f = cards_file()
+        if f ~= nil then pcall(o.write, f, cards) end
+    end
+    function M.DrawJobCard(job)
+        if (job == nil) or (JOB_CARD[job] == nil) or (card_done(job) ~= false) then return end
         imgui.TextColored(palette.blue, 'On ' .. job .. ', MeebSwap does this by itself:')
         for _, line in ipairs(JOB_CARD[job]) do
             imgui.TextWrapped('- ' .. line)
         end
-        if imgui.SmallButton('Got it##gcjobcard') then
-            cards = cards .. job .. '\n'
-            local f = cards_file()
-            if f ~= nil then pcall(o.write, f, cards) end
-        end
+        if imgui.SmallButton('Got it##gcjobcard') then card_mark(job) end
         return true
     end
 
@@ -239,9 +243,16 @@ return function(o)
     local imp = { text = nil, lines = nil, empty = 0 }
     function M.DrawImport(doc, go, has, prefs)
         local text = (doc ~= nil) and (doc.model ~= nil) and doc.model.text or nil
-        -- only while it is the draft (a proposed file); once saved it is your job file
-        if (type(text) ~= 'string') or (prefs == nil) or prefs.importDone or (doc.sourcePath == nil) then return end
+        -- only while it is the draft (a proposed file); once saved it is your job file. One written by Import every
+        -- job (its third line says so) was never a draft: until Done, kept in cards_file
+        if (type(text) ~= 'string') or (prefs == nil) or prefs.importDone then return end
         if string.sub(text, 1, 17) ~= '-- Imported from ' then return end
+        local whole = nil
+        if doc.sourcePath == nil then
+            if string.match(text, '^[^\n]*\n[^\n]*\n(%-%- in use as it is)') == nil then return end
+            whole = 'import ' .. (string.match(tostring(doc.path), '([^\\/]+)%.lua$') or '')
+            if card_done(whole) ~= false then return end
+        end
         if imp.text ~= text then
             imp.text, imp.lines, imp.empty = text, {}, 0
             local first = true
@@ -255,7 +266,10 @@ return function(o)
         end
         imgui.TextColored(palette.blue, 'From your import:')
         imgui.SameLine()
-        if imgui.SmallButton('Done, hide this##gcimp_done') then prefs.importDone = true end
+        if imgui.SmallButton('Done, hide this##gcimp_done') then
+            prefs.importDone = true
+            if whole ~= nil then card_mark(whole) end
+        end
         imgui.Indent(12)
         if imp.empty > 0 then
             imgui.TextColored(palette.dim, imp.empty .. ' sets your file did not have are empty here: To fill and the '

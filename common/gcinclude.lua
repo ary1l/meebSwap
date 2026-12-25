@@ -222,6 +222,7 @@ gcinclude.AliasList = T{'meeb','mb','mbu','wsdistance','dt','mdt','th','kite','m
     'burst','weapon','death','sir','tankset','qdset','proc','pupmode','wm','mw','subw','rw','ammoset','aminon','lock','unlock',
     'hoxne','def','checksets','smartswap','autogear','forcestring','songlock','siphon','warpring','mea','holla','dem',
     'capacity','jubilee','abyproc','dw','dynamisrp','idleset','trueshot','shotset','jug'}
+gcinclude.OldMacros = T{'console','con','gs'} -- Windower's: macros written for GearSwap keep working (gcinclude.OldMacro)
 gcinclude.CommandList = T{'gce'} -- what HandleCommands runs: the short ones above, gce and gc<word>
 for _, v in ipairs(gcinclude.AliasList) do
     if (v ~= 'meeb') and (v ~= 'mb') and (v ~= 'mbu') then table.insert(gcinclude.CommandList, v) end
@@ -3434,7 +3435,7 @@ function gcinclude.KeyTarget(cmd)
         return '/lac fwd gc' .. string.lower(w) .. rest
     end
     if (string.sub(cmd, 1, 1) == '/') then return cmd end
-    return '/lac fwd ' .. cmd
+    return '/lac fwd ' .. cmd -- ('gs c scholar light', from an imported file's keys: gcinclude.OldMacro)
 end
 
 function gcinclude.ApplyKeybinds()

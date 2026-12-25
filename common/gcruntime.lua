@@ -429,11 +429,50 @@ do
             for _, v in ipairs(gcinclude.AliasList) do
                 AshitaCore:GetChatManager():QueueCommand(-1, '/alias /' .. v .. ' /lac fwd ' .. v)
             end
+            for _, v in ipairs(gcinclude.OldMacros) do -- a macro written for Windower's GearSwap (gcinclude.OldMacro)
+                AshitaCore:GetChatManager():QueueCommand(-1, '/alias /' .. v .. ' /lac fwd ' .. v)
+            end
         end
 
         function gcinclude.ClearAlias()
             for _, v in ipairs(gcinclude.AliasList) do
                 AshitaCore:GetChatManager():QueueCommand(-1, '/alias del /' .. v)
+            end
+            for _, v in ipairs(gcinclude.OldMacros) do
+                AshitaCore:GetChatManager():QueueCommand(-1, '/alias del /' .. v)
+            end
+        end
+
+        -- /console gs c cycle OffenseMode, /con gs ..., /gs ...: what a macro written for GearSwap means here
+        -- (common/gcgscommands.lua), said once a session when there is nothing like it
+        local saidOld = {}
+        function gcinclude.OldMacro(args)
+            local words = {}
+            for i = (args[1] == 'gs') and 1 or 2, #args do words[#words + 1] = tostring(args[i]) end
+            local typed = table.concat(words, ' ')
+            local function no(why)
+                if typed == '' then return end
+                if saidOld[typed] and ((why == nil) or (string.find(why, '^MeebSwap') ~= nil)) then return end
+                saidOld[typed] = true
+                gcinclude.Err('"' .. typed .. '" from Windower: ' .. (why or 'nothing like it in MeebSwap') .. '. /meeb help lists the commands.')
+            end
+            local first = string.lower(words[1] or '')
+            if (first == 'input') and (words[2] ~= nil) and not string.find(typed, ';', 1, true) then
+                return gcinclude.Queue(gcinclude.KeyArgs(words, 2))
+            end
+            if first ~= 'gs' then return no('a Windower command') end
+            table.remove(words, 1)
+            local ok, mod = pcall(gFunc.LoadFile, 'common\\gcgscommands.lua')
+            if (not ok) or (type(mod) ~= 'table') then return no('common\\gcgscommands.lua failed to load') end
+            local list, why = mod.Map(words, {
+                job = gData.GetPlayer().MainJob,
+                buff = function(n) return gcinclude.BuffCount(n) > 0 end,
+                cycle = function(n) return gcdisplay.GetCycle(n) end,
+                locked = function(slot) return (gcinclude.LockedSlots[slot] or {}).user == true end,
+            })
+            if list == nil then return no(why) end
+            for _, c in ipairs(list) do
+                if type(c) == 'string' then gcinclude.Queue(c) else gcinclude.HandleCommands(c) end
             end
         end
 
@@ -448,6 +487,7 @@ do
                 clicked = true
                 if type(args[1]) == 'string' then args[1] = string.lower(args[1]) end
             end
+            if gcinclude.OldMacros:contains(args[1]) then return gcinclude.OldMacro(args) end
             local known, bad = gcinclude.MeebArgs(args) -- /meeb edit, /mb edit -> gcedit; /mbu -> gce
             if not known then
                 gcinclude.Err('/meeb ' .. tostring(bad) .. ': no such command. /meeb help lists them (MeebUI\'s are /mui help).')

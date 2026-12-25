@@ -1,6 +1,6 @@
 -- /meeb import: a Windower GearSwap job file's sets, as a MeebSwap job file draft. The file is parsed (gcconvert's Lua
 -- parser) and its set assignments evaluated as data: tables, set_combine(...), names it set earlier (gear.X,
--- locals), string joins. Nothing in it runs, and its logic (states, functions, binds) is not imported: that is for
+-- locals), string joins. Nothing in it runs, and its logic (states, functions) is not imported: that is for
 -- /meeb edit's Rules.
 --
 -- GearSwap's own rules, from its source (addons/GearSwap): a slot key is any case of main sub range/ranged ammo head
@@ -12,6 +12,7 @@
 -- ['Savage Blade'] -> ['Savage Blade'], sets.midcast.RA -> Midshot ...); anything else keeps its path, joined by _.
 local G = {}
 local C = gFunc.LoadFile('common\\gcconvert.lua')
+local K = gFunc.LoadFile('common\\gcgscommands.lua') -- GearSwap commands in MeebSwap's words, a file's own keys
 local L = gFunc.LoadFile('common\\gcgslayouts.lua') -- gear libraries, the layout that comes with one, plain files
 
 local SLOT = {
@@ -1889,6 +1890,7 @@ function G.Draft(template, imported, info, setFile)
     lines[#lines + 1] = '}'
     local after = G.GroupRules(G.ModeLists(string.sub(template, model.close + 1), imported, template), imported,
         template)
+    after = G.KeyLines(after, imported)
     local idle = L.Unworn(imported, string.sub(template, 1, model.open) .. after, G)
     if #idle > 0 then
         imported.notes[#imported.notes + 1] = 'kept, but nothing puts these on yet (the file\'s own code did): rename them '
@@ -1896,11 +1898,32 @@ function G.Draft(template, imported, info, setFile)
     end
     local text = string.sub(template, 1, model.open - 1)
     local head = { '-- Imported from ' .. tostring(info.file) .. ' (GearSwap) by /meeb import on ' .. tostring(info.date) .. ': '
-        .. counts.sets .. ' sets, ' .. counts.buffs .. ' buff sets. Its logic (states, functions, binds) is not',
+        .. counts.sets .. ' sets, ' .. counts.buffs .. ' buff sets. Its logic (states, functions) is not',
         '-- imported: add what you need as rules in /meeb edit (RULES). Sets this example has and the file did not are empty.' }
     for _, n in ipairs(imported.notes) do head[#head + 1] = '-- ' .. n end
     text = table.concat(head, '\n') .. '\n' .. text .. table.concat(lines, '\n') .. after
     return text, counts
+end
+
+-- The file's own key binds (K.Keys), one line each before Initialize: this job's, over the keys every job has.
+function G.KeyLines(text, imported)
+    local keys, names, left = imported.keys or {}, {}, imported.keysLeft or {}
+    if (#keys > 0) and string.find(text, 'gcinclude%.Initialize%(%)') then
+        local function q(s) return "'" .. string.gsub(string.gsub(s, '\\', '\\\\'), "'", "\\'") .. "'" end
+        text = string.gsub(text, '\n([ \t]*)(gcinclude%.Initialize%(%))', function(ind, init)
+            local lines = { '', ind .. '-- the GearSwap file\'s own keys, on this job only (a line out: that key is free again)' }
+            for _, k in ipairs(keys) do
+                lines[#lines + 1] = ind .. 'table.insert(gcinclude.settings.Keybinds, {' .. q(k[1]) .. ', ' .. q(k[2]) .. '});'
+                names[#names + 1] = K.KeyName(k[1]) .. ' = ' .. ((string.sub(k[2], 1, 1) == '/') and '' or '/') .. k[2]
+            end
+            return table.concat(lines, '\n') .. '\n' .. ind .. init
+        end, 1)
+        imported.notes[#imported.notes + 1] = 'its own keys work on this job: ' .. table.concat(names, ', ')
+    end
+    if #left > 0 then
+        imported.notes[#imported.notes + 1] = 'keys left out (nothing like them in MeebSwap): ' .. table.concat(left, ', ')
+    end
+    return text
 end
 
 -- Selindrile's spell groups (its spellMap: sets.midcast.StatusRemoval for every -na spell and Erase) that no spell
@@ -2153,7 +2176,9 @@ function G.JobOf(file)
 end
 -- args: the command's words after /meeb import. Writes <JOB>.proposed.lua in the character's folder (as /meeb build does).
 -- Returns the job, the draft's path and the folder when it was written.
-function G.Run(args, say, err, setFile)
+-- new: written as the job's own file instead (every job at once), only while the job has none; never over one.
+G.NEW = 'in use as it is: look through these once, then Done'
+function G.Run(args, say, err, setFile, new)
     local words = {}
     for _, a in ipairs(args or {}) do words[#words + 1] = tostring(a) end
     local job = nil
@@ -2191,6 +2216,7 @@ function G.Run(args, say, err, setFile)
     if imported == nil then err('/meeb import: ' .. tostring(why)) return end
     if itemsName ~= nil then gearFrom[#gearFrom + 1] = itemsName end
     if #gearFrom > 0 then imported.notes[#imported.notes + 1] = 'gear.X read from ' .. table.concat(gearFrom, ', ') end
+    imported.keys, imported.keysLeft = K.Keys(L.Plain(text), job)
     local any = 0
     for _, group in ipairs(G.Groups(imported)) do any = any + #group[1] end
     if any == 0 then
@@ -2219,9 +2245,18 @@ function G.Run(args, say, err, setFile)
     if not okAct then
         imported.notes[#imported.notes + 1] = 'set names not checked against the game\'s actions (' .. tostring(whyAct) .. ')'
     end
+    if new then -- its notes stay on the editor until Done (gceditguide's DrawImport)
+        table.insert(imported.notes, 1, G.NEW)
+    end
     local draft, counts = G.Draft(template, imported, { file = string.match(path, '[^\\/]+$'), date = os.date('%Y-%m-%d') }, setFile)
     if draft == nil then err('/meeb import: ' .. tostring(counts)) return end
-    local file = job .. '.proposed.lua'
+    local file = job .. (new and '.lua' or '.proposed.lua')
+    if new then
+        local there = io.open(dir .. file, 'rb')
+        if there ~= nil then there:close() err(job .. ' has a file already: left as it is.') return end
+        local fn, bad = loadstring(draft)
+        if fn == nil then err(name .. ': not written, it would not load (' .. tostring(bad) .. ')') return end
+    end
     local out = io.open(dir .. file, 'wb')
     if out == nil then err('/meeb import: cannot write ' .. file) return end
     out:write(draft)

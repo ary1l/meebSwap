@@ -243,6 +243,7 @@ return function(o)
     -- the usual places (and its <character> and common folders, and %APPDATA%\Windower\GearSwap) for
     -- .lua files that look like GearSwap job files.
     local found, typed = nil, { '' }
+    local able = {} -- what Import every job would take (job_files)
     local WINDOWER = { 'C:\\Windower\\', 'C:\\Windower4\\', 'C:\\Program Files (x86)\\Windower\\',
         'C:\\Program Files (x86)\\Windower4\\', 'C:\\Program Files\\Windower\\', 'D:\\Windower\\', 'D:\\Windower4\\' }
     local function looks_gearswap(text)
@@ -292,6 +293,49 @@ return function(o)
         table.sort(out, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
         return out
     end
+    -- Import every job: one GearSwap file for each job that has no <JOB>.lua yet, a job a frame. A name before the job
+    -- (Name_WAR.lua, Name_War_Gear.lua) has to be this character's: another's file is only imported by its own button.
+    local bulk = nil -- { list = { { job, path, name } }, at = the next one, ok = {}, bad = {} }
+    local function job_files(files)
+        local ok, mod = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
+        if (not ok) or (type(mod) ~= 'table') then return {} end
+        local _, _, dir = paths('WAR')
+        local me, best = string.lower(gState.PlayerName), {}
+        for _, f in ipairs(files) do
+            local bare = string.lower(f.name) -- (a character called Sam: Sam_RUN.lua is RUN)
+            if string.sub(bare, 1, #me) == me then bare = string.gsub(string.sub(bare, #me + 1), '^[_%-]', '') end
+            local job = mod.JobOf(bare)
+            if (job ~= nil) and (read(dir .. job .. '.lua') == nil) then
+                local who = string.match(string.lower(f.name), '^(%a+)[_%-]')
+                if (who ~= nil) and (string.upper(who) == job) then who = nil end -- (WAR_Gear.lua)
+                if (who == nil) or (who == me) then
+                    -- its own folder first, then a name, then the _Gear file (Selindrile's: the job's logic is beside it)
+                    local rank = (string.find(string.lower(f.where), '\\' .. me, 1, true) and 4 or 0) + ((who == me) and 2 or 0)
+                        + (string.find(string.lower(f.name), 'gear', 1, true) and 1 or 0)
+                    if (best[job] == nil) or (rank > best[job].rank) then
+                        best[job] = { job = job, path = f.path, name = f.name, rank = rank }
+                    end
+                end
+            end
+        end
+        local list = {}
+        for _, b in pairs(best) do list[#list + 1] = b end
+        table.sort(list, function(a, b) return a.job < b.job end)
+        return list
+    end
+    local function bulk_step()
+        local b = bulk.list[bulk.at]
+        if b == nil then return end
+        bulk.at = bulk.at + 1
+        local why = nil
+        local okM, mod = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
+        local okF, setFile = pcall(gFunc.LoadFile, 'common\\gcsetfile.lua')
+        local ok, job = pcall(function()
+            return okM and okF and mod.Run({ b.path, b.job }, function() end, function(t) why = t end, setFile, true) or nil
+        end)
+        if ok and (job ~= nil) then bulk.ok[#bulk.ok + 1] = b.job
+        else bulk.bad[#bulk.bad + 1] = b.name .. ': ' .. tostring(why or job or 'did not load') end
+    end
     local function import(path)
         local ok, mod = pcall(gFunc.LoadFile, 'common\\gcgsimport.lua')
         local okF, setFile = pcall(gFunc.LoadFile, 'common\\gcsetfile.lua')
@@ -313,6 +357,7 @@ return function(o)
         imgui.SameLine()
         if imgui.SmallButton((found == nil) and 'Find my GearSwap files##newjob_gsfind' or 'Look again##newjob_gsfind') then
             found = scan()
+            bulk, able = nil, job_files(found)
         end
         if imgui.IsItemHovered() then
             set_tip('Finds GearSwap files that make sets (Name_BST_Gear.lua, Mote\'s or your own job file) in your '
@@ -326,6 +371,36 @@ return function(o)
                 imgui.TextColored(palette.dim, 'None found. Copy your GearSwap file (and its _Gear file) into your '
                     .. 'character\'s luashitacast folder, or type its whole path below.')
             else
+                if bulk ~= nil then
+                    if bulk.at <= #bulk.list then
+                        bulk_step()
+                        imgui.TextColored(palette.dim, 'Importing ' .. math.min(bulk.at, #bulk.list) .. ' of ' .. #bulk.list .. '...')
+                    else
+                        if #bulk.ok > 0 then
+                            imgui.TextColored(palette.blue, 'Made: ' .. table.concat(bulk.ok, ', ') .. '.')
+                            imgui.PushTextWrapPos(0)
+                            imgui.TextColored(palette.dim, 'Each loads when you change to that job (on it now: /lac reload). '
+                                .. 'The editor shows what to look at on each one.')
+                            imgui.PopTextWrapPos()
+                        end
+                        for _, t in ipairs(bulk.bad) do
+                            imgui.PushTextWrapPos(0)
+                            imgui.TextColored(palette.dim, 'Not made: ' .. t)
+                            imgui.PopTextWrapPos()
+                        end
+                    end
+                elseif #able > 1 then
+                    if imgui.SmallButton('Import every job (' .. #able .. ')##newjob_gsall') then
+                        bulk = { list = able, at = 1, ok = {}, bad = {} }
+                        able = {}
+                    end
+                    if imgui.IsItemHovered() then
+                        local names = {}
+                        for _, b in ipairs(able) do names[#names + 1] = b.job .. ': ' .. b.name end
+                        set_tip('Makes a job file from each of these, only for jobs that have none yet. Nothing you have '
+                            .. 'is changed.\n' .. table.concat(names, '\n'))
+                    end
+                end
                 for i, f in ipairs(found) do
                     if imgui.SmallButton('Import##newjob_gs' .. i) then import(f.path) end
                     imgui.SameLine()
