@@ -19,6 +19,9 @@
 - From GearSwap: files that keep their gear in a separate gear library or globals file import with all their gear, and sets for a buff, an aftermath level or a mode land where MeebSwap wears them. The top of the draft says what was left out.
 - From GearSwap: simple files that need no other files (`sets.TP`, `sets.WS`, `sets.JA`, `sets.aftercast`...) land under names MeebSwap wears.
 - From GearSwap: PLD, SCH and WHM get their weapon sets as `/wm` modes like the other jobs. GEO's Indi set, SMN's avatar idle, PUP's pet idles, COR's Quick Draw and Summoning Magic sets are worn too, and a weapon skill set named with a typo gets the game's spelling.
+- **Old GearSwap macros keep working.** A macro in your game like `/console gs c cycle OffenseMode` or `/con gs c set DefenseMode Physical` now does the same thing in MeebSwap (`/mset`, `/def dt`...): modes, defense, kiting, Treasure Hunter, weapon lock, `gs disable` / `enable`, SCH's `scholar` commands, `use <item>`. One with nothing like it here says so once.
+- **A GearSwap file's own keys come along** with the import, on that job only (Ctrl+` for Hasso, for example). Keys with nothing like them here are listed at the top of the draft.
+- **Import every job** (+ New job file > Find my GearSwap files): one click makes a job file from each GearSwap file of yours, only for jobs that have none yet. Files you have are never touched, and each new one shows what to look at the first time you open it.
 - **Find my GearSwap files** also looks in GearSwap's `common` folder and in `%APPDATA%\Windower\GearSwap`.
 
 ## MeebSwap 0.99.21
