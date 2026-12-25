@@ -13,6 +13,8 @@
 - App > Hotbars: New, Copy, Rename and Delete sit beside the palette list. Delete names the palette and how many slots it holds, and a deleted one can be put back later (**Deleted**), here or in game. Each bar says, with your own actions, what goes away and what stays when you change subjob, and right-click > **Show only on** puts an action on one subjob only.
 - Gear swaps do less work and make far less throwaway memory: MeebSwap keeps each item name after reading it once, instead of having LuAshitacast convert it again at every check. The gear you wear doesn't change, and there's nothing to set.
 - MeebSwap bar: a pill at its default or off has a thin, dim, solid outline instead of dashes, so the bar takes less work to draw every frame. It keeps its ring and dim text; what's on still has its colour, tint and dot.
+- BST: Acid Mist, Acid Spray and Drainkiss wear Ready_Magic, and Predatory Glare wears Ready_Magic with Ready_Debuff over it. They wore Ready_Physical before.
+- SMN example job file: more blood pacts wear their own kind of set instead of the physical one. Magical: Judgment Bolt (its name was misspelled), Impact, Sonic Buffet, Tornado II, Clarsach Call, Zantetsuken. Enfeebling: Lunar Cry, Lunatic Voice, Bitter Elegy. Skill: Chinook, Katabatic Blades. New SMN files get this; one you already have isn't changed.
 
 ## MeebSwap 0.99.21
 

@@ -9,7 +9,7 @@ return {
             'Cyclotail', 'Spoil', 'Rhino Guard', 'Rhino Attack', 'Hi-Freq Field', 'Sandpit', 'Sandblast',
             'Mandibular Bite', 'Metallic Body', 'Bubble Shower', 'Bubble Curtain', 'Scissor Guard', 'Grapple',
             'Spinning Top', 'Double Claw', 'Filamented Hold', 'Spore', 'Blockhead', 'Secretion', 'Fireball', 'Tail Blow',
-            'Plague Breath', 'Brain Crush', 'Infrasonics', 'Needleshot', 'Chaotic Eye', 'Blaster', 'Ripper Fang',
+            'Plaguebreath', 'Brain Crush', 'Infrasonics', 'Needleshot', 'Chaotic Eye', 'Blaster', 'Ripper Fang',
             'Intimidate', 'Recoil Dive', 'Water Wall', 'Snow Cloud', 'Wild Carrot', 'Sudden Lunge', 'Noisome Powder',
             'Wing Slap', 'Beak Lunge', 'Suction', 'Drainkiss', 'Acid Mist', 'Back Heel', 'Jettatura', 'Choke Breath',
             'Fantod', 'Charged Whisker', 'Purulent Ooze', 'Corrosive Ooze', 'Tortoise Stomp', 'Harden Shell',
@@ -22,16 +22,18 @@ return {
             'Dust Cloud', 'Sheep Song', 'Scream', 'Dream Flower', 'Roar', 'Gloeosuccus', 'Palsy Pollen', 'Soporific',
             'Cursed Sphere', 'Venom', 'Geist Wall', 'Toxic Spit', 'Numbing Noise', 'Spoil', 'Hi-Freq Field', 'Sandpit',
             'Sandblast', 'Venom Spray', 'Bubble Shower', 'Filamented Hold', 'Silence Gas', 'Spore', 'Dark Spore',
-            'Fireball', 'Plague Breath', 'Infrasonics', 'Chaotic Eye', 'Blaster', 'Intimidate', 'Snow Cloud',
+            'Fireball', 'Plaguebreath', 'Infrasonics', 'Chaotic Eye', 'Blaster', 'Intimidate', 'Snow Cloud',
             'Noisome Powder', 'TP Drainkiss', 'Jettatura', 'Charged Whisker', 'Purulent Ooze', 'Corrosive Ooze',
             'Aqua Breath', 'Molting Plumage', 'Stink Bomb', 'Nectarous Deluge', 'Nepenthic Plunge', 'Pestilent Plume',
-            'Foul Waters', 'Spider Web', 'Nihility Song', 'Venom Shower', 'Digest'
+            'Foul Waters', 'Spider Web', 'Nihility Song', 'Venom Shower', 'Digest',
+            'Acid Mist', 'Acid Spray', 'Drainkiss', 'Predatory Glare'
     },
     Debuff = {
             'Dust Cloud', 'Sheep Song', 'Scream', 'Dream Flower', 'Roar', 'Gloeosuccus', 'Palsy Pollen', 'Soporific',
             'Geist Wall', 'Numbing Noise', 'Spoil', 'Hi-Freq Field', 'Sandpit', 'Sandblast', 'Filamented Hold', 'Spore',
             'Fireball', 'Infrasonics', 'Chaotic Eye', 'Blaster', 'Intimidate', 'Noisome Powder', 'TP Drainkiss',
-            'Jettatura', 'Purulent Ooze', 'Corrosive Ooze', 'Pestilent Plume', 'Spider Web', 'Nihility Song'
+            'Jettatura', 'Purulent Ooze', 'Corrosive Ooze', 'Pestilent Plume', 'Spider Web', 'Nihility Song',
+            'Predatory Glare'
     },
     MultiHit = {
             'Pentapeck', 'Tickling Tendrils', 'Sweeping Gouge', 'Chomp Rush', 'Wing Slap', 'Pecking Flurry'
