@@ -149,6 +149,7 @@ do
                 Keep = T{ 'Oneiros Rope' }, -- items that are never displaced by the picks above
             },
             MBWindow = 10, -- magic burst window in seconds from the skillchain (BG: 10); another WS on the mob ends it
+            BurstMidcast = true, -- a chain landing while you're already casting: burst gear goes on for that cast
             -- spells of these skills wear Burst when they land in a live skillchain; add 'Dark Magic' etc. as you like
             MBSkills = T{ 'Elemental Magic' },
             ElementSkills = T{ 'Elemental Magic', 'Blue Magic' }, -- spell skills that get obi/Orpheus/element ring
@@ -2400,6 +2401,14 @@ function runtime.NewAuto()
         return math.max(left, 0.1), s.id
     end
 
+    -- Seconds since my cast of this spell (id) started; nil when it isn't being cast (t: its cast time).
+    function gcauto.CastAge(id, t)
+        local s = castStart
+        if (s == nil) or (s.id ~= id) then return nil end
+        local age = os.clock() - s.t
+        return (age <= t + 2) and age or nil
+    end
+
     -- Seconds a spell resource takes to cast now: learned for its skill, else base less gSettings.FastCast.
     function gcauto.CastTime(res)
         if (res == nil) or (res.CastTime == nil) then return 0 end
@@ -2428,6 +2437,34 @@ function runtime.NewAuto()
     }
     local mbres = {} -- [mob server id] = { props, ts, dur, step }
 
+    -- A chain landed on the mob I'm casting at, with the cast still going: the damage is worked out when the cast
+    -- ends, so gear put on now counts. The job file's Midcast runs again, as it did when the cast started (the same
+    -- /dt, locks and layers), only when the spell's element fits the chain and lands in the window (BurstWanted), and
+    -- the burst gear isn't on already. settings.BurstMidcast = false: decided when the cast starts, as before.
+    local function midcast_burst(target)
+        if (inc == nil) or (inc.settings.BurstMidcast == false) or (castStart == nil) then return end
+        local a = gState.PlayerAction
+        if (a == nil) or (a.Type ~= 'Spell') or (a.Block == true) or (a.Resource == nil)
+            or (a.Resource.Index ~= castStart.id) or (inc.BurstOn == a) then return end
+        if (AshitaCore:GetMemoryManager():GetEntity():GetServerId(a.Target) ~= target) then return end
+        if (gProfile == nil) or (type(gProfile.HandleMidcast) ~= 'function') or not inc.BurstWanted() then return end
+        local waiting = gState.DelayedEquip.Timer -- the job file's own midcast delay, still running
+        gEquip.ClearBuffer()
+        gState.CurrentCall = 'HandleMidcast'
+        gState.SafeCall('HandleMidcast')
+        if (gState.PlayerAction == a) and (a.Block ~= true) then
+            if (waiting ~= nil) then
+                gState.DelayedEquip.Timer, gState.DelayedEquip.Tag = waiting, 'HandleMidcastDelayed'
+                gEquip.ProcessImmediateBuffer('single')
+            else
+                gState.DelayedEquip = {}
+                gEquip.ProcessBuffer('single')
+            end
+        end
+        a.Block = false -- the spell is out: nothing left to cancel
+        gState.CurrentCall = 'N/A'
+    end
+
     local function mb_packet(P)
         if (scdata == nil) then return end
         local now = os.clock()
@@ -2451,6 +2488,7 @@ function runtime.NewAuto()
                 if (old ~= nil) and (now > old.ts + old.dur) then old = nil end
                 local step = ((old ~= nil) and old.step or 1) + 1
                 mbres[target] = { props = { prop }, ts = now, dur = inc.settings.MBWindow or 10, step = step }
+                midcast_burst(target)
             elseif (cat == 3) and (not chained) and (mbres[target] ~= nil) then
                 -- BG: any further weapon skill on the target ends the magic burst window.
                 mbres[target] = nil

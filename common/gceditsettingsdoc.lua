@@ -74,6 +74,7 @@ local settings = {
     OrpheusPoints = { "{ yalms, affinity % } points for Orpheus's Sash, a straight line between; add tested points in order.", '{ { 1.93, 15 }, { 13, 1 } }' },
     ElementGear = { "Waist (and ring, back) by the spell's element, day and weather: Obis, AnyObi, Distance (Orpheus), DistanceMax, Ring (unset: your Zodiac Ring when you have one; false: never), RingSlot, Back, Cures, BackOnCures, Keep. Replaces the whole table: keep the keys you use.", "{ Obis = { Dark = 'Anrin Obi' }, AnyObi = 'Hachirin-no-Obi', Distance = \"Orpheus's Sash\", RingSlot = 'Ring2', Keep = { 'Oneiros Rope' } }" },
     MBWindow = { 'Magic burst window in seconds from the skillchain; another weapon skill on the mob ends it.', '10' },
+    BurstMidcast = { "A skillchain that lands while you're already casting puts your burst gear on for that cast, when the spell's element fits and it lands in the window. Off: decided when the cast starts, as before." },
     MBSkills = { 'Spell skills that wear Burst when they land in a live skillchain.', "{ 'Elemental Magic', 'Dark Magic' }" },
     ElementSkills = { 'Spell skills that get the obi, Orpheus and element ring. Weapon skills get them from Elemental weapon skills (Trueflight, Leaden Salute, Wildfire...).', "{ 'Elemental Magic', 'Blue Magic' }" },
     ElementalWS = { 'Elemental weapon skills and their element, for the same element gear. Replaces the whole list.', "{ ['Aeolian Edge'] = 'Wind', ['Leaden Salute'] = 'Dark' }" },
@@ -202,7 +203,7 @@ local names = {
     EditorSort = 'Heading sort order', EditorOrder = 'Your set order', EnchantWindow = 'Enchanted item wait (s)',
     EnchantDelays = 'Enchanted item waits', ReceivedSets = 'Sets for spells on their way to you',
     ReceivedWindow = 'Received set time (s)', MyBoxes = 'Your boxes (Multisend)', ElementReport = 'Chat line for element gear',
-    OrpheusPoints = "Orpheus's Sash curve", ElementGear = 'Obi, Orpheus and element gear', MBWindow = 'Magic burst window (s)',
+    OrpheusPoints = "Orpheus's Sash curve", ElementGear = 'Obi, Orpheus and element gear', MBWindow = 'Magic burst window (s)', BurstMidcast = 'Burst gear mid-cast',
     MBSkills = 'Skills that magic burst', ElementSkills = 'Spell skills that get element gear', ElementalWS = 'Elemental weapon skills',
     CombatWindow = 'Combat window (s)', SIRSkip = 'Spells /sir skips', SIRDefault = 'Start with /sir on', THSkip = 'Spells /th skips', HoxneItem = 'Hoxne item',
     HoxneLockSlots = 'Hoxne locked slots', BlockedAmmo = 'Protected ammo', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags', PutAwayExtras = 'Get gear: put extra supplies away', PackExclude = 'Pack: never store',
@@ -226,7 +227,7 @@ local categories = {
         'CombatWindow', 'XIRollSet', 'SleepCancelStoneskin', 'HoxneAutoUse' } }, -- HoxneItem (always Hoxne Ampulla), HoxneLockSlots: advanced
     { 'Weapons', { 'WeaponTPGuard', 'AftermathHold', 'HoldExempt', 'SmartSwap', 'SmartSwapTP', 'KeepWeaponsFor' } },
     -- OrpheusPoints: BG-Wiki's measured curve, not a preference: All (advanced)
-    { 'Casting', { 'SIRSkip', 'THSkip', 'ElementGear', 'ElementSkills', 'MBWindow', 'MBSkills',
+    { 'Casting', { 'SIRSkip', 'THSkip', 'ElementGear', 'ElementSkills', 'MBWindow', 'MBSkills', 'BurstMidcast',
         'ElementReport', 'ReceivedSets', 'ReceivedWindow', 'MyBoxes' } },
     { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip', '#Ranged', 'AutoTrueShot', 'TrueShotWeapons', 'BlockedAmmo' } },
     -- '#Name': a heading inside the page

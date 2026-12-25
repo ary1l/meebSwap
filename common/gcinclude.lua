@@ -3291,7 +3291,7 @@ function gcinclude.WrapBuffer()
         gEquip.ProcessBuffer
     gEquip.GcRawImmediate = gEquip.ProcessImmediateBuffer
     local shadow = {}
-    local find = gFunc.LoadFile('common\\gcfind.lua')
+    local find = gFunc.LoadFile('common\\gcfind.lua') or {}
     gcinclude.OnBagChange = find.Stale
     gcinclude.ShadowItem = function(slot) return shadow[slot] end
     local fallback = {} -- [slot index] = the set entry with When / Else that put its piece there (fallbackPending)
@@ -3949,7 +3949,11 @@ function gcinclude.BurstWanted()
     if (spell == nil) then return false end
     local skills = gcinclude.settings.MBSkills
     if (type(skills) ~= 'table') or (not skills:contains(spell.Skill)) then return false end
-    if (gcdisplay.GetToggle('Burst') == true) then return true end
+    local function on() -- worn at this cast's Midcast: a chain landing later in it changes nothing (gcruntime midcast_burst)
+        if (gState.CurrentCall == 'HandleMidcast') then gcinclude.BurstOn = gState.PlayerAction end
+        return true
+    end
+    if (gcdisplay.GetToggle('Burst') == true) then return on() end
     local target = gData.GetActionTarget()
     if (target == nil) or (gcauto == nil) or (gcauto.BurstLive == nil) then return false end
     -- Midcast runs as the cast starts, so it lands after the learned cast time (gcauto.CastTime).
@@ -3958,9 +3962,11 @@ function gcinclude.BurstWanted()
     local landsAt = nil
     if (spell.Resource ~= nil) then
         local t, learned = gcauto.CastTime(spell.Resource)
-        if learned then landsAt = os.clock() + t end
+        if learned then -- already casting it (a chain landed mid-cast): counted from the cast's start
+            landsAt = os.clock() + t - ((gcauto.CastAge ~= nil) and gcauto.CastAge(spell.Resource.Index, t) or 0)
+        end
     end
-    return gcauto.BurstLive(target.Id, spell.Element, landsAt)
+    return gcauto.BurstLive(target.Id, spell.Element, landsAt) and on()
 end
 
 function gcinclude.InCombat(player)
