@@ -2451,12 +2451,13 @@ function runtime.NewAuto()
     -- ends, so gear put on now counts. The job file's Midcast runs again, as it did when the cast started (the same
     -- /dt, locks and layers), only when the spell's element fits the chain and lands in the window (BurstWanted), and
     -- the burst gear isn't on already. settings.BurstMidcast = false: decided when the cast starts, as before.
+    -- target nil: my cast's start packet came, for a chain that landed between the press and it.
     local function midcast_burst(target)
         if (inc == nil) or (inc.settings.BurstMidcast == false) or (castStart == nil) then return end
         local a = gState.PlayerAction
         if (a == nil) or (a.Type ~= 'Spell') or (a.Block == true) or (a.Resource == nil)
             or (a.Resource.Index ~= castStart.id) or (inc.BurstOn == a) then return end
-        if (AshitaCore:GetMemoryManager():GetEntity():GetServerId(a.Target) ~= target) then return end
+        if (target ~= nil) and (AshitaCore:GetMemoryManager():GetEntity():GetServerId(a.Target) ~= target) then return end
         if (gProfile == nil) or (type(gProfile.HandleMidcast) ~= 'function') or not inc.BurstWanted() then return end
         local waiting = gState.DelayedEquip.Timer -- the job file's own midcast delay, still running
         gEquip.ClearBuffer()
@@ -2477,6 +2478,7 @@ function runtime.NewAuto()
 
     local function mb_packet(P)
         if (scdata == nil) then return end
+        if (P.cat == 8) and (P.actor == P.me) then midcast_burst(nil) end
         local now = os.clock()
         for t = 1, P.ntgt do
             local target = P.tgt[t]

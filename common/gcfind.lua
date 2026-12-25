@@ -29,7 +29,8 @@ local function build()
         end
     end
 end
--- A bag, zone or job packet came in (gcruntime.lua): the next piece not found gets a fresh look at once.
+-- A bag, zone or job packet came in (gcruntime.lua): the next piece not found gets a fresh look at once, any other
+-- swap one within 2 seconds (a new copy of a piece).
 function M.Stale() dirty = true end
 
 -- set: [slot] = LuAshitacast's item table.
@@ -37,14 +38,15 @@ function M.Stale() dirty = true end
 -- and not worn yet. false: something isn't where it was, look again (never when final).
 -- known: the bags were looked through a moment ago with no change since, so a piece no bag had isn't looked for again.
 local function try(set, known, final)
-    local worn, need, other = {}, {}, false
+    local worn, off, need, other = {}, {}, {}, false
     for s = 1, 16 do
         local cur, t = gEquip.GetCurrentEquip(s), set[s]
         local held = (gState.Encumbrance[s] == true) or (gState.Disabled[s] == true)
         if (t ~= nil) and (t.Index ~= nil) then other = true end -- 'remove', 'displaced'
         if cur.Item ~= nil then
             local match = (t ~= nil) and gEquip.CheckItemMatch(cur.Container, cur.Item, t)
-            if (t ~= nil) and (match or held) then worn[cur.Container * 256 + cur.Item.Index] = true end
+            local at = (t ~= nil) and (match or held) and worn or off
+            at[cur.Container * 256 + cur.Item.Index] = true
             if match then t = nil end
         end
         if (t ~= nil) and (t.Index == nil) and not held then need[#need + 1] = s end
@@ -61,6 +63,8 @@ local function try(set, known, final)
                 elseif (it.Flags ~= 19) and (bit.band(res(it.Id).Slots, 2 ^ (s - 1)) ~= 0)
                     and gEquip.CheckItemMatch(c[1], it, t) then
                     got[s], used[key] = { it.Index, c[1] }, true
+                    -- it's on in another slot and the bags changed since: is there a second copy now?
+                    moved = moved or (off[key] and dirty)
                     break
                 end
             end
@@ -71,7 +75,7 @@ local function try(set, known, final)
 end
 function M.Settle(set)
     gEquip.UpdateJobLevel()
-    if index == nil then build() end
+    if (index == nil) or (dirty and ((os.clock() - builtAt) >= 2)) then build() end
     -- a piece in no bag (a set names gear you don't carry): a full look, but no more than once in 2 seconds
     local r, got = try(set, (not dirty) and ((os.clock() - builtAt) < 2), false)
     if r == false then
@@ -88,7 +92,8 @@ end
 local base, copies, bundles, ranks = {}, {}, nil, nil
 -- The HP a piece's text always gives; and whether it takes another slot ("Cannot equip headgear").
 function M.TextHP(text)
-    local cloak = (string.find(string.lower(text), 'cannot%s+equip') ~= nil)
+    local low = string.lower(text)
+    local cloak = (string.find(low, 'cannot%s+equip') ~= nil) or (string.find(low, 'unable%s+to%s+equip') ~= nil)
     text = string.gsub(text, '\226\136\146', '-')
     text = string.gsub(text, '[Cc]annot%s+[Ee]quip%s+%a+', ' ')
     text = ' ' .. string.gsub(text, 'Unity%s+Ranking:%s*(HP%+%d+)', '%1') .. ' ' -- its least, whatever the rank
