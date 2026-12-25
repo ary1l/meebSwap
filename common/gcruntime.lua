@@ -26,6 +26,8 @@ do
             -- toggles, certain messages will always appear
             Messages = false,
             AutoGear = true, -- master switch for the four auto sets below, /autogear to change any of them in game
+            FastSwaps = true, -- remember which bag slot each piece is in (gcfind.lua); false: every bag searched each swap
+            HPOrder = true, -- pieces that add max HP go on first (gcfind.lua); a Priority in the job file wins
             WScheck = true, --set to false if you dont want to use the WS distance safety check
             -- the least reach (yalms, center to center) for a WS while WScheck is on; a big mob gets more:
             -- its range (3; bows and guns 20) + your and its hitbox (gcinclude.WsReach)
@@ -2663,6 +2665,8 @@ function runtime.NewAuto()
 
     gcauto.Tick = tick -- called from gcinclude.Tick (the engine's one per-frame hook)
 
+    local BAG_PACKETS = { [0x000A] = true, [0x001C] = true, [0x001D] = true, [0x001E] = true, [0x001F] = true,
+        [0x0020] = true }
     function gcauto.Start()
         ashita.events.register('packet_in', 'gcauto_packet', function (e)
             if (e.id == 0x0028) then
@@ -2674,6 +2678,8 @@ function runtime.NewAuto()
                 end
             end
             if (e.id == 0x0029) then pcall(refused_packet, e.data, e) end
+            -- the bags, a zone or their number changed: gcfind.lua looks again
+            if BAG_PACKETS[e.id] and (inc ~= nil) and (inc.OnBagChange ~= nil) then inc.OnBagChange() end
             -- job extra data (PUP: the automaton's head and frame)
             if (e.id == 0x0044) and (inc ~= nil) and (inc.OnPupData ~= nil) then pcall(inc.OnPupData, e.data) end
             -- LogoutState

@@ -3291,6 +3291,8 @@ function gcinclude.WrapBuffer()
         gEquip.ProcessBuffer
     gEquip.GcRawImmediate = gEquip.ProcessImmediateBuffer
     local shadow = {}
+    local find = gFunc.LoadFile('common\\gcfind.lua')
+    gcinclude.OnBagChange = find.Stale
     gcinclude.ShadowItem = function(slot) return shadow[slot] end
     local fallback = {} -- [slot index] = the set entry with When / Else that put its piece there (fallbackPending)
     -- gcaction.Rec*: the /meeb edit layer record (each write, who made it, the final gear).
@@ -3332,11 +3334,13 @@ function gcinclude.WrapBuffer()
         local sub = shadow[2]
         if (sub ~= nil) and (gcinclude ~= nil) and (gcinclude.SubRefusedNow ~= nil)
             and gcinclude.SubRefusedNow(sub) then
+            shadow[2] = nil
             gEquip.GcRawToBuffer(2, { Name = 'ignore' }) -- refused for lack of Dual Wield: not re-sent every packet
             rec('RecWrite', 2, 'ignore', false, false, 'Sub held: no Dual Wield')
         elseif (sub ~= nil) and (gcinclude ~= nil) and (gcinclude.SubFits ~= nil) then
             local ok, fits, why, away = pcall(gcinclude.SubFits, shadow[1], sub)
             if ok and (fits == false) then
+                shadow[2] = nil
                 gEquip.GcRawToBuffer(2, { Name = 'ignore' })
                 if (why == 'nomain') then
                     rec('RecWrite', 2, 'ignore', false, false, 'Sub dropped: no Main weapon on')
@@ -3355,9 +3359,10 @@ function gcinclude.WrapBuffer()
             local range, ammo = shadow[3] or worn.Range, shadow[4] or worn.Ammo
             local ok, fix = pcall(gcinclude.AmmoFor, range and range.Name, ammo and ammo.Name)
             if ok and (type(fix) == 'string') then
-                gEquip.GcRawToBuffer(4, { Name = fix })
+                local t = { Name = string.lower(fix), Priority = 0 }
+                gEquip.GcRawToBuffer(4, t)
                 rec('RecWrite', 4, fix, false, false, 'Ammo: ' .. fix .. ' for ' .. range.Name)
-                shadow[4] = { Name = string.lower(fix) } -- what goes out now
+                shadow[4] = t -- what goes out now
             elseif ok and (fix == false) and (shadow[4] ~= nil) then
                 gEquip.GcRawToBuffer(4, { Name = 'ignore' })
                 rec('RecWrite', 4, 'ignore', false, false, 'Ammo not sent: ' .. tostring(ammo.Name)
@@ -3366,6 +3371,24 @@ function gcinclude.WrapBuffer()
             end
         end
         rec('RecEnd')
+        local fast, order = (gcinclude.settings.FastSwaps ~= false), (gcinclude.settings.HPOrder ~= false)
+        if (gState.ForceSet == nil) and (fast or order) then
+            local ok, settled, got = pcall(find.Settle, shadow)
+            if ok and settled and order and (next(got) ~= nil) then pcall(find.Order, shadow, got) end
+            if ok and settled and fast then
+                if (settled == 'on') then return end
+                -- every piece has its place: no search. Slot 17 is a piece never found, or LuAshitacast would take a
+                -- set whose pieces all have a place for one that is on already
+                for slot, g in pairs(got) do shadow[slot].Index, shadow[slot].Container = g[1], g[2] end
+                gEquip.GcRawToBuffer(17, { Name = '', Priority = 0 })
+                local bags = gSettings.EquipBags
+                gSettings.EquipBags = {}
+                local sent, why = pcall(gEquip.GcRawProcess, ...)
+                gSettings.EquipBags = bags
+                if not sent then error(why, 0) end
+                return
+            end
+        end
         return gEquip.GcRawProcess(...)
     end
     if (gEquip.GcRawImmediate ~= nil) then

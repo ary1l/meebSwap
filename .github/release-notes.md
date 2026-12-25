@@ -23,6 +23,8 @@
 - **A GearSwap file's own keys come along** with the import, on that job only (Ctrl+` for Hasso, for example). Keys with nothing like them here are listed at the top of the draft.
 - **Import every job** (+ New job file > Find my GearSwap files): one click makes a job file from each GearSwap file of yours, only for jobs that have none yet. Files you have are never touched, and each new one shows what to look at the first time you open it.
 - **Find my GearSwap files** also looks in GearSwap's `common` folder and in `%APPDATA%\Windower\GearSwap`.
+- **Gear swaps are faster.** MeebSwap remembers which bag slot each piece is in instead of looking through every bag on every swap. If a piece moved, it looks again in that same swap. The gear you wear doesn't change. Settings > Common > **Faster swaps** turns it off.
+- **High-HP pieces go on first by themselves**, so your max HP doesn't dip in the middle of a swap. HP comes from the game's item text and your copy's augments. A Priority you wrote in a job file still wins, and Main, Sub, Range and Ammo keep their order. Settings > Common > **High-HP pieces first** turns it off.
 
 ## MeebSwap 0.99.21
 
