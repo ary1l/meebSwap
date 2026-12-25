@@ -190,7 +190,7 @@ end
 -- def
 -- and the toggles. Every mode and toggle is a pill (gcdisplay.Pill, the HUD's cells too): set or on, outlined and
 -- tinted
--- in its colour with a solid dot; at its default or off, a dashed grey outline with a ring; a weapon, plain.
+-- in its colour with a solid dot; at its default or off, a thin dim grey outline with a ring; a weapon, plain.
 local COL_HEAD = { 0.93, 0.93, 0.96, 1.0 }
 local COL_KEY = { 0.62, 0.68, 0.80, 1.0 }
 -- Every job its own colour (picked to tell all 22 apart on the dark bar; RNG moss green, COR mustard gold, WHM light
@@ -383,55 +383,14 @@ local COL_PILL_DIM = { 0.55, 0.55, 0.61, 0.90 }
 gcdisplay.PILL_LEAD, gcdisplay.PILL_PLAIN_LEAD, gcdisplay.PILL_TAIL = 13, 5, 5
 gcdisplay.COL_PILL_TEXT, gcdisplay.COL_PILL_DIM = COL_PILL_TEXT, COL_PILL_DIM
 -- Scratch points and colour for the draw calls: ImGui copies each argument when it is called and keeps none, so
--- the bar (every frame; one dashed pill alone is ~40 lines) makes no new tables for them.
+-- the bar (every frame) makes no new tables for them.
 local VA, VB, CC = { 0, 0 }, { 0, 0 }, { 0, 0, 0, 1 }
 local function va(x, y) VA[1], VA[2] = x, y; return VA end
 local function vb(x, y) VB[1], VB[2] = x, y; return VB end
 local function rgba(c, a) CC[1], CC[2], CC[3], CC[4] = c[1], c[2], c[3],
     a or c[4] or 1.0; return imgui.GetColorU32(CC) end
 local PLAIN_EDGE = { 0.80, 0.80, 0.84 }
--- A rounded outline as dashes (ImGui draws no dashed lines), per pill size, worked out once: { x1, y1, xm, ym, x2, y2 }
--- each, from the top left, the middle point keeping the dashes on the round ends.
-local dashCache = {}
-local function dashes(w, h)
-    local key = w .. 'x' .. h
-    local hit = dashCache[key]
-    if (hit ~= nil) then return hit end
-    local r = math.min(h / 2, w / 2)
-    local sx, sy, q = w - 2 * r, h - 2 * r, math.pi * r / 2
-    local runs = { -- clockwise from the top edge; each { length, fn(t) -> x, y }
-        { sx, function(t) return r + t, 0 end },
-        { q, function(t) local a = -math.pi / 2 + t / r; return w - r + r * math.cos(a), r + r * math.sin(a) end },
-        { sy, function(t) return w, r + t end },
-        { q, function(t) local a = t / r; return w - r + r * math.cos(a), h - r + r * math.sin(a) end },
-        { sx, function(t) return w - r - t, h end },
-        { q, function(t) local a = math.pi / 2 + t / r; return r + r * math.cos(a), h - r + r * math.sin(a) end },
-        { sy, function(t) return 0, h - r - t end },
-        { q, function(t) local a = math.pi + t / r; return r + r * math.cos(a), r + r * math.sin(a) end },
-    }
-    local total = 0
-    for _, run in ipairs(runs) do total = total + run[1] end
-    local function at(s)
-        for _, run in ipairs(runs) do
-            if (s <= run[1]) then return run[2](s) end
-            s = s - run[1]
-        end
-        return r, 0
-    end
-    local n = math.max(4, math.floor(total / 5 + 0.5)) -- ~3px on, 2px off, evenly round
-    local period = total / n
-    local out = {}
-    for i = 0, n - 1 do
-        local s = i * period
-        local ax, ay = at(s)
-        local mx, my = at(s + period * 0.3)
-        local bx, by = at(s + period * 0.6)
-        out[#out + 1] = { ax, ay, mx, my, bx, by }
-    end
-    dashCache[key] = out
-    return out
-end
--- kind: 'set' (col: outline, tint, solid dot), 'plain' (col or grey: outline, tint if col, no dot), 'def' (dashed grey,
+-- kind: 'set' (col: outline, tint, solid dot), 'plain' (col or grey: outline, tint if col, no dot), 'def' (thin dim grey,
 -- ring).
 function gcdisplay.Pill(dl, x1, y1, x2, y2, kind, col)
     local h = y2 - y1
@@ -446,12 +405,7 @@ function gcdisplay.Pill(dl, x1, y1, x2, y2, kind, col)
     elseif (kind == 'plain') then
         dl:AddRect(va(x1, y1), vb(x2, y2), rgba(PLAIN_EDGE, 0.45), r, 0, 1)
     else
-        local grey = rgba(PILL_GREY, 0.60)
-        local ox, oy = x1 + 0.5, y1 + 0.5
-        for _, d in ipairs(dashes(math.floor(x2 - x1 - 1), math.floor(h - 1))) do
-            dl:AddLine(va(ox + d[1], oy + d[2]), vb(ox + d[3], oy + d[4]), grey, 1)
-            dl:AddLine(va(ox + d[3], oy + d[4]), vb(ox + d[5], oy + d[6]), grey, 1)
-        end
+        dl:AddRect(va(x1, y1), vb(x2, y2), rgba(PILL_GREY, 0.50), r, 0, 1)
         dl:AddCircle(va(x1 + 7, cy), 2.6, rgba(PILL_GREY, 0.85), 12, 1.2)
     end
 end
