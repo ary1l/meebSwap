@@ -148,7 +148,7 @@ do
                 BackOnCures = false, -- also the back on Cure/Cura/Curaga (your cure-potency back may be worth more)
                 Keep = T{ 'Oneiros Rope' }, -- items that are never displaced by the picks above
             },
-            MBWindow = 10, -- magic burst window in seconds from the skillchain (BG: 10); another WS on the mob ends it
+            MBWindow = 10, -- magic burst window in seconds from the skillchain (BG: 10); another WS with a skillchain property ends it
             BurstMidcast = true, -- a chain landing while you're already casting: burst gear goes on for that cast
             -- spells of these skills wear Burst when they land in a live skillchain; add 'Dark Magic' etc. as you like
             MBSkills = T{ 'Elemental Magic' },
@@ -2422,7 +2422,7 @@ function runtime.NewAuto()
     -- Magic burst, ported from sync (sync_packethandler H028.sc + geo_mod.mb.tick).
     -- Chain property = the result's proc kind (6 bits, 1..16 -> scdata.PROPNUM; LSB ActionProcSkillChain),
     -- counted when the action is in scdata.BYCAT for its category (4 spell, 13 pet, 14); any WS chain counts.
-    -- Window: settings.MBWindow seconds (BG: 10) from the chain packet; another WS on the mob ends it.
+    -- Window: settings.MBWindow seconds (BG: 10) from the chain packet; another WS with a skillchain property on the mob ends it.
     -- A burst is cast only if its cast time (gcauto.CastTime) lands it inside the window.
     local scdata = nil
     pcall(function() scdata = gFunc.LoadFile('common\\scdata.lua') end)
@@ -2435,6 +2435,16 @@ function runtime.NewAuto()
         Light = { 'Fire', 'Wind', 'Thunder', 'Light' }, Darkness = { 'Ice', 'Earth', 'Water', 'Dark' },
         Radiance = { 'Fire', 'Wind', 'Thunder', 'Light' }, Umbra = { 'Ice', 'Earth', 'Water', 'Dark' },
     }
+    -- Weapon skills with no skillchain property: used in a burst window, they don't end it (BG-Wiki, Magic Burst).
+    -- Energy Steal / Drain, Spirits Within, Sanguine Blade, Starlight, Moonlight, Mystic Boon, Dagan, Spirit Taker,
+    -- Myrkr, Tartarus Torpor (Windower Resources weapon_skills)
+    local NO_CHAIN = { [21] = true, [22] = true, [39] = true, [47] = true, [163] = true, [164] = true, [171] = true,
+        [173] = true, [183] = true, [190] = true, [240] = true }
+    -- Jumps, bashes, Steal... come with a weapon skill's category (3) too: only these messages say "uses <weapon skill>"
+    -- (Windower Resources action_messages)
+    local WS_MSG = {}
+    for _, m in ipairs({ 101, 103, 135, 142, 159, 185, 186, 187, 188, 189, 194, 197, 224, 225, 226, 231, 238, 242, 243,
+        362, 369, 370, 405, 406 }) do WS_MSG[m] = true end
     local mbres = {} -- [mob server id] = { props, ts, dur, step }
 
     -- A chain landed on the mob I'm casting at, with the cast still going: the damage is worked out when the cast
@@ -2489,8 +2499,9 @@ function runtime.NewAuto()
                 local step = ((old ~= nil) and old.step or 1) + 1
                 mbres[target] = { props = { prop }, ts = now, dur = inc.settings.MBWindow or 10, step = step }
                 midcast_burst(target)
-            elseif (cat == 3) and (not chained) and (mbres[target] ~= nil) then
-                -- BG: any further weapon skill on the target ends the magic burst window.
+            elseif (cat == 3) and (not chained) and (mbres[target] ~= nil) and WS_MSG[msg or 0]
+                and not NO_CHAIN[bit.band(P.param, 0xFFFF)] then
+                -- BG: any further weapon skill on the target, with a skillchain property, ends the magic burst window.
                 mbres[target] = nil
             end
         end
