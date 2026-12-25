@@ -27,6 +27,7 @@
 - **High-HP pieces go on first by themselves**, so your max HP doesn't dip in the middle of a swap. HP comes from the game's item text and your copy's augments. A Priority you wrote in a job file still wins, and Main, Sub, Range and Ammo keep their order. Settings > Common > **High-HP pieces first** turns it off.
 - **Burst gear mid-cast.** A skillchain that lands while you're already casting puts your burst gear on for that cast, when the spell's element fits it. Your locks and /dt work as they do at the start of a cast. Settings > Casting > **Burst gear mid-cast** turns it off.
 - Burst gear stays on after a weapon skill with no skillchain property (Sanguine Blade, Mystic Boon, Spirit Taker, Spirits Within, Myrkr...), a Jump, a Bash or Steal on the mob. These don't end the magic burst window, and MeebSwap took them as if they did.
+- If the MeebSuite app itself stops with an error, it saves what broke and offers to send it the next time you open it. A crash report from the game now carries the app's details too.
 
 ## MeebSwap 0.99.21
 

@@ -1755,6 +1755,21 @@ end
 -- the report with the file as its details; either button sets aside every one found with it (no card per old file).
 -- Set aside: crashes.txt in the app's own folder. Looked at every 30 s.
 rep.crashes = { seen = nil, new = nil, found = {}, next = 0 }
+-- the app's own crash: LOVE's error screen comes up, and appcrash.txt (its own folder: a name line, then the report)
+-- keeps what broke; the next start offers it on the same card
+function rep.app_crash(msg)
+    local trace = string.gsub(debug.traceback('', 3), '^%s+', '')
+    local ok, info = pcall(diagnostics) -- (what broke may break this too: the error alone then)
+    love.filesystem.write('appcrash.txt', 'app-' .. os.date('%Y%m%d-%H%M%S') .. '.txt\n'
+        .. 'The app stopped: ' .. private_path(msg) .. '\n' .. private_path(trace) .. '\n\n' .. (ok and info or ''))
+end
+do
+    local screen = love.errorhandler or love.errhand
+    love.errorhandler = function(msg)
+        pcall(rep.app_crash, msg)
+        return screen(msg)
+    end
+end
 function rep.crash_check()
     local cr = rep.crashes
     local now = love.timer.getTime()
@@ -1763,6 +1778,11 @@ function rep.crash_check()
     if cr.seen == nil then
         cr.seen = {}
         for l in string.gmatch(love.filesystem.read('crashes.txt') or '', '[^\r\n]+') do cr.seen[l] = true end
+    end
+    local name, text = string.match(love.filesystem.read('appcrash.txt') or '', '^(app%-[%d%-]+%.txt)\n(.*)$')
+    if (name ~= nil) and not cr.seen[name] then
+        cr.found[1] = name
+        cr.new = { key = name, name = name, cat = 7, who = 'MeebSuite', text = text, app = true }
     end
     for _, root in ipairs(updater.installs()) do
         for _, d in ipairs({ { 'config/addons/meebui/crash/', 6, 'MeebUI' },
@@ -1802,10 +1822,12 @@ local function draw_crash()
     card('##crash', x + w / 2, y + 40, 0.5, 0, math.min(460, w - 40), nil, function(P)
         card_title(P, n.who .. ' hit an error')
         cimgui.TextWrapped('%s', 'It saved the details' .. (Y and (' on ' .. Y .. '-' .. M .. '-' .. D .. ' at ' .. h .. ':' .. m) or '')
-            .. ': the error, its version, zone and job. No names.')
+            .. ': the error, versions, zone and job. No names.')
         cimgui.Spacing()
         if button('Send crash report##crash_send', P.save, nil, true) then
-            rep.info, rep.at, rep.crash = n.text, os.date('%H:%M:%S'), n.name
+            -- (a game crash: the app's own state goes along, since what they saw may have been here)
+            rep.info = n.app and n.text or (n.text .. '\n\nThe app, when this was sent:\n' .. diagnostics())
+            rep.at, rep.crash = os.date('%H:%M:%S'), n.name
             rep.cat = string.find(n.text, 'gcedit', 1, true) and 1 or n.cat -- (editor crash: Set editor)
             rep.open, rep.said, rep.bad, rep.focus = true, nil, false, true
             crash_seen(cr)
@@ -1831,7 +1853,7 @@ local function draw_report()
         cimgui.BeginGroup()
         card_title(P, 'Something went wrong?')
         cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.ok))
-        cimgui.TextUnformatted(rep.crash and 'From the crash file, as saved.' or ('Data was collected (' .. tostring(rep.at) .. ').'))
+        cimgui.TextUnformatted(rep.crash and 'From the crash file, with the app\'s details.' or ('Data was collected (' .. tostring(rep.at) .. ').'))
         cimgui.PopStyleColor(1)
         cimgui.EndGroup()
         cimgui.Spacing()
