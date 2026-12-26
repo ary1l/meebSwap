@@ -1066,7 +1066,8 @@ local function own_row(L)
     leadW[''] = lead_end()
     cells(L.lines[1], L.cols, nil, 'me')
 end
--- settings.BarTab: all the bar shows until it is hovered: Atk and Def, and a pill for each mode or toggle that is set
+-- settings.BarTab: all the bar shows until it is hovered: Atk and Def, and a pill for each mode or toggle that
+-- is set or not what it loaded with (a changed weapon too)
 function B.TabRow()
     B.first, B.capN = true, 0
     put('Atk ', COL_KEY); put(tostring(Attk), COL_HEAD, 0); hold(tostring(Attk), '0000')
@@ -1079,15 +1080,16 @@ function B.TabRow()
     local line, gap = own_line(), 12
     for _, id in ipairs(LINE_COLS) do
         local e = line[id]
-        if (e ~= nil) and (e.kind == 'set') then
-            local w = math.floor((gcdisplay.PILL_LEAD + gcdisplay.PILL_TAIL) * B.s + textw(e.text) + 0.5)
+        if (e ~= nil) and ((e.kind == 'set') or gcdisplay.ChangedSinceLoad(id)) then
+            local lead = (((id == 'wpn') or MODE_PLAIN[id]) and gcdisplay.PILL_PLAIN_LEAD or gcdisplay.PILL_LEAD) * B.s
+            local w = math.floor(lead + gcdisplay.PILL_TAIL * B.s + textw(e.text) + 0.5)
             place(gap)
             gap = 5
             local x, y = xy(imgui.GetCursorScreenPos())
             imgui.Dummy(va(w, B.lh))
             if (x ~= nil) and (y ~= nil) then
                 gcdisplay.Pill(B.dl, x, y + 1, x + w, y + B.lh - 1, e.kind, e.col)
-                B.dl:AddText(va(x + gcdisplay.PILL_LEAD * B.s, y), rgba(COL_PILL_TEXT), e.text)
+                B.dl:AddText(va(x + lead, y), rgba((e.kind == 'def') and COL_PILL_DIM or COL_PILL_TEXT), e.text)
                 B.right = x + w
             end
         end

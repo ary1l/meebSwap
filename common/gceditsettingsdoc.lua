@@ -69,7 +69,7 @@ local settings = {
     EnchantDelays = { "An item's wait in seconds, in place of its equip delay.", "{ ['Reraise Earring'] = 30 }" },
     ReceivedSets = { 'Spell or ability name (lowercase, matched as a start) -> the set worn while it is on its way to you. This list replaces the whole default one.', "{ ['cure'] = 'Cure_Received', ['phalanx'] = 'Phalanx_Received' }" },
     ReceivedWindow = { 'Seconds received gear stays on before it gives up.', '8' },
-    BarTab = { "The bar as a small tab: your Atk and Def, and a pill for each mode or toggle that is set (DT, a melee mode...). Hover it and the whole bar opens, with your other boxes under it when /meeb hud is on. Once /meeb bar tab on or off saved this character's choice, that wins." },
+    BarTab = { "The bar as a small tab: your Atk and Def, and a pill for each mode or toggle that is set (DT, a melee mode...) or that you changed since it loaded (the weapon too). Hover it and the whole bar opens, with your other boxes under it when /meeb hud is on. Once /meeb bar tab on or off saved this character's choice, that wins." },
     BarMenuHover = { "The bar's mode menus: each value's load-on and skip buttons drawn only while the mouse is on its row (set ones always show)." },
     Modes = { "Per job, each mode's order, the value it loads on and the values a click or its key skips, set from the bar (right-click a value in a pill's menu). Wins over the job file's (Settings, Modes, Cycling and load).", "{ PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } }" },
     MyBoxes = { "Your characters that get the Multisend 'received' notice. Only needed when boxes aren't found by the HUD state file.", "{ 'YourMain', 'YourBox' }" },

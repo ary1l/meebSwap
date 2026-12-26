@@ -10,7 +10,7 @@ drive that box.
 ![Hovered: the other boxes dropped under it (names pixelated)](gcbar.png)
 
 - **Show:** on by default; `/meeb bar` turns it off or on (saved per character). Its **Edit** opens the set editor. `/meeb hud` turns on the drop (`HUDOwners` boxes at load).
-- **Tab:** `/meeb bar tab` (or Settings > Bar & HUD) shrinks the bar to your Atk, Def and what's set. Hover it for the whole bar, the other boxes under it.
+- **Tab:** `/meeb bar tab` (or Settings > Bar & HUD) shrinks the bar to your Atk, Def and what's set or changed (the weapon too). Hover it for the whole bar, the other boxes under it.
 - **Move:** drag it. `/meeb bar reset` puts it back. **Size:** `/meeb bar scale 0.5`–`3`.
 - **Click** a pill to cycle it. **Right-click** it for its menu: its values (weapon pill: modes and slot picks), its
   **Key**, and:
