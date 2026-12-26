@@ -38,7 +38,7 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
   `meebswap-shared.lua`), this character on every job (`Packer` in `char.lua`), this job (the job file's
   `profile.Packer`, written by Save). For an item, the most specific list wins; "none here" leaves it out of one job.
   Add items by name or id; each row shows what you have.
-- **Pack** (`/meeb pack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips.
+- **Pack** (`/meeb pack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips. Slips it brings to Inventory go back to their bag when it ends (Get gear and swap too).
   `PackExclude` (in `char.lua`, or `meebswap-shared.lua` for every character) lists items Pack never stores: `/meeb edit` Settings, Items & Packer
   (type part of a name, click the match), or right-click an item in the Bags tab, Never pack. `/meeb swap preview` lists what `/meeb swap` would do, in its
   order (onto slips, off slips, into your bags), moving nothing.

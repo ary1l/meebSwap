@@ -1,5 +1,6 @@
 ## MeebSwap next
 
+- Pack, swap and Get gear put your storage slips back in the bag they came from when they finish, and find them there next time. If that bag is full or out of reach, the slip goes to Case, Satchel or Sack. A slip you keep in Inventory stays there. Stopping early, walking off, zoning or changing jobs puts them back too.
 - Get gear: pieces just taken off a slip no longer come back "not moved" and stay in Inventory. Bag moves wait a moment after the Porter Moogle's menu closes, and a move the server didn't make is tried again (up to 3 times, never twice once it lands). Before moving, it says how many pieces go to which Wardrobe.
 - Pack and Get gear say what they're doing as they go: how many pieces go onto which slips, what stays out and why (its slip isn't with you, it's worn, or its augments can't go on a slip), each slip as it's stored or emptied (a few names, then "+3 more"), and the total at the end.
 - **/meeb pack out** lists every piece Pack leaves out and why, with where its slip is (for example in your Storage, out of reach here). The Pack window in the editor shows the same list, and the chat line points to it.

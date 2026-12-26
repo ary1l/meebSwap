@@ -5138,6 +5138,11 @@ function gcinclude.InitStep(tries)
         auto:once(6)
     end
     if job ~= nil then GcLastJob = job end
+    -- a Pack or Get gear run the last job file's unload cut short: its slips go back (after the job change's own run, if any)
+    if (gcmoogle ~= nil) and gcmoogle.SlipsOut() then
+        local runner = moogle_runner()
+        if runner ~= nil then runner.Resume(10) end
+    end
     if (gchud ~= nil) then gchud.Start() end
     if (gcgear ~= nil) then gcgear.Start() end
     if (gclink ~= nil) and (GcAppOn ~= false) then gclink.Start() end -- the app link: on unless /meeb app off

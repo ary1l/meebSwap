@@ -349,7 +349,7 @@ pump = function()
         return
     end
     if STUCK[it.Flags] ~= nil then fail(leg, STUCK[it.Flags]); return end
-    leg.index, leg.extra, leg.deadline = index, leg.extra or it.Extra, now + LEG_WAIT
+    leg.index, leg.extra, leg.deadline = index, leg.extra or ((not leg.loose) and it.Extra or nil), now + LEG_WAIT
     leg.fromN, leg.toN = count_of(leg.from, leg.id, leg.extra), count_of(leg.to, leg.id, leg.extra)
     send(leg, it, index)
     active = leg
@@ -373,7 +373,8 @@ start_pump = function(queued)
     end
 end
 
--- Queue moves. pieces: { { bag, index, id, name, extra? } } (extra: the copy's Extra, to know it again);
+-- Queue moves. pieces: { { bag, index, id, name, extra?, loose? } } (extra: the copy's Extra, to know it again; loose:
+-- by its id alone, for a storage slip, whose Extra changes as things go on and off it);
 -- to: a bag id. Each piece goes through Inventory when neither end is Inventory. opts.takeOff: a worn piece is taken
 -- off first and its slot kept empty (lock owner 'move', /meeb move release); else a worn piece isn't moved.
 -- Returns how many were queued and why any were not.
@@ -397,7 +398,7 @@ function M.Move(pieces, to, opts)
                 local route = ((p.bag ~= 0) and (to ~= 0)) and { { p.bag, 0 }, { 0, to } } or { { p.bag, to } }
                 for i, r in ipairs(route) do
                     legs[#legs + 1] = { piece = piece, from = r[1], to = r[2], index = (i == 1) and p.index or nil,
-                        id = p.id, extra = it.Extra, count = it.Count, name = p.name, last = (i == #route),
+                        id = p.id, extra = (not p.loose) and it.Extra or nil, loose = p.loose, count = it.Count, name = p.name, last = (i == #route),
                         takeOff = (opts ~= nil) and (opts.takeOff == true) }
                 end
                 queued = queued + 1

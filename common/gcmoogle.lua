@@ -5,6 +5,10 @@
 --     Inventory). Gear there this job doesn't use goes out to settings.PutAwayBags (Satchel, Sack, Case, Safe,
 --     Safe 2 by default, in order) only when there is no room. Nothing goes to a bag not in those lists.
 --   Pack: by a Porter Moogle, the gear this job does not use that one of your slips can hold goes onto that slip.
+--   Slips: the moogle takes a slip from Inventory only, so one in another bag comes to Inventory for its trade. When the
+--     run ends it goes back to the bag it came from (dev 12-26), else to Case, Satchel or Sack, the first with room;
+--     sooner when Inventory runs low. A slip that was in Inventory already stays there. A run that stops early (you walk
+--     off, zone, change job) puts them back too. The next run finds them in any bag you can open.
 -- Gear only, with one exception: an item with no equip slot (its resource Slots is 0) is never traded or stored, and
 -- moves only as a supply: one named in a Packer list (everyone's, this character's or this job's: gcpackerlist.Merged)
 -- comes into Inventory, whole stacks from your other bags, until Inventory holds the count asked (food, Remedies,
@@ -37,6 +41,9 @@ M.MOVE_TIMEOUT = 120 -- s for gcmove to finish one batch
 M.SETTLE = 2        -- s after the moogle's event ends before bag moves start (dev 12-24: the first 3 moves
                     -- right after the last slip came back 'not moved'; inferred: sent while the server still held the event)
 M.SETTLE_MAX = 20   -- s: still in an event after this, the moves go anyway (gcmove waits per leg too)
+M.LOW = 3           -- free Inventory slots: with fewer, slips not in use go back before the run is over
+M.SLIP_BAGS = { 7, 5, 6 } -- Case, Satchel, Sack: where a slip goes when its own bag is full or out of reach
+M.BACK_WAIT = 60    -- s: after a zone, how long to wait for your bags to be read again before leaving the slips
 M.ROUNDS = 60       -- trades in one run at most (a guard: each stores up to 7 or takes off one slip's pieces)
 
 -- Menu ids by zone (Porter pack.lua / unpack.lua MenuIdByZone; Windower PorterPacker has the same, one apart).
@@ -265,11 +272,17 @@ end
 --   available(bag), free(bag), move(pieces, to) (gcmove.Move), moving() (gcmove.Busy), porter() -> index, id or nil,
 --   status() (your entity status), zone(), send(id, bytes), now(), slips (gcslips), bits, augOf(copy),
 --   ids(lname) -> item ids with that name that a slip holds, nameOf(id), say(text), err(text), listen(bool),
+--   homes() -> { [slip id] = the bag it came from }, kept over a job change for this character (nil: this runner's own),
 --   packExclude() -> item names Pack never stores (settings.PackExclude; nil: none), bagName(bag).
 -- orders(): M.Orders of the loaded job file (read when a run starts).
 function M.New(g, orders)
     local r = {}
     local run = nil -- { label, steps = { 'unpack' | 'fill' | 'pack' }, step, st, ... }
+    local ownHomes = {}
+    local function homes() return (g.homes ~= nil) and g.homes() or ownHomes end
+    -- slips on their way back: tries by slip, where each was sent, where each landed; idle: when a run that
+    -- stopped early began to wait to put them back (nil: nothing to do), at: when it looks next
+    local back = { tries = {}, to = {}, landed = {} }
     local lastMenu = nil -- the last moogle menu answered: { npcId, npcIndex, menuId } (r.Reset backs out of it)
     local function leave_menu(m) -- only while in an event, by that same moogle (not some other NPC's menu)
         local npc = g.porter()
@@ -283,6 +296,9 @@ function M.New(g, orders)
     local function stop(why, bad)
         if run == nil then return end
         local label = run.label
+        if not run.slipsDone and (next(homes()) ~= nil) then -- stopped early: the slips go back once it's quiet (r.Tick)
+            back.tries, back.landed, back.idle, back.at = {}, {}, g.now(), g.now() + M.SETTLE
+        end
         leave_menu(lastMenu) -- never leave you stuck in the moogle's (blocked, unseen) menu
         run = nil
         g.listen(false)
@@ -525,9 +541,73 @@ function M.New(g, orders)
     local function slip_name(sid) return (string.gsub(g.nameOf(sid), '^Storage ', '')) end
     local function plural(n, one, many) return n .. ' ' .. ((n == 1) and one or many) end
 
+    -- == Slips back to the bag they came from ==
+    -- A slip about to come to Inventory: its bag, for the way back.
+    local function note_home(slip)
+        if slip.bag ~= 0 then homes()[slip.id] = slip.bag; back.tries[slip.id] = nil end
+    end
+    -- Queue the slips we brought to Inventory back to their bags, but for `keep` (a slip id, in use). Returns how many were
+    -- queued and the ones that stay: no room in any bag, or not moved after two tries.
+    local function put_back(items, keep)
+        local inInv, elsewhere, free = {}, {}, {}
+        for _, c in ipairs(items) do
+            if g.slips[c.id] ~= nil then
+                if c.bag == 0 then inInv[c.id] = c else elsewhere[c.id] = c.bag end
+            end
+        end
+        local list, ids, byBag, order, stay, n = homes(), {}, {}, {}, {}, 0
+        for sid in pairs(list) do ids[#ids + 1] = sid end
+        table.sort(ids)
+        for _, sid in ipairs(ids) do
+            local c = inInv[sid]
+            if c == nil then
+                if elsewhere[sid] ~= nil then -- back in a bag (ours landed, or you moved it): done
+                    if back.to[sid] == elsewhere[sid] then back.landed[sid] = elsewhere[sid] end
+                    list[sid], back.to[sid] = nil, nil
+                end
+            elseif (sid ~= keep) and (c.flags == 0) then
+                local to = nil
+                for _, b in ipairs({ list[sid], M.SLIP_BAGS[1], M.SLIP_BAGS[2], M.SLIP_BAGS[3] }) do
+                    if free[b] == nil then free[b] = g.available(b) and g.free(b) or 0 end
+                    if (to == nil) and (free[b] > 0) then to = b end
+                end
+                if (to == nil) or ((back.tries[sid] or 0) >= 2) then
+                    stay[#stay + 1] = sid
+                else
+                    free[to], back.to[sid], back.tries[sid] = free[to] - 1, to, (back.tries[sid] or 0) + 1
+                    if byBag[to] == nil then byBag[to] = {}; order[#order + 1] = to end
+                    table.insert(byBag[to], { bag = 0, index = c.index, id = sid, name = g.nameOf(sid), loose = true })
+                end
+            end
+        end
+        for _, b in ipairs(order) do n = n + (g.move(byBag[b], b, { quiet = true }) or 0) end
+        return n, stay
+    end
+    -- "12 slips back in Case", or nil; and why some stay in Inventory, or nil
+    local function back_words(stay)
+        local parts, bags, n = {}, {}, {}
+        for _, b in pairs(back.landed) do
+            if n[b] == nil then n[b] = 0; bags[#bags + 1] = b end
+            n[b] = n[b] + 1
+        end
+        table.sort(bags)
+        for _, b in ipairs(bags) do
+            parts[#parts + 1] = plural(n[b], 'slip', 'slips') .. ' back in ' .. g.bagName(b)
+        end
+        local why = nil
+        if #stay > 0 then
+            local nm = {}
+            for _, sid in ipairs(stay) do nm[#nm + 1] = slip_name(sid) end
+            why = plural(#stay, 'slip stays', 'slips stay') .. ' in Inventory (' .. few(nm, 3)
+                .. '): no room in its bag, Case, Satchel or Sack, or it would not move'
+        end
+        return (#parts > 0) and table.concat(parts, ', ') or nil, why
+    end
+
     -- == Steps ==
     local function next_step()
         run.step, run.st, run.at, run.tries, run.rounds = table.remove(run.steps, 1), 'start', g.now(), 0, 0
+        if (run.step == nil) and not run.slipsDone then run.step = 'slips'; return end -- last: the slips go home
         if run.step == nil then
             local parts = {}
             if (run.took or 0) > 0 then parts[#parts + 1] = run.took .. ' off your slips' end
@@ -537,12 +617,14 @@ function M.New(g, orders)
                 for _ in pairs(run.storedOn or {}) do n = n + 1 end
                 parts[#parts + 1] = run.stored .. ' stored on ' .. ((n > 1) and (n .. ' slips') or 'your slip')
             end
+            if run.slipsBack ~= nil then parts[#parts + 1] = run.slipsBack end
             local t = (#parts > 0) and (table.concat(parts, ', ') .. '.') or 'nothing to do.'
             local bad = {}
             if (run.short or 0) > 0 then
                 bad[#bad + 1] = run.short .. ' piece(s) or stack(s) did not fit: your gear bags (GearBags) or Inventory are full'
             end
             for _, n in ipairs(run.notes or {}) do bad[#bad + 1] = n end
+            if run.slipsStay ~= nil then bad[#bad + 1] = run.slipsStay end
             if #bad > 0 then
                 stop(t .. ' Not done: ' .. table.concat(bad, '; ') .. '.', true)
             else
@@ -559,6 +641,37 @@ function M.New(g, orders)
     end
     local function in_menu() return g.status() == 4 end
 
+    local function settling(now) -- the moogle's event may still be open on the server: out of it, then M.SETTLE more
+        return in_menu() or ((run.eventAt ~= nil) and (now - run.eventAt < M.SETTLE))
+    end
+    -- The run's last step: every slip it brought, back where it was. A second look sends one that didn't go again.
+    local function tick_slips(now)
+        if run.st == 'start' then
+            run.slipWait = run.slipWait or now
+            if (next(homes()) ~= nil) and settling(now) and (now - run.slipWait < M.SETTLE_MAX) then return end
+            local n, stay = put_back(g.scan())
+            if n > 0 then
+                if not run.slipSaid then
+                    run.slipSaid = true
+                    g.say(run.label .. ': putting ' .. plural(n, 'slip', 'slips') .. ' back.')
+                end
+                run.st, run.at = 'moving', now
+                return
+            end
+            run.slipsDone = true
+            run.slipsBack, run.slipsStay = back_words(stay)
+            next_step()
+        elseif not wait_moves(now) then
+            run.st = 'start'
+        end
+    end
+    -- Inventory nearly full: the slips not in use go back now. True: some are on their way (state 'slipback').
+    local function make_room(items, keep, now)
+        if (g.free(0) >= M.LOW) or (next(homes()) == nil) then return false end
+        if put_back(items, keep) == 0 then return false end
+        run.st, run.at = 'slipback', now
+        return true
+    end
     local function trade(npc, list)
         g.send(0x36, M.TradePacket(npc.id, npc.index, list))
         run.st, run.at, run.tries = 'traded', g.now(), (run.tries or 0) + 1
@@ -568,8 +681,13 @@ function M.New(g, orders)
         if run.st == 'start' then
             -- not while the moogle's event may still be open on the server: out of it, then M.SETTLE more
             run.fillWait = run.fillWait or now
-            local busy = in_menu() or ((run.eventAt ~= nil) and (now - run.eventAt < M.SETTLE))
-            if busy and (now - run.fillWait < M.SETTLE_MAX) then return end
+            if settling(now) and (now - run.fillWait < M.SETTLE_MAX) then return end
+            -- the last of the run: slips first, so their Inventory slots are free for what comes in and their own bag
+            -- isn't filled by gear going out
+            if (#run.steps == 0) and not run.slipsFirst then
+                run.slipsFirst = true
+                if put_back(g.scan()) > 0 then run.st, run.at = 'slipback', now; return end
+            end
             run.fillWait = nil
             local moves = fill_plan()
             -- what goes where, before it moves (dev 12-24: a list of every gear bag's free room, Inventory last,
@@ -636,6 +754,8 @@ function M.New(g, orders)
                 end
             end
             run.st, run.at = 'moving', now
+        elseif run.st == 'slipback' then
+            if not wait_moves(now) then run.st = 'start' end
         elseif run.st == 'moving' then
             if not wait_moves(now) then next_step() end
         end
@@ -657,7 +777,9 @@ function M.New(g, orders)
                 if (n > bestN) and not (run.doneSlips or {})[sid] then best, bestN = slip, n end
             end
             if best == nil then return next_step() end
-            if g.free(0) == 0 then -- full: this job's gear into the Wardrobes, then on with the slips
+            if make_room(items, best.id, now) then return end
+            -- (a slip still in its bag takes a slot itself)
+            if g.free(0) - ((best.bag ~= 0) and 1 or 0) < 1 then -- full: this job's gear into the Wardrobes, then on with the slips
                 -- stop only when the last fill made no room (nothing came off a slip since it). Before, 3 fills at
                 -- most: with a few slots free each round takes a few pieces, so a run with many stopped half done
                 -- (dev 12-18: "Inventory is full" after the Wardrobes took 2 pieces)
@@ -677,6 +799,7 @@ function M.New(g, orders)
             end
             g.say(run.label .. ': taking ' .. #nm .. ' off ' .. slip_name(best.id) .. ': ' .. few(nm) .. '.')
             if best.bag ~= 0 then
+                note_home(best)
                 g.move({ { bag = best.bag, index = best.index, id = best.id, name = g.nameOf(best.id), extra = best.extra } }, 0,
                     { quiet = true })
                 run.st, run.at = 'slipmove', now
@@ -685,6 +808,8 @@ function M.New(g, orders)
             end
         elseif st == 'slipmove' then
             if not wait_moves(now) then run.st = 'trade' end
+        elseif st == 'slipback' then
+            if not wait_moves(now) then run.st = 'start' end
         elseif st == 'trade' then
             local slip = nil
             for _, c in ipairs(g.scan()) do if (c.bag == 0) and (c.id == run.slip.id) then slip = c end end
@@ -816,11 +941,13 @@ function M.New(g, orders)
                 if (#t.items > bestN) and not (run.noProgress or {})[sid] then best, bestN = t, #t.items end
             end
             if best == nil then return next_step() end
+            if make_room(items, best.slip.id, now) then return end
             -- the slip and up to 7 of its pieces into Inventory, as far as there is room
             local room = g.free(0)
             local moves, inInv = {}, 0
             if best.slip.bag ~= 0 then
                 if room < 2 then return stop('Inventory is full: no room to store on your slips.', true) end
+                note_home(best.slip)
                 moves[#moves + 1] = { best.slip, 0 }
                 room = room - 1
             end
@@ -839,6 +966,8 @@ function M.New(g, orders)
             run.st, run.at = 'moving', now
         elseif st == 'moving' then
             if not wait_moves(now) then run.st = 'trade' end
+        elseif st == 'slipback' then
+            if not wait_moves(now) then run.st = 'start' end
         elseif st == 'trade' then
             local t = pack_candidates(g.scan(), run.orders)[run.sid]
             if (t == nil) or (t.slip.bag ~= 0) then -- nothing left for it, or the slip didn't reach Inventory
@@ -940,12 +1069,16 @@ function M.New(g, orders)
     end
     function r.Cancel() stop('stopped.', true) end
     -- The escape (/meeb swap stop): end the run, drop queued bag moves, and back out of the moogle's menu if you are
-    -- still in it. Works with no run going too. Returns what it did.
+    -- still in it. Works with no run going too. Returns what it did. The slips still go back; said again, they stay.
     function r.Reset()
         local did = {}
         if run ~= nil then
             stop() -- leaves the menu itself
             did[#did + 1] = 'run stopped'
+            if back.idle ~= nil then did[#did + 1] = 'your slips go back to their bags' end
+        elseif back.idle ~= nil then
+            back.idle = nil
+            did[#did + 1] = 'slips left in Inventory'
         elseif leave_menu(lastMenu) then
             did[#did + 1] = 'left the moogle\'s menu'
         end
@@ -1008,6 +1141,7 @@ function M.New(g, orders)
     function r.Start(label, steps)
         if run ~= nil then g.err(run.label .. ' is still running.'); return false end
         run = { label = label, steps = steps, orders = orders() }
+        back.tries, back.landed, back.idle = {}, {}, nil -- (slips a stopped run left out: this one uses them, then puts them back)
         -- no gear put on while a run goes (dev 12-21: the idle / town set put on what came off a slip into Inventory,
         -- and worn gear can't move, so it stayed there): every slot held until the run and its bag moves are done
         if (g.hold ~= nil) and not g.holding then g.holding = true; pcall(g.hold, true) end
@@ -1024,7 +1158,32 @@ function M.New(g, orders)
         next_step()
         return true
     end
+    -- A run stopped early, or the job changed in the middle of one: its slips still go back, once you're out of the
+    -- moogle's menu and your bags read (r.Resume: from a new job file's load, after its own Get gear had time to start).
+    local function tick_home(now)
+        if g.moving() or in_menu() then back.at = now + M.SETTLE; return end
+        if now < back.at then return end
+        back.at = now + M.SETTLE
+        local items, seen, missing = g.scan(), {}, false
+        for _, c in ipairs(items) do seen[c.id] = true end
+        for sid in pairs(homes()) do if not seen[sid] then missing = true end end
+        if missing and (now - back.idle < M.BACK_WAIT) then return end -- (zoning: the bags aren't read yet)
+        local n, stay = put_back(items)
+        if n > 0 then return end
+        back.idle = nil
+        local said, why = back_words(stay)
+        if said ~= nil then g.say('Slips: ' .. said .. '.') end
+        if why ~= nil then g.err('Slips: ' .. why .. '.') end
+    end
+    function r.Resume(wait)
+        if (run ~= nil) or (next(homes()) == nil) then return false end
+        back.tries, back.landed, back.idle, back.at = {}, {}, g.now(), g.now() + (wait or M.SETTLE)
+        g.listen(true)
+        return true
+    end
+    function r.ForgetSlips() back.idle = nil end -- (after a fault: nothing more is tried)
     function r.Tick()
+        if (run == nil) and (back.idle ~= nil) then tick_home(g.now()) end
         if run == nil then
             if g.holding and not ((g.moving ~= nil) and g.moving()) then
                 g.holding = false
@@ -1036,7 +1195,8 @@ function M.New(g, orders)
         if in_menu() then run.eventAt = now end -- (tick_fill waits M.SETTLE after the last of it)
         if run.step == 'fill' then tick_fill(now)
         elseif run.step == 'unpack' then tick_unpack(now)
-        elseif run.step == 'pack' then tick_pack(now) end
+        elseif run.step == 'pack' then tick_pack(now)
+        elseif run.step == 'slips' then tick_slips(now) end
     end
     -- Incoming 0x034 / 0x05C. Returns true to block the packet (the moogle's menu, while we answer it).
     function r.OnPacket(id, data)
@@ -1082,6 +1242,8 @@ function M.Porter()
     return nil
 end
 function M.PorterNear() return M.Porter() ~= nil end
+-- Slips a run brought to Inventory and didn't put back (the job changed in the middle of it).
+function M.SlipsOut() return (type(GcSlipHomes) == 'table') and (next(GcSlipHomes.bags or {}) ~= nil) end
 
 -- engine: gcinclude (Say, Err, StackOf...); gcmove, slips, augmentInfo: the modules.
 function M.Game(engine, gcmove, slips, augmentInfo, listen)
@@ -1095,6 +1257,14 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter, trim = gcmove.Trim, spare = gcmove.Spare,
         putExtras = function() return (engine.settings or {}).PutAwayExtras ~= false end,
         hold = engine.MoogleHold }
+    -- GcSlipHomes: a global, so it outlives a job file's load (as GcLastJob); one character's at a time
+    function g.homes()
+        local who = AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0) or 0
+        if (type(GcSlipHomes) ~= 'table') or ((who ~= 0) and (GcSlipHomes.who ~= who)) then
+            GcSlipHomes = { who = who, bags = {} }
+        end
+        return GcSlipHomes.bags
+    end
     function g.scan()
         local inv, out = AshitaCore:GetMemoryManager():GetInventory(), {}
         for _, bag in ipairs(M.ALL_BAGS) do
@@ -1159,6 +1329,7 @@ function M.Install(engine, gcmove, slips, augmentInfo, orders)
             local ok, e = xpcall(runner.Tick, debug.traceback)
             if not ok then -- a fault every frame would spam: stop, say it once
                 runner.Cancel()
+                runner.ForgetSlips()
                 engine.Crash('Get gear / Pack stopped', e)
             end
         end)
