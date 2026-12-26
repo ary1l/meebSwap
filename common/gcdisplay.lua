@@ -390,8 +390,29 @@ gcdisplay.COL_PILL_TEXT, gcdisplay.COL_PILL_DIM = COL_PILL_TEXT, COL_PILL_DIM
 local VA, VB, CC = { 0, 0 }, { 0, 0 }, { 0, 0, 0, 1 }
 local function va(x, y) VA[1], VA[2] = x, y; return VA end
 local function vb(x, y) VB[1], VB[2] = x, y; return VB end
-local function rgba(c, a) CC[1], CC[2], CC[3], CC[4] = c[1], c[2], c[3],
-    a or c[4] or 1.0; return imgui.GetColorU32(CC) end
+-- Colours as ImGui packs them, kept: the answer hangs on the colour and the style's opacity alone. PROBE is asked once
+-- a frame (colours_check): another answer than last frame's means the opacity changed, and all are asked again.
+local colours_check, rgba
+do
+local WEAK = { __mode = 'k' }
+local PROBE, probeWas, packed = { 1, 1, 1, 1 }, nil, setmetatable({}, WEAK)
+function colours_check()
+    local v = imgui.GetColorU32(PROBE)
+    if (v ~= probeWas) then probeWas, packed = v, setmetatable({}, WEAK) end
+    return v
+end
+function rgba(c, a)
+    a = a or c[4] or 1.0
+    local by = packed[c]
+    if (by == nil) then by = {}; packed[c] = by end
+    local e = by[a]
+    if (e ~= nil) and (e[1] == c[1]) and (e[2] == c[2]) and (e[3] == c[3]) then return e[4] end -- (a theme rewrites them)
+    CC[1], CC[2], CC[3], CC[4] = c[1], c[2], c[3], a
+    local v = imgui.GetColorU32(CC)
+    by[a] = { c[1], c[2], c[3], v }
+    return v
+end
+end
 local PLAIN_EDGE = { 0.80, 0.80, 0.84 }
 -- kind: 'set' (col: outline, tint, solid dot), 'plain' (col or grey: outline, tint if col, no dot), 'def' (thin dim grey,
 -- ring).
@@ -501,8 +522,9 @@ end
 
 -- Dragged (moved from where it was put, after a mouse press): that spot is saved and kept (no longer auto).
 local function track_drag(ownDy) -- ownDy: px from the window's top to this box's own line (the drop rising above it)
+    if not heldSeen then return end
     local x, y = xy(imgui.GetWindowPos())
-    if (x == nil) or (y == nil) or imgui.IsMouseDown(0) or not heldSeen then return end
+    if (x == nil) or (y == nil) or imgui.IsMouseDown(0) then return end
     heldSeen = false
     x, y = math.floor(x + 0.5), math.floor(y + (ownDy or 0) + 0.5)
     -- a click, not a drag
@@ -753,6 +775,10 @@ local function run(name, cmd, ctrl) -- a click: this box runs it, or the other b
 end
 local function put(text, col, gap)
     place(gap)
+    if (B.kept ~= nil) then
+        local x, y = xy(imgui.GetCursorScreenPos())
+        B.kept:Note('AddText', va(x, y), rgba(col), text)
+    end
     imgui.PushStyleColor(ImGuiCol_Text, col)
     imgui.Text(text)
     imgui.PopStyleColor()
@@ -875,18 +901,25 @@ local function key_font(fn, ...) -- fn run with the keys' smaller text (as /meeb
     if not ok then error(r, 0) end
     return r
 end
-local function draw_key(x, y, t) B.dl:AddText(va(x, y), imgui.GetColorU32(COL_CAP_TEXT), t) end
+-- The keys' texts wait here and are drawn together at the line's end: one change of text size, not one per pill.
+B.caps, B.capN = {}, 0
+local function draw_caps()
+    local col, caps, dl = rgba(COL_CAP_TEXT), B.caps, B.list
+    for i = 1, B.capN, 3 do dl:AddText(va(caps[i], caps[i + 1]), col, caps[i + 2]) end
+end
 local function key_cap(kx, y, kw, t) -- the key t (kw wide, smaller text) at kx, in a keycap centred on the line at y
     local h = math.floor(B.lh * KEY_SCALE + 2 * B.s + 0.5)
     local y1 = y + math.floor((B.lh - h) / 2 + 0.5)
     local x1, x2 = kx - CAP_PAD * B.s, kx + kw + CAP_PAD * B.s
     B.dl:AddRectFilled(va(x1, y1), vb(x2, y1 + h), rgba(COL_CAP, 0.16), 3 * B.s)
     B.dl:AddRect(va(x1, y1), vb(x2, y1 + h), rgba(COL_CAP, 0.40), 3 * B.s, 0, 1)
-    key_font(draw_key, kx, y1 + B.s, t)
+    local caps, n = B.caps, B.capN
+    caps[n + 1], caps[n + 2], caps[n + 3] = kx, y1 + B.s, t
+    B.capN = n + 3
 end
 
 local function tip(e, name)
-    if (e.tip == nil) or not imgui.IsItemHovered() then return end
+    if (e.tip == nil) or (not B.near) or not imgui.IsItemHovered() then return end
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, TIP_PAD)
     imgui.PushStyleVar(ImGuiStyleVar_WindowRounding, 8)
     imgui.BeginTooltip()
@@ -922,18 +955,25 @@ end
 local function cells(line, cols, name, id)
     local dl, lh, wx = B.dl, B.lh, B.wx
     local _, top = xy(imgui.GetCursorScreenPos()) -- this line's top (after an item the cursor moves on)
+    local px, y = nil, nil -- the line's pills: screen x of window x 0, and their top (asked at the first pill)
+    B.capN = 0
     for _, c in ipairs(cols) do
         if (c.id == '|') then
             if (wx ~= nil) and (top ~= nil) then
-                dl:AddLine(va(wx + c.x, top + 1), vb(wx + c.x, top + lh - 1), imgui.GetColorU32(COL_DIV), 1)
+                dl:AddLine(va(wx + c.x, top + 1), vb(wx + c.x, top + lh - 1), rgba(COL_DIV), 1)
             end
         else
             local e = line[c.id]
             if (e ~= nil) then
                 imgui.SameLine(c.x)
-                local x, y = xy(imgui.GetCursorScreenPos())
+                if (px == nil) then
+                    px, y = xy(imgui.GetCursorScreenPos())
+                    if (px ~= nil) then px = px - c.x end
+                end
+                local x = (px ~= nil) and (px + c.x) or nil
+                B.right = (x ~= nil) and (x + c.pw) or nil
                 if imgui.Button(button_id(id, c.id), va(c.pw, lh)) and (e.cmd ~= nil) then run(name, e.cmd, e.ctrl) end
-                if imgui.IsItemClicked(1) then
+                if B.near and imgui.IsItemClicked(1) then
                     -- this box's pill: its Key row too (in its menu; a pill without one opens the Key row alone)
                     keyFor = ((name == nil) and (e.cmd ~= nil) and (inc ~= nil) and (inc.SetKey ~= nil))
                         and { cmd = e.cmd, title = (e.tip ~= nil) and e.tip[1] or e.cmd, id = c.id } or nil
@@ -949,22 +989,23 @@ local function cells(line, cols, name, id)
                 if (x ~= nil) and (y ~= nil) then
                     gcdisplay.Pill(dl, x, y + 1, x + c.pw, y + lh - 1, e.kind, e.col)
                     if (name == nil) and gcdisplay.ChangedSinceLoad(c.id) then -- a small dot: not its load value
-                        dl:AddCircleFilled(va(x + c.pw - 3 * B.s, y + 3 * B.s), 1.8 * B.s, imgui.GetColorU32(COL_HEAD), 8)
+                        dl:AddCircleFilled(va(x + c.pw - 3 * B.s, y + 3 * B.s), 1.8 * B.s, rgba(COL_HEAD), 8)
                     end
                     local mine = (name == nil) and (e.key ~= nil) -- this box's key: the value cut short for it
                     dl:AddText(va(x + c.lead * B.s, y),
-                        imgui.GetColorU32((e.kind == 'def') and COL_PILL_DIM or COL_PILL_TEXT), mine and e.cut or e.text)
+                        rgba((e.kind == 'def') and COL_PILL_DIM or COL_PILL_TEXT), mine and e.cut or e.text)
                     if mine then key_cap(x + c.pw - (KEY_TAIL + CAP_PAD) * B.s - e.kw, y, e.kw, e.key) end
                 end
             end
         end
     end
+    if (B.capN > 0) then key_font(draw_caps) end
 end
 local function rule() -- a thin line between the bar and the dropped boxes, across the window
     local _, y = xy(imgui.GetCursorScreenPos())
     local ww = xy(imgui.GetWindowSize())
     if (B.wx ~= nil) and (y ~= nil) and (ww ~= nil) then
-        B.dl:AddLine(va(B.wx, y - 2), vb(B.wx + ww, y - 2), imgui.GetColorU32(COL_DIV), 1)
+        B.dl:AddLine(va(B.wx, y - 2), vb(B.wx + ww, y - 2), rgba(COL_DIV), 1)
     end
 end
 local function own_row(L)
@@ -992,7 +1033,7 @@ local function own_row(L)
         return
     end
     put('Edit', COL_HEAD, 13)
-    local hov = imgui.IsItemHovered()
+    local hov = B.near and imgui.IsItemHovered()
     if hov then
         imgui.SetTooltip('Click: open the set editor (/meeb edit)\nRight-click: take Edit off the bar (/meeb edit still '
             .. 'works; back: Settings, Bar & HUD, Hidden on the bar)')
@@ -1027,7 +1068,7 @@ local function alt_row(L, drop, i)
     put(tostring(r.Job or ''), COL_KEY, 13)
     if (gear ~= nil) and (x0 ~= nil) and (y0 ~= nil) then -- its name and job hovered: that box's gear (/meeb grid)
         local x1, y1 = xy(imgui.GetItemRectMax())
-        if (x1 ~= nil) and (y1 ~= nil) and imgui.IsWindowHovered() and imgui.IsMouseHoveringRect(va(x0, y0), vb(x1, y1))
+        if (x1 ~= nil) and (y1 ~= nil) and B.near and imgui.IsWindowHovered() and imgui.IsMouseHoveringRect(va(x0, y0), vb(x1, y1))
             then gear.AltTip(r.Name, r.Job) end
     end
     leadW[r.Name] = lead_end()
@@ -1721,9 +1762,76 @@ local function mode_menu(drop)
     return shown
 end
 
+function B.open(id) -- a shut menu costs this one question, not its styles
+    local ok, shown = pcall(imgui.IsPopupOpen, id)
+    return (not ok) or (shown ~= false) -- can't be asked here: the menu's own code finds out
+end
+-- The bar as last drawn, kept: its shapes and texts in order, each with its own arguments. While nothing it shows has
+-- changed and the mouse is elsewhere, a frame draws these again (B.Again) and works nothing out. A full pass still
+-- comes every KEEP_FOR s, so whatever a change slipped past is on screen by then.
+do
+    local KEEP_FOR = 0.5
+    local ops, n, good, size, untilT = {}, 0, false, { 0, 0 }, 0
+    local key, now_ = {}, {} -- what the kept drawing hangs on, and this frame's
+    local list = nil -- the window's own draw list
+    local keeper = {} -- stands in for it on the pass that is kept: draws and notes
+    function keeper:Note(name, a, b, c, d, e, g) -- (six at most)
+        n = n + 1
+        local o = ops[n]
+        if (o == nil) then o = { p1 = { 0, 0 }, p2 = { 0, 0 } }; ops[n] = o end -- (used again by the next pass)
+        o.f, o.n = list[name], (g ~= nil) and 6 or (e ~= nil) and 5 or (d ~= nil) and 4 or (c ~= nil) and 3 or 0
+        if (type(a) == 'table') then o.p1[1], o.p1[2] = a[1], a[2]; a = o.p1 end -- (the points are scratch tables)
+        if (type(b) == 'table') then o.p2[1], o.p2[2] = b[1], b[2]; b = o.p2 end
+        o[1], o[2], o[3], o[4], o[5], o[6] = a, b, c, d, e, g
+    end
+    for _, name in ipairs({ 'AddRect', 'AddRectFilled', 'AddCircle', 'AddCircleFilled', 'AddLine', 'AddText',
+        'PushClipRect', 'PopClipRect' }) do
+        keeper[name] = function(self, ...)
+            self:Note(name, ...)
+            return list[name](list, ...)
+        end
+    end
+    local function same(drop, wx, wy, probe)
+        local src, ver = key_source()
+        local t = now_
+        t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], t[9] = version, wx, wy, B.lh, B.s, probe, Attk, Def, headText
+        t[10], t[11], t[12], t[13] = drop or false, src or false, ver or false, (cfg ~= nil) and cfg.BarKeys or false
+        for i = 1, 13 do if (t[i] ~= key[i]) then return false end end
+        return true
+    end
+    function B.Again(drop, wx, wy, probe, dl) -- true: drawn
+        local as = same(drop, wx, wy, probe)
+        if (not good) or (not as) or (os.clock() >= untilT) then return false end
+        for i = 1, n do
+            local o = ops[i]
+            local f, c = o.f, o.n
+            if (c == 3) then f(dl, o[1], o[2], o[3])
+            elseif (c == 6) then f(dl, o[1], o[2], o[3], o[4], o[5], o[6])
+            elseif (c == 4) then f(dl, o[1], o[2], o[3], o[4])
+            elseif (c == 5) then f(dl, o[1], o[2], o[3], o[4], o[5])
+            else f(dl) end
+        end
+        if (B.capN > 0) then key_font(draw_caps) end
+        imgui.Dummy(size) -- the window stays as wide and tall
+        return true
+    end
+    function B.Keep(dl) -- the pass that follows is noted
+        list, n, good = dl, 0, false
+        keeper.PushClipRect = (dl.PushClipRect ~= nil) and keeper.PushClipRect or nil
+        B.kept, B.right = keeper, nil
+        size[1], size[2] = xy(imgui.GetCursorScreenPos())
+        return keeper
+    end
+    function B.Kept() -- and is whole
+        B.kept = nil
+        if (B.right == nil) or (size[1] == nil) then return end
+        size[1], size[2] = B.right - size[1], B.lh
+        key, now_ = now_, key
+        good, untilT = true, os.clock() + KEEP_FOR
+    end
+    function B.Forget() B.kept, good = nil, false end
+end
 local function bar_body(drop, open, up) -- drop: the other boxes (their columns hold even while shut)
-    -- Pills, lines and outlines are drawn shapes on the window's draw list.
-    B.dl, B.lh, B.wx = imgui.GetWindowDrawList(), imgui.GetTextLineHeight(), xy(imgui.GetWindowPos())
     B.first, B.gapNext, B.extra = true, nil, 0
     local s = B.s
     local lay = layout(drop)
@@ -1739,6 +1847,7 @@ local function bar_body(drop, open, up) -- drop: the other boxes (their columns 
     end
     B.endX = x -- the open drop's right end (window x): the auto spot leaves room for it, shut or open
     local n = open and #(drop or {}) or 0
+    if (n == 0) and B.calm then B.dl = B.Keep(B.list) end
     if up then -- the drop rises above the bar: the other boxes first, this box's line last (at the bottom)
         for i = 1, n do alt_row(lay, drop, i) end
         if (n > 0) then rule() end
@@ -1748,10 +1857,51 @@ local function bar_body(drop, open, up) -- drop: the other boxes (their columns 
         if (n > 0) then rule() end
         for i = 1, n do alt_row(lay, drop, i) end
     end
-    B.menu = weapon_menu(drop)
-    B.menu = mode_menu(drop) or B.menu -- shown: the drop stays open (render_bar)
-    B.menu = key_menu() or B.menu
+    if (B.kept ~= nil) then B.Kept() end
+    B.menu = false
+    if B.open('##gcbar_wpn') then B.menu = weapon_menu(drop) end
+    if B.open('##gcbar_mode') then B.menu = mode_menu(drop) or B.menu end -- shown: the drop stays open (render_bar)
+    if B.open('##gcbar_key') then B.menu = key_menu() or B.menu end
     track_drag((up and (barH ~= nil)) and ((select(2, xy(imgui.GetWindowSize())) or barH) - barH) or 0)
+end
+local BAR_GAP, PILL_PAD, COL_NONE, COL_PILL_HOVER = { 5, 3 }, { 1, 0 }, { 0, 0, 0, 0 }, { 1, 1, 1, 0.12 }
+local menuBg = { COL_BAR_BG[1], COL_BAR_BG[2], COL_BAR_BG[3], 0.94 } -- menus and hover text: the bar's, nearly opaque
+local function bar_window(drop, open, up, held)
+    -- Pills, lines and outlines are drawn shapes on the window's draw list.
+    local wx, wy = xy(imgui.GetWindowPos())
+    local ww, wh = xy(imgui.GetWindowSize())
+    B.list, B.lh, B.wx, B.ww, B.wh = imgui.GetWindowDrawList(), imgui.GetTextLineHeight(), wx, ww, wh
+    B.dl, B.kept = B.list, nil
+    local probe = colours_check()
+    -- the mouse is on the bar's window: only then are its parts asked whether they are hovered or clicked
+    B.near = (wx == nil) or (wy == nil) or (ww == nil) or (wh == nil)
+        or imgui.IsMouseHoveringRect(va(wx, wy), vb(wx + ww, wy + wh), false)
+    -- nothing under the mouse, held, open or let go: the bar as last drawn will do
+    B.calm = not (B.near or held or open or heldSeen or B.menu or (B.editAt ~= nil))
+    if B.calm and B.Again(drop, wx, wy, probe, B.list) then return end
+    B.Forget()
+    -- pills are borderless buttons under their drawn outline: hovered, a soft fill as round as the pill
+    local styleVars = 2
+    imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, BAR_GAP) -- 3px between dropped lines
+    imgui.PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1)
+    if (ImGuiStyleVar_FramePadding ~= nil) then
+        imgui.PushStyleVar(ImGuiStyleVar_FramePadding, PILL_PAD); styleVars = styleVars + 1
+    end
+    if (ImGuiStyleVar_FrameBorderSize ~= nil) then
+        imgui.PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0); styleVars = styleVars + 1
+    end
+    if (ImGuiStyleVar_FrameRounding ~= nil) then
+        imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 7); styleVars = styleVars + 1
+    end
+    imgui.PushStyleColor(ImGuiCol_PopupBg, menuBg) -- the menus and hover text opened from the bar
+    imgui.PushStyleColor(ImGuiCol_Button, COL_NONE)
+    imgui.PushStyleColor(ImGuiCol_ButtonHovered, COL_PILL_HOVER)
+    imgui.PushStyleColor(ImGuiCol_ButtonActive, COL_PILL_HOVER)
+    local ok, why = pcall(bar_body, drop, open, up)
+    if not ok then B.Forget() end
+    imgui.PopStyleColor(4)
+    imgui.PopStyleVar(styleVars)
+    if not ok then error(why, 0) end
 end
 
 -- Hovered with /meeb hud on: the other boxes drop in; in the screen's bottom half they rise above the bar instead.
@@ -1767,10 +1917,8 @@ local function screen_w()
     return ok and tonumber(w) or nil
 end
 -- Made once, not every frame: imgui reads these when they are pushed and keeps none of them.
-local BAR_PAD, BAR_GAP, PILL_PAD, PIVOT_BOTTOM = { 10, 1 }, { 5, 3 }, { 1, 0 }, { 0, 1 }
-local COL_NONE, COL_PILL_HOVER = { 0, 0, 0, 0 }, { 1, 1, 1, 0.12 }
+local BAR_PAD, PIVOT_BOTTOM = { 10, 1 }, { 0, 1 }
 local barBg, barPos, barFlags = { COL_BAR_BG[1], COL_BAR_BG[2], COL_BAR_BG[3], 0.70 }, { 0, 0 }, nil
-local menuBg = { COL_BAR_BG[1], COL_BAR_BG[2], COL_BAR_BG[3], 0.94 } -- menus and hover text: the bar's, nearly opaque
 -- Hidden with the game's interface (its hide-UI key), in cutscenes and while zoning, as Thorny's tHotBar and
 -- luashitaview do (same FFXiMain signatures); also when Ashita's own GUI is hidden.
 local pInterfaceHidden, pEventSystem = 0, 0
@@ -1844,27 +1992,10 @@ local function render_bar()
             ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoScrollbar, ImGuiWindowFlags_NoResize)
     end
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, BAR_PAD) -- 1px above and below the text: room for the job outline
-    imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, BAR_GAP) -- 3px between dropped lines
     imgui.PushStyleVar(ImGuiStyleVar_WindowRounding, 12) -- a capsule
     imgui.PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1)
-    imgui.PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1)
-    -- pills are borderless buttons under their drawn outline: hovered, a soft fill as round as the pill
-    local styleVars = 5
-    if (ImGuiStyleVar_FramePadding ~= nil) then
-        imgui.PushStyleVar(ImGuiStyleVar_FramePadding, PILL_PAD); styleVars = styleVars + 1
-    end
-    if (ImGuiStyleVar_FrameBorderSize ~= nil) then
-        imgui.PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0); styleVars = styleVars + 1
-    end
-    if (ImGuiStyleVar_FrameRounding ~= nil) then
-        imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 7); styleVars = styleVars + 1
-    end
     imgui.PushStyleColor(ImGuiCol_WindowBg, barBg)
-    imgui.PushStyleColor(ImGuiCol_PopupBg, menuBg) -- the menus and hover text opened from the bar
     imgui.PushStyleColor(ImGuiCol_Border, COL_EDGE)
-    imgui.PushStyleColor(ImGuiCol_Button, COL_NONE)
-    imgui.PushStyleColor(ImGuiCol_ButtonHovered, COL_PILL_HOVER)
-    imgui.PushStyleColor(ImGuiCol_ButtonActive, COL_PILL_HOVER)
     local ok, why, pushed = true, nil, false
     if imgui.Begin('GC##gcdisplay_bar', true, barFlags) then
         B.s = tonumber(cfg.DisplayBarScale) or 1
@@ -1874,21 +2005,20 @@ local function render_bar()
             if (not pushed) and (imgui.SetWindowFontScale == nil) then B.s = 1 end
         end
         -- an error here must not skip End/PopStyleVar, or ImGui asserts every frame after (as in gchud)
-        ok, why = pcall(bar_body, drop, open, up)
+        ok, why = pcall(bar_window, drop, open, up, held)
         -- a menu open: the drop stays
         if ((imgui.IsWindowHovered ~= nil) and imgui.IsWindowHovered()) or B.menu then hoverUntil = now + 0.6 end
         closedFrames = open and 0 or (closedFrames + 1)
-        local w = xy(imgui.GetWindowSize())
+        local w, h = B.ww, B.wh
         if (w ~= nil) and (w > 0) then barW = math.floor(w + 0.5) end
         if (closedFrames >= 3) then -- the bar's own height, once the window has fit it
-            local _, h = xy(imgui.GetWindowSize())
             if (h ~= nil) and (h > 0) then barH = h end
         end
         if pushed then imgui.PopFont() end
     end
     imgui.End()
-    imgui.PopStyleColor(6)
-    imgui.PopStyleVar(styleVars)
+    imgui.PopStyleColor(2)
+    imgui.PopStyleVar(3)
     if (ok ~= true) then error(why, 0) end
 end
 

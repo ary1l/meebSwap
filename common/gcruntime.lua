@@ -27,6 +27,7 @@ do
             Messages = false,
             AutoGear = true, -- master switch for the four auto sets below, /autogear to change any of them in game
             FastSwaps = true, -- remember which bag slot each piece is in (gcfind.lua); false: every bag searched each swap
+            LightChecks = false, -- true: a check of your gear between actions is left out while nothing changed (gclight.lua)
             HPOrder = true, -- pieces that add max HP go on first (gcfind.lua); a Priority in the job file wins
             WScheck = true, --set to false if you dont want to use the WS distance safety check
             -- the least reach (yalms, center to center) for a WS while WScheck is on; a big mob gets more:
@@ -480,6 +481,7 @@ do
         end
 
         function gcinclude.HandleCommands(args)
+            if (gcinclude.Light ~= nil) then gcinclude.Light.Changed() end
             if type(args[1]) == 'string' then
                 args[1] = string.lower(args[1])
             end -- //gs c MeleeSet works too
@@ -2152,56 +2154,48 @@ function runtime.NewAuto()
     end
 
     -- Reads the bit-packed 0x0028 action packet once, layout per atom0s' XiPackets notes.
-    -- Bits are LSB-first; one parse feeds the roll, combat and burst readers.
-    local band, rshift = bit.band, bit.rshift
+    -- Bits are LSB-first; one parse feeds the roll, combat and burst readers. Only the fields those use are read, each
+    -- from its own place (a crowd sends hundreds of these a minute).
+    local band, rshift, byte, floor = bit.band, bit.rshift, string.byte, math.floor
     local POW2 = {}
     for i = 0, 32 do POW2[i] = 2 ^ i end
-    local pdata, ppos, pbit = nil, 0, 0
-    local function rd(n)
-        local value, got = 0, 0
-        while (got < n) do
-            local byte = string.byte(pdata, ppos) or 0
-            local take = 8 - pbit
-            if (take > (n - got)) then take = n - got end
-            value = value + band(rshift(byte, pbit), POW2[take] - 1) * POW2[got]
-            got = got + take
-            pbit = pbit + take
-            if (pbit >= 8) then pbit = 0; ppos = ppos + 1 end
-        end
-        return value
+    local function field(data, p, n) -- n bits (32 at most) from bit p; past the end reads as 0
+        local at, off = rshift(p, 3) + 1, band(p, 7)
+        local b1, b2, b3, b4, b5 = byte(data, at, at + 4)
+        local v = (b1 or 0) + (b2 or 0) * 256 + (b3 or 0) * 65536 + (b4 or 0) * 16777216 + (b5 or 0) * 4294967296
+        return floor(v / POW2[off]) % POW2[n]
     end
 
     local A = { tgt = {}, nres = {}, first = {}, rmiss = {}, rval = {}, rmsg = {}, rkind = {} }
     local function parse_action(data)
-        -- Lua index 6 = byte 0x05: skip the 4-byte header and the size byte (XiPackets 0x0028 Reversing.md;
+        local party = AshitaCore:GetMemoryManager():GetParty()
+        local me = party and party:GetMemberServerId(0) -- my server id, read once for every handler
+        A.me, A.onMe = me, false
+        -- Bit 40 = byte 0x05: past the 4-byte header and the size byte (XiPackets 0x0028 Reversing.md;
         -- LAC reads the actor at e.data 0x05 + 1).
-        pdata, ppos, pbit = data, 6, 0
-        A.actor = rd(32)
-        A.ntgt = rd(6)
-        rd(4)
-        A.cat = rd(4)
-        A.param = rd(32)
-        rd(32)
-        local k = 0
+        A.actor = field(data, 40, 32)
+        A.ntgt = field(data, 72, 6)
+        A.cat = field(data, 82, 4) -- after res_sum (4)
+        A.param = field(data, 86, 32)
+        local p, k = 150, 0 -- after info (32)
         for t = 1, A.ntgt do
-            A.tgt[t] = rd(32)
-            local results = rd(4)
-            A.nres[t] = results
-            A.first[t] = k + 1
+            local id = field(data, p, 32)
+            local results = field(data, p + 32, 4)
+            A.tgt[t], A.nres[t], A.first[t] = id, results, k + 1
+            if (id == me) then A.onMe = true end
+            p = p + 36
             for _ = 1, results do
                 k = k + 1
-                A.rmiss[k] = rd(3) -- XiPackets: 0 hit, 1 miss, 2 guard, 3 parry, 4 block
-                rd(2); rd(12); rd(5); rd(5)
-                A.rval[k] = rd(17)
-                A.rmsg[k] = rd(10)
-                rd(31)
-                if (rd(1) == 1) then A.rkind[k] = rd(6); rd(4); rd(17); rd(10) else A.rkind[k] = false end
-                if (rd(1) == 1) then rd(6); rd(4); rd(14); rd(10) end
+                A.rmiss[k] = field(data, p, 3) -- XiPackets: 0 hit, 1 miss, 2 guard, 3 parry, 4 block
+                -- kind (2), sub_kind (12), info (5), scale (5)
+                A.rval[k] = field(data, p + 27, 17)
+                A.rmsg[k] = field(data, p + 44, 10)
+                p = p + 85 -- and bit (31)
+                if (field(data, p, 1) == 1) then A.rkind[k] = field(data, p + 1, 6); p = p + 38 -- proc
+                else A.rkind[k] = false; p = p + 1 end
+                p = p + ((field(data, p, 1) == 1) and 35 or 1) -- react
             end
         end
-        pdata = nil
-        local party = AshitaCore:GetMemoryManager():GetParty()
-        A.me = party and party:GetMemberServerId(0) -- my server id, read once for every handler
         return A
     end
 
@@ -2720,12 +2714,24 @@ function runtime.NewAuto()
         [0x0020] = 0x0E }
     function gcauto.Start()
         ashita.events.register('packet_in', 'gcauto_packet', function (e)
+            local light = (inc ~= nil) and inc.Light or nil -- (gclight.lua)
+            if (light ~= nil) and not light.QUIET[e.id] then light.Changed() end
             if (e.id == 0x0028) then
                 local ok, P = pcall(parse_action, e.data)
-                if ok then
-                    pcall(roll_packet, P); pcall(combat_packet, P); pcall(cast_packet, P); pcall(mb_packet,
-                        P); pcall(item_packet, P); pcall(incoming_cast, P); pcall(incoming_end,
-                        P); pcall(predict_packet, P); pcall(swing_packet, P)
+                if ok then -- each reader only for the packets it reads (they check again themselves)
+                    local cat, mine = P.cat, (P.me ~= nil) and (P.actor == P.me)
+                    if (light ~= nil) and (mine or P.onMe) then light.Changed() end
+                    if mine or (cat == 6) then pcall(roll_packet, P) end
+                    if mine or (cat == 1) or (cat == 2) or (cat == 11) then pcall(combat_packet, P) end
+                    if mine then pcall(cast_packet, P) end
+                    pcall(mb_packet, P)
+                    if mine then pcall(item_packet, P)
+                    else
+                        if (band(P.param, 0xFFFF) == 24931) then pcall(incoming_cast, P) end -- 'ca': a spell starts
+                        if (cat == 4) or (cat == 8) then pcall(incoming_end, P) end
+                    end
+                    if P.onMe then pcall(predict_packet, P) end
+                    if mine then pcall(swing_packet, P) end
                 end
             end
             if (e.id == 0x0029) then pcall(refused_packet, e.data, e) end

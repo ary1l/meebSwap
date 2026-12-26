@@ -5,6 +5,8 @@ local settings = {
     Messages = { 'A chat line on every mode change and /gc toggle (DT, TH, Kite...); some always show.' },
     AutoGear = { 'Master switch for the auto sets: Idle_Regen, Idle_Refresh, Dt, Pet_Dt (by the HP/MP % below). /autogear changes them in game.' },
     FastSwaps = { 'Remembers which bag slot each piece is in, so a swap no longer looks through every bag. A piece that moved is looked for again in that same swap. Off: every bag, every swap, as before.' },
+    LightChecks = { 'Between actions your gear is worked out again about every 0.4 seconds. On: while nothing changed (HP, MP, TP, buffs, status, movement, target, pet, modes, worn gear) those checks are left out, down to one a second. '
+        .. 'A gear change that only time brings (combat running out) can then come up to a second later. Rules that go by the time, the weather or your target, and job files with code that reads the game itself, keep every check. Casts, weapon skills, abilities and shots are not touched. Off: every check, as before.' },
     HPOrder = { "In a swap, the pieces that add the most max HP go on first, so your max HP doesn't dip on the way and cost you HP. HP comes from the game's item text and your copy's augments. "
         .. 'A Priority you wrote on a piece wins (1 or more goes ahead, below 0 goes last). Main, Sub, Range and Ammo keep their order. Off: slot order, as before.' },
     WScheck = { "Cancels a weapon skill when the target is out of its reach, so the TP isn't wasted.\n"
@@ -190,7 +192,7 @@ local jobOnly = {
 
 -- Plain names the Settings panel shows (the real key on hover), and the category each setting sits in.
 local names = {
-    Messages = 'Chat line on mode changes', AutoGear = 'Auto idle sets', FastSwaps = 'Faster swaps', HPOrder = 'High-HP pieces first', WScheck = 'WS range check',
+    Messages = 'Chat line on mode changes', AutoGear = 'Auto idle sets', FastSwaps = 'Faster swaps', LightChecks = 'Fewer checks between actions', HPOrder = 'High-HP pieces first', WScheck = 'WS range check',
     WSdistance = 'WS range (yalms)', AutoTrueShot = 'Auto True Shot set', TrueShotWeapons = 'True Shot weapon kinds', RegenGearHPP = 'Regen gear below HP %', RefreshGearMPP = 'Refresh gear below MP %',
     DTGearHPP = 'DT gear below HP %', PetDTGearHPP = 'Pet DT gear below pet HP %', MoonshadeTP = 'Moonshade below TP',
     MoonshadeSlot = 'Moonshade ear', MoonshadeSkip = 'Weapon skills without Moonshade', DisplayBar = 'Bar on load', BarKeys = "Keys in the bar's pills",
@@ -222,7 +224,7 @@ local names = {
 }
 local categories = {
     { 'Common', { 'DTGearHPP', 'RefreshGearMPP', 'RegenGearHPP', 'WeaponTPGuard', 'MoonshadeTP', 'Messages', 'LockstyleSet',
-        'Macros', 'DisplayBar', 'AutoGear', 'FastSwaps', 'HPOrder' } },
+        'Macros', 'DisplayBar', 'AutoGear', 'FastSwaps', 'HPOrder', 'LightChecks' } },
     { 'Idle & defense', { 'AutoGear', 'RegenGearHPP', 'RefreshGearMPP', 'DTGearHPP', 'PetDTGearHPP', 'IdleWeapons',
         'CombatWindow', 'XIRollSet', 'SleepCancelStoneskin', 'HoxneAutoUse' } }, -- HoxneItem (always Hoxne Ampulla), HoxneLockSlots: advanced
     { 'Weapons', { 'WeaponTPGuard', 'AftermathHold', 'HoldExempt', 'SmartSwap', 'SmartSwapTP', 'KeepWeaponsFor' } },

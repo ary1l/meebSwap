@@ -36,11 +36,8 @@ local function clean(text)
     return (string.gsub(d, '[\128-\255]', '?'))
 end
 
-local nextCheck, lastKey = 0, nil
-function M.Tick(dir, name)
-    local now = os.clock()
-    if now < nextCheck then return end
-    nextCheck = now + 0.5
+local lastKey = nil
+function M.Tick(dir, name) -- gchud calls it twice a second
     local f = io.open(dir .. name .. '.want', 'r')
     if f == nil then return end
     local at = tonumber(f:read('*l') or '') or 0

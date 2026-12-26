@@ -295,7 +295,10 @@ end
 
 local running = false
 local worn = nil -- gcwornstats (loaded on first use): the worn gear's totals while MeebUI's Equipment window asks
-local function worn_tick()
+local nextWorn = 0 -- it looks twice a second, so the name and folder are made only then
+local function worn_tick(now)
+    if (now < nextWorn) then return end
+    nextWorn = now + 0.5
     if worn == nil then
         local ok, m = pcall(gFunc.LoadFile, 'common\\gcwornstats.lua')
         worn = (ok and (type(m) == 'table')) and m or false
@@ -305,8 +308,8 @@ local function worn_tick()
 end
 local function present()
     if (not running) or (inc == nil) or (disp == nil) then return end
-    pcall(worn_tick)
     local now = os.clock()
+    pcall(worn_tick, now)
     if (now >= nextWrite) then
         nextWrite = now + 0.25
         pcall(write_state)

@@ -1067,6 +1067,7 @@ end
 -- Put on at once only when you are not mid-action, so your own precast/midcast gear is never replaced.
 -- from = the caster's server id when known (packet); nil from a Multisend notice.
 function gcinclude.StartReceived(spellName, from)
+    if (gcinclude.Light ~= nil) then gcinclude.Light.Changed() end
     local setName = gcinclude.ReceivedSetFor(spellName)
     if (setName == nil) then return end
     local set = gcinclude.FindSet(setName)
@@ -1085,6 +1086,7 @@ end
 -- The caster's spell finished or was interrupted. With no known caster (Multisend notice), only a
 -- spell landing on me ends it. LAC runs HandleDefault on its next packet, which puts normal gear back.
 function gcinclude.EndReceived(from, hitMe)
+    if (gcinclude.Light ~= nil) then gcinclude.Light.Changed() end
     if (gcinclude.ReceivedSet == nil) then return end
     if (gcinclude.ReceivedFrom ~= nil) then
         if (from ~= gcinclude.ReceivedFrom) then return end
@@ -3413,7 +3415,14 @@ function gcinclude.WrapBuffer()
             local ok, settled, got = pcall(find.Settle, shadow)
             if ok and settled and order and (next(got) ~= nil) then pcall(find.Order, shadow, got) end
             if ok and settled and fast then
-                if (settled == 'on') then return end
+                if (settled == 'on') then gcinclude.AllOn = true return end -- (gclight.lua)
+                if (next(got) == nil) then -- the rest is gear you don't carry, or a slot to take off
+                    local all = true
+                    for slot, t in pairs(shadow) do
+                        if (t.Index == 0) and (gEquip.GetCurrentEquip(slot).Item ~= nil) then all = false end
+                    end
+                    gcinclude.AllOn = all
+                end
                 -- every piece has its place: no search. Slot 17 is a piece never found, or LuAshitacast would take a
                 -- set whose pieces all have a place for one that is on already
                 for slot, g in pairs(got) do shadow[slot].Index, shadow[slot].Container = g[1], g[2] end
@@ -4818,6 +4827,7 @@ function gcinclude.Unload()
         end
     end
     gcinclude.UnwrapNames()
+    if (gcinclude.Light ~= nil) then gcinclude.Light.Uninstall() end
     gcdisplay.Unload()
     if (gcinclude.Editor ~= nil) then -- unsaved editor edits are kept on disk first (gcedit.Unload)
         if gcinclude.Editor.Unload ~= nil then gcinclude.Editor.Unload() else gcinclude.Editor.Close() end
@@ -5103,6 +5113,8 @@ function gcinclude.InitStep(tries)
     gcinclude.ApplyLockstyle()
     gcinclude.ApplyMacros()
     gcauto.Start()
+    gcinclude.Light = gFunc.LoadFile('common\\gclight.lua') or nil -- settings.LightChecks
+    if (gcinclude.Light ~= nil) then gcinclude.Light.Install(gcinclude, gcdisplay) end
     ashita.events.register('d3d_present', 'gcinclude_tick', gcinclude.Guard('Tick', gcinclude.Tick))
     gcinclude.FillPacker() -- what Get gear gets on top of the sets
     -- a job change (not a reload: the same job): Get gear, and for 'swap' Pack first, then Get gear (one run, gcmoogle),

@@ -123,6 +123,27 @@ function M.Carried(name)
     return first, count
 end
 
+-- LuAshitacast's own check (gEquip.CheckItemMatch), its answer kept per item id and name: for a set piece that names no
+-- augment or bag it hangs on those, your job and your level alone (equip.lua CheckResource).
+local known_, knownFor = {}, nil
+local function jobs()
+    local p = AshitaCore:GetMemoryManager():GetPlayer()
+    local key = p:GetMainJob() * 256 + p:GetMainJobLevel()
+        + (p:GetJobLevel(p:GetMainJob()) + (gSettings.AllowSyncEquip and 256 or 0)) * 65536
+    if key ~= knownFor then known_, knownFor = {}, key end
+end
+local function matches(bag, it, t)
+    if (t.Augment ~= nil) or (t.Bag ~= nil) or (t.AugPath ~= nil) or (t.AugRank ~= nil) or (t.AugTrial ~= nil)
+        or (t.Name == nil) or (it.Id == 0) then
+        return gEquip.CheckItemMatch(bag, it, t)
+    end
+    local by = known_[it.Id]
+    if by == nil then by = {} known_[it.Id] = by end
+    local r = by[t.Name]
+    if r == nil then r = gEquip.CheckItemMatch(bag, it, t) by[t.Name] = r end
+    return r
+end
+
 -- set: [slot] = LuAshitacast's item table.
 -- 'on': it is all worn, nothing to send. true, places: { bag index, bag } for each slot's piece that is there to wear
 -- and not worn yet. false: something isn't where it was, look again (never when final).
@@ -134,7 +155,7 @@ local function try(set, known, final)
         local held = (gState.Encumbrance[s] == true) or (gState.Disabled[s] == true)
         if (t ~= nil) and (t.Index ~= nil) then other = true end -- 'remove', 'displaced'
         if cur.Item ~= nil then
-            local match = (t ~= nil) and gEquip.CheckItemMatch(cur.Container, cur.Item, t)
+            local match = (t ~= nil) and matches(cur.Container, cur.Item, t)
             local at = (t ~= nil) and (match or held) and worn or off
             at[cur.Container * 256 + cur.Item.Index] = true
             if match then t = nil end
@@ -151,7 +172,7 @@ local function try(set, known, final)
                 local it = I:GetContainerItem(c[1], c[2])
                 if (it == nil) or (it.Count == 0) or (it.Id ~= c[3]) then moved = true
                 elseif (it.Flags ~= 19) and (bit.band(res(it.Id).Slots, 2 ^ (s - 1)) ~= 0)
-                    and gEquip.CheckItemMatch(c[1], it, t) then
+                    and matches(c[1], it, t) then
                     got[s], used[key] = { it.Index, c[1] }, true
                     -- it's on in another slot and the bags changed since: is there a second copy now?
                     moved = moved or (off[key] and dirty)
@@ -165,6 +186,7 @@ local function try(set, known, final)
 end
 function M.Settle(set)
     gEquip.UpdateJobLevel()
+    jobs()
     refresh()
     -- a piece in no bag (a set names gear you don't carry): a full look, only when the list can't be trusted for it
     local r, got = try(set, sure(), false)

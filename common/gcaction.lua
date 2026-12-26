@@ -161,6 +161,7 @@ local function plain_path(p)
     return r
 end
 
+local missOf, missAt = nil, {} -- the job file's miss lines found so far, by handler and name
 -- A set name gcinclude.FindSet looked for and did not find, during the handler being recorded.
 function gcaction.RecMiss(name)
     if not live() then return end
@@ -169,9 +170,16 @@ function gcaction.RecMiss(name)
     if (rec.misses[l] == nil) and (#rec.misses < 40) then
         rec.misses[l] = true
         rec.misses[#rec.misses + 1] = name
-        -- the job file line that looked for it (/meeb edit shows it): the first call on the stack from that file
+        -- the job file line that looked for it (/meeb edit shows it): the first call on the stack from that file. Worked
+        -- out once per handler and name: idle and engaged look for the same ones over and over.
         local path = (gProfile ~= nil) and gProfile.FilePath or nil
-        if (type(path) == 'string') and (debug ~= nil) and (debug.getinfo ~= nil) then
+        if (missOf ~= gProfile) then missOf, missAt = gProfile, {} end
+        local where = tostring(gState.CurrentCall) .. l
+        local kept = missAt[where]
+        if (kept ~= nil) then
+            if kept then rec.missLine = rec.missLine or {}; rec.missLine[l] = kept end
+        elseif (type(path) == 'string') and (debug ~= nil) and (debug.getinfo ~= nil) then
+            missAt[where] = false
             path = plain_path(path)
             for lv = 2, 12 do
                 local info = debug.getinfo(lv, 'Sl')
@@ -179,6 +187,7 @@ function gcaction.RecMiss(name)
                 if (plain_path(tostring(info.source)) == path) then
                     rec.missLine = rec.missLine or {}
                     rec.missLine[l] = info.currentline
+                    missAt[where] = info.currentline
                     break
                 end
             end
