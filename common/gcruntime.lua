@@ -27,7 +27,7 @@ do
             Messages = false,
             AutoGear = true, -- master switch for the four auto sets below, /autogear to change any of them in game
             FastSwaps = true, -- remember which bag slot each piece is in (gcfind.lua); false: every bag searched each swap
-            LightChecks = false, -- true: a check of your gear between actions is left out while nothing changed (gclight.lua)
+            LightChecks = true, -- a check of your gear between actions is left out while nothing changed (gclight.lua); on: dev 12-26
             HPOrder = true, -- pieces that add max HP go on first (gcfind.lua); a Priority in the job file wins
             WScheck = true, --set to false if you dont want to use the WS distance safety check
             -- the least reach (yalms, center to center) for a WS while WScheck is on; a big mob gets more:

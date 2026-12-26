@@ -1,4 +1,4 @@
--- settings.LightChecks (off by default): between actions LuAshitacast works out your gear about every 0.4 seconds. With
+-- settings.LightChecks (on by default since 12-26): between actions LuAshitacast works out your gear about every 0.4 seconds. With
 -- this on, a check is left out while nothing it goes by has changed since the last one: the last one ended with
 -- everything already on, no packet came that could change it (gcauto tells: M.Changed), and HP, MP, TP, status,
 -- movement, target, pet, job, modes and locks (print_now) are as they were. A full check still runs every EVERY
