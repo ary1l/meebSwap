@@ -84,7 +84,7 @@
 | `/meeb grid copy` | Copy the grid's spot, scale, opacity, background and lock to every character |
 | `/meeb app [on\|off\|drop]` | Companion app link ([Companion](../companion/README.md)) |
 | `/meeb config [init]` | Settings file paths; `init` makes `char.lua` ([Settings](settings.md)) |
-| `/meeb perf` | Timings in chat every 10 seconds, finding and sending gear included; `/meeb perf off` stops |
+| `/meeb perf` | Timings in chat every 10 seconds, finding and sending gear included, with the version, whether the app is open and why each gear check ran; `/meeb perf off` stops |
 | `/meeb messages` | Chat lines |
 | `/meeb help [chat]` | Help window with every command and a search box; again closes it. `chat`: the list in chat |
 | `/meeb bug` | Report a bug: say what happened, **Send report to dev**. Sends versions, zone and job, job file name, errors since load (**What gets sent** shows it). No GitHub account or email |

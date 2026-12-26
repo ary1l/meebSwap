@@ -68,7 +68,8 @@ local state = {
     txq = {}, txHead = 1, txOff = 0, txBytes = 0,
     sent = {}, -- part -> what it last sent (its text), so a part goes again only when it changed
     at = {}, -- part -> when it was last checked
-    bagsDirty = true, bagsAt = 0, bagNext = nil, -- bagNext: the next bag of a look spread over frames
+    bagsDirty = true, bagsAt = 0, -- bagsDirty: every bag is due a look
+    bagWant = {}, bagList = nil, bagHead = 1, -- the bags a packet named; the ones a look goes through over frames
     db = nil, -- the resource cache being written: { file, phase, id }
     dbWant = false,
     told = {}, -- the app's requests that failed, told once each
@@ -84,7 +85,7 @@ local function tx_reset() state.txq, state.txHead, state.txOff, state.txBytes = 
 local function close_sock()
     if state.sock ~= nil then pcall(ws2.closesocket, state.sock) end
     state.sock, state.pending, state.connected, state.greeted, state.auth = nil, false, false, false, nil
-    state.rx, state.sent, state.icons, state.iconHead, state.bagNext = '', {}, {}, 1, nil
+    state.rx, state.sent, state.icons, state.iconHead, state.bagList = '', {}, {}, 1, nil
     tx_reset()
     bagPrint = {}
 end
@@ -204,6 +205,15 @@ local function cache_path() return lac_dir() .. 'meebswap\\cache\\resources.txt'
 local DB_V = 3
 local EQUIP_BAGS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 } -- LAC's default gSettings.EquipBags
 
+local function due(name, every)
+    local t = now()
+    if t - (state.at[name] or -1e9) >= every then
+        state.at[name] = t
+        return true
+    end
+    return false
+end
+
 -- a part sent when its text differs from what was sent last
 local function part(name, value, extra)
     local ok, text = pcall(serial.Value, value)
@@ -251,10 +261,15 @@ end
 -- a bag: its size, whether it is in reach here, and each item with its extra data and decoded augments (the editor's
 -- gData.GetAugment in the app returns these: LuaAshitacast decodes them here)
 local augCache = {} -- Extra -> decoded
+local function bag_size(c) -- its usable slots, and whether it is in reach here
+    return (gcmove ~= nil) and gcmove.Size(c) or (gData.GetContainerMax(c) or 0),
+        (c ~= 3) and (gData.GetContainerAvailable(c) == true)
+end
+local bagSize = {} -- bag -> its size and reach at the last look
 local function bag_part(c)
     local inv = AshitaCore:GetMemoryManager():GetInventory()
-    local max = (gcmove ~= nil) and gcmove.Size(c) or (gData.GetContainerMax(c) or 0) -- usable slots
-    local reach = (c ~= 3) and (gData.GetContainerAvailable(c) == true)
+    local max, reach = bag_size(c)
+    bagSize[c] = max .. tostring(reach)
     local fp = { max, tostring(reach) }
     for i = 1, max do
         local it = inv:GetContainerItem(c, i)
@@ -295,20 +310,32 @@ local function bag_part(c)
     part('bag' .. c, { max = max, reach = reach, items = items }, { bag = c })
 end
 
+local worn = {} -- slot -> where its piece was at the last look
 local function equipment_part()
     local inv = AshitaCore:GetMemoryManager():GetInventory()
-    local out = {}
+    local same = (state.sent.equipment ~= nil)
     for s = 0, 15 do
         local e = inv:GetEquippedItem(s)
-        if (e ~= nil) and ((e.Index or 0) ~= 0) then
-            out[s + 1] = { c = math.floor(bit.band(e.Index, 0xFF00) / 256), i = bit.band(e.Index, 0xFF) }
+        local index = (e ~= nil) and e.Index or 0
+        if (worn[s] ~= index) then worn[s], same = index, false end
+    end
+    if same then return end
+    local out = {}
+    for s = 0, 15 do
+        local index = worn[s]
+        if (index ~= 0) then
+            out[s + 1] = { c = math.floor(bit.band(index, 0xFF00) / 256), i = bit.band(index, 0xFF) }
         end
     end
     part('equipment', out)
 end
 
+local modesOf, modesTheme = nil, nil -- the modes' count of changes and the theme when last looked at
 local function modes_part()
     if gcdisplay == nil then return end
+    if (state.sent.modes ~= nil) and (gcdisplay.Version() == modesOf) and (gcdisplay.Theme == modesTheme)
+        and not due('modesall', 10) then return end
+    modesOf, modesTheme = gcdisplay.Version(), gcdisplay.Theme
     local cycles = {}
     for name, value in pairs(gcdisplay.GetCycles()) do
         local values = gcdisplay.GetCycleValues(name)
@@ -339,20 +366,13 @@ end
 -- of it on connect and once a minute; between, a quick look at what changes in play (QUICK) sends it again sooner.
 local BIG = {} -- fields too big to send (a cache), found once
 local QUICK = { 'settings', 'WeaponModes', 'MeleeModes', 'Rules', 'sets' }
-local quickText = nil
-local function quick_text(text_of) -- the QUICK fields' texts as one (a field too big to send counts as '')
-    local parts = {}
-    for i, k in ipairs(QUICK) do parts[i] = BIG[k] and '' or text_of(k) end
-    return table.concat(parts, '\0')
-end
-local function engine_changed()
-    local t = quick_text(function(k)
-        local ok, text = pcall(serial.Value, (inc or {})[k])
-        return ok and text or ''
-    end)
-    if t == quickText then return false end
-    quickText = t
-    return true
+local quickText, quickNext = {}, 1 -- a field's text as last sent (a field too big to send counts as ''); the next one
+local function engine_changed() -- one field a call: all of them in ten seconds
+    local k = QUICK[quickNext]
+    quickNext = (quickNext % #QUICK) + 1
+    if BIG[k] then return false end
+    local ok, text = pcall(serial.Value, (inc or {})[k])
+    return (ok and text or '') ~= quickText[k]
 end
 local function engine_part()
     -- each field made into text once: for its size check, the quick look's baseline and the message itself
@@ -368,7 +388,7 @@ local function engine_part()
             end
         end
     end
-    quickText = quick_text(function(k) return texts[k] or 'nil' end) -- (a function or nil field: serial's 'nil')
+    for _, k in ipairs(QUICK) do quickText[k] = texts[k] or 'nil' end -- (a function or nil field: serial's 'nil')
     for k, v in pairs((inc or {}).DefaultSettings or {}) do
         if (type(v) == 'table') and (getmetatable(v) ~= nil) then tKeys[k] = true end
     end
@@ -747,17 +767,13 @@ local function handle(m)
     end
 end
 
-local function on_packet(e) -- the bags changed (XiPackets: 0x01E item count, 0x01F item in a bag, 0x020 item data)
-    if (e.id == 0x01E) or (e.id == 0x01F) or (e.id == 0x020) then state.bagsDirty = true end
-end
-
-local function due(name, every)
-    local t = now()
-    if t - (state.at[name] or -1e9) >= every then
-        state.at[name] = t
-        return true
-    end
-    return false
+-- A bag changed, and where the packet says which (XiPackets: 0x01E item count, 0x01F item in a bag, 0x020 item data)
+local BAG_AT = { [0x01E] = 0x08, [0x01F] = 0x0A, [0x020] = 0x0E }
+local function on_packet(e)
+    local at = BAG_AT[e.id]
+    if at == nil then return end
+    local bag = (type(e.data) == 'string') and e.data:byte(at + 1) or nil
+    if (bag ~= nil) and (bag <= 16) then state.bagWant[bag] = true else state.bagsDirty = true end
 end
 
 -- == The handshake (gclinkauth): the app shows it holds the link key before anything else crosses ==
@@ -860,20 +876,33 @@ local function pump()
     if not heavy then
         if due('engine', 60) then
             engine_part(); heavy = true
-        elseif due('enginecheck', 10) then
+        elseif due('enginecheck', 2) then
             heavy = true
             if engine_changed() then engine_part() end
         end
     end
-    if due('bagcheck', 5) then state.bagsDirty = true end -- a change no packet told of
-    -- a look at the bags: 6 a frame, not all 17 (up to 80 items each) in one
-    if (not heavy) and (state.bagNext == nil) and state.bagsDirty and (t - state.bagsAt > 0.4) then
-        state.bagsDirty, state.bagsAt, state.bagNext = false, t, 0
+    -- a change no packet told of: a bag's size or reach, and every 20 s what is in them all
+    if due('bagsize', 5) then
+        for c = 0, 16 do
+            local max, reach = bag_size(c)
+            if (bagSize[c] ~= max .. tostring(reach)) then state.bagWant[c] = true end
+        end
     end
-    if (not heavy) and (state.bagNext ~= nil) then
-        local last = math.min(16, state.bagNext + 5)
-        for c = state.bagNext, last do bag_part(c) end
-        state.bagNext = (last < 16) and (last + 1) or nil
+    if due('bagcheck', 20) then state.bagsDirty = true end
+    -- a look at the bags: two a frame, not all 17 (up to 80 items each) in one
+    if (not heavy) and (state.bagList == nil) and (state.bagsDirty or (next(state.bagWant) ~= nil))
+        and (t - state.bagsAt > 0.4) then
+        state.bagList, state.bagHead, state.bagsAt = {}, 1, t
+        for c = 0, 16 do
+            if state.bagsDirty or state.bagWant[c] then state.bagList[#state.bagList + 1] = c end
+        end
+        state.bagsDirty, state.bagWant = false, {}
+    end
+    if (not heavy) and (state.bagList ~= nil) then
+        local l = state.bagList
+        for i = state.bagHead, math.min(#l, state.bagHead + 1) do bag_part(l[i]) end
+        state.bagHead = state.bagHead + 2
+        if (state.bagHead > #l) then state.bagList = nil end
         heavy = true
     end
     if (not heavy) and (state.iconHead <= #state.icons) then icons_step() end

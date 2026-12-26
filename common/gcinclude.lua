@@ -955,12 +955,19 @@ function gcinclude.PerfReport(force)
     for _, o in ipairs(PERF_ORDER) do
         local e = p[o[1]]
         if (e ~= nil) and (e.n > 0) then
-            parts[#parts + 1] = string.format('%s %.1f/s, avg %.3f ms, max %.2f ms', o[2], e.n / secs,
+            local name = o[2]
+            if (o[1] == 'link') and (gclink ~= nil) then name = name .. (gclink.Connected() and ' (app open)' or ' (app closed)') end
+            parts[#parts + 1] = string.format('%s %.1f/s, avg %.3f ms, max %.2f ms', name, e.n / secs,
                 e.total / e.n, e.max)
         end
     end
-    gcinclude.Say('perf (' .. math.floor(secs + 0.5) .. 's): ' .. ((#parts > 0) and table.concat(parts,
-        ' | ') or 'nothing ran'))
+    if (gcdisplay.BarKept ~= nil) then
+        local again, of = gcdisplay.BarKept()
+        if (of > 0) then parts[#parts + 1] = string.format('bar as last drawn %d%%', again * 100 / of) end
+    end
+    if (gcinclude.Light ~= nil) then parts[#parts + 1] = gcinclude.Light.Report() end
+    gcinclude.Say(string.format('perf %s (%ds): %s', gcinclude.Version, math.floor(secs + 0.5),
+        (#parts > 0) and table.concat(parts, ' | ') or 'nothing ran'))
     gcinclude.Perf = { since = now, nextReport = now + 10 }
 end
 function gcinclude.PerfCommand(arg)

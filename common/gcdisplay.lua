@@ -413,6 +413,7 @@ function rgba(c, a)
     return v
 end
 end
+gcdisplay.Pack, gcdisplay.PackCheck = rgba, colours_check -- /meeb grid's too
 local PLAIN_EDGE = { 0.80, 0.80, 0.84 }
 -- kind: 'set' (col: outline, tint, solid dot), 'plain' (col or grey: outline, tint if col, no dot), 'def' (thin dim grey,
 -- ring).
@@ -1762,6 +1763,12 @@ local function mode_menu(drop)
     return shown
 end
 
+B.frames, B.again = 0, 0
+function gcdisplay.BarKept() -- /meeb perf: the frames that drew the bar as last drawn, of how many, since it last asked
+    local a, f = B.again, B.frames
+    B.again, B.frames = 0, 0
+    return a, f
+end
 function B.open(id) -- a shut menu costs this one question, not its styles
     local ok, shown = pcall(imgui.IsPopupOpen, id)
     return (not ok) or (shown ~= false) -- can't be asked here: the menu's own code finds out
@@ -1770,7 +1777,7 @@ end
 -- changed and the mouse is elsewhere, a frame draws these again (B.Again) and works nothing out. A full pass still
 -- comes every KEEP_FOR s, so whatever a change slipped past is on screen by then.
 do
-    local KEEP_FOR = 0.5
+    local KEEP_FOR = 1
     local ops, n, good, size, untilT = {}, 0, false, { 0, 0 }, 0
     local key, now_ = {}, {} -- what the kept drawing hangs on, and this frame's
     local list = nil -- the window's own draw list
@@ -1878,7 +1885,8 @@ local function bar_window(drop, open, up, held)
         or imgui.IsMouseHoveringRect(va(wx, wy), vb(wx + ww, wy + wh), false)
     -- nothing under the mouse, held, open or let go: the bar as last drawn will do
     B.calm = not (B.near or held or open or heldSeen or B.menu or (B.editAt ~= nil))
-    if B.calm and B.Again(drop, wx, wy, probe, B.list) then return end
+    B.frames = B.frames + 1
+    if B.calm and B.Again(drop, wx, wy, probe, B.list) then B.again = B.again + 1 return end
     B.Forget()
     -- pills are borderless buttons under their drawn outline: hovered, a soft fill as round as the pill
     local styleVars = 2
@@ -1940,9 +1948,15 @@ local function ui_hidden()
     if (AshitaCore:GetMemoryManager():GetParty():GetMemberTargetIndex(0) == 0) then return true end -- zoning
     return (AshitaCore:GetGuiManager():GetVisible() == false)
 end
-function gcdisplay.UiHidden() -- for /meeb grid's window: hidden when the bar is
-    local ok, hidden = pcall(ui_hidden)
-    return ok and (hidden == true)
+do
+    local at, was = -1, false -- the bar and the grid ask in the same frame: read once
+    function gcdisplay.UiHidden() -- for /meeb grid's window: hidden when the bar is
+        local now = os.clock()
+        if (now >= at) and ((now - at) < 0.004) then return was end
+        local ok, hidden = pcall(ui_hidden) -- a failed read never costs the bar
+        at, was = now, ok and (hidden == true)
+        return was
+    end
 end
 
 -- /meeb bar scale: Ashita's ImGui (1.92) sizes a font when it is pushed (PushFont(font, size)); an older one has
@@ -1955,8 +1969,7 @@ end
 -- Hovered with /meeb hud on: the other boxes drop in; in the screen's bottom half they rise above the bar instead.
 local function render_bar()
     if (cfg == nil) or (cfg.DisplayBar ~= true) then return end
-    local okHidden, hidden = pcall(ui_hidden) -- a failed read never costs the bar
-    if okHidden and hidden then return end
+    if gcdisplay.UiHidden() then return end
     local now = os.clock()
     local drop = (hud ~= nil) and hud.DropRows() or nil
     local open = (drop ~= nil) and (#drop > 0) and ((now < hoverUntil) or B.menu) -- B.menu: a menu shown last frame

@@ -13,19 +13,37 @@ local KNOWN = { GetPlayer = true, GetBuffCount = true, GetEquipment = true, GetP
     GetAction = true, GetActionTarget = true, GetEquipSlot = true, GetAugment = true, GetAugmentResource = true,
     GetAugmentPath = true, GetAugmentSingle = true, GetContainerAvailable = true, GetContainerMax = true,
     GetAccountFlags = true, GetCurrentCall = true, GetCurrentSet = true }
--- Packets that change nothing a check reads: other players and mobs (your pet and your status are in print_now),
--- chat, emotes, party HP (yours is in print_now). Every other one counts as a change; of the actions (0x0028), yours
--- and what lands on you (gcauto). Ids: XiPackets.
-M.QUIET = { [0x00D] = true, [0x00E] = true, [0x017] = true, [0x028] = true, [0x05A] = true, [0x0DD] = true, [0x0DF] = true }
+-- Packets that change nothing a check reads: other players, mobs, pets (yours and your status are in print_now), chat
+-- and messages, emotes, the party's HP and buffs (your HP is in print_now), the treasure pool, tracking. Every other
+-- one counts as a change; of the actions (0x0028) and battle messages (0x0029), those by or on you (gcauto). Ids:
+-- XiPackets.
+M.QUIET = {}
+for _, id in ipairs({ 0x00D, 0x00E, 0x017, 0x028, 0x029, 0x02D, 0x036, 0x053, 0x05A, 0x067, 0x068, 0x076, 0x0C8, 0x0CC,
+    0x0D2, 0x0D3, 0x0DD, 0x0DF, 0x0F5 }) do M.QUIET[id] = true end
 
 local inc, disp = nil, nil
 local COMBAT_ONLY = {} -- no status: only whether a fight is on (gcinclude.InCombat)
-local changed, other, fullAt = true, false, -100
+local changed, other, fullAt = 'start', false, -100 -- changed, other: false, or what it was
 local was, now_ = {}, {}
 local readOf, reads = nil, false -- the job file looked at, and whether it reads the game itself
-M.Full, M.Left = 0, 0 -- checks run and left out
+-- /meeb perf: checks run and left out since its last line, and why the others ran
+local full, left, why = 0, 0, {}
+local PARTS = { 'HP', 'MP', 'TP', 'HP', 'MP', 'status', 'moving', 'job', 'job', 'job', 'target', 'modes', 'combat', 'locks',
+    'pet', 'pet', 'pet', 'pet', 'you' }
+function M.Report()
+    local text = 'fewer checks: off'
+    if (inc ~= nil) and (inc.settings.LightChecks == true) then
+        local l = {}
+        for k in pairs(why) do l[#l + 1] = k end
+        table.sort(l, function(a, b) return why[a] > why[b] end)
+        for i, k in ipairs(l) do l[i] = (i <= 4) and (k .. ' ' .. why[k]) or nil end
+        text = string.format('fewer checks: left out %d of %d (ran for: %s)', left, full + left, table.concat(l, ', '))
+    end
+    full, left, why = 0, 0, {}
+    return text
+end
 
-function M.Changed() changed = true end
+function M.Changed(what) changed = what or 'command' end
 
 local function print_now(t)
     local mm = AshitaCore:GetMemoryManager()
@@ -70,39 +88,42 @@ local function job_reads() -- the job file reads the game or the clock on its ow
     return reads
 end
 
-local function same()
-    if changed or other or (gState.PetAction ~= nil) or (gState.ForceSet ~= nil) then return false end
-    if (os.clock() - fullAt) >= EVERY or job_reads() then return false end
+local function same() -- true, or false and what makes this check run
+    if changed or other then return false, changed or other end
+    if (gState.PetAction ~= nil) or (gState.ForceSet ~= nil) then return false, 'pet action' end
+    if job_reads() then return false, "the job file's own code" end
+    if (os.clock() - fullAt) >= EVERY then return false, 'one a second' end
     print_now(now_)
-    for i = 1, 19 do if (now_[i] ~= was[i]) then return false end end
+    for i = 1, 19 do if (now_[i] ~= was[i]) then return false, PARTS[i] end end
     return true
 end
 
 -- gState.HandleEquipEvent, LuAshitacast's one way into every handler.
 function M.Install(gcinclude, gcdisplay)
-    inc, disp, changed = gcinclude, gcdisplay, true
+    inc, disp, changed = gcinclude, gcdisplay, 'start'
     if (gState.GcRawEvent ~= nil) then return end
     gState.GcRawEvent = gState.HandleEquipEvent
     M.Raw = {}
     for name, fn in pairs(gData) do
         if (type(fn) == 'function') and (string.sub(name, 1, 3) == 'Get') and not KNOWN[name] then
             M.Raw[name] = fn
-            gData[name] = function(...) other = true return fn(...) end
+            gData[name] = function(...) other = 'reads ' .. name return fn(...) end
         end
     end
     gState.HandleEquipEvent = function(event, style)
         if (inc.settings.LightChecks ~= true) then return gState.GcRawEvent(event, style) end
         if (event ~= 'HandleDefault') then
-            changed = true
+            changed = 'your action'
             return gState.GcRawEvent(event, style)
         end
-        local ok, unchanged = pcall(same)
-        if ok and unchanged then M.Left = M.Left + 1 return end
+        local ok, unchanged, reason = pcall(same)
+        if ok and unchanged then left = left + 1 return end
+        reason = ok and reason or 'error'
+        full, why[reason] = full + 1, (why[reason] or 0) + 1
         if not pcall(print_now, was) then was = {} end -- before: a change during the check counts as one after it
         changed, other, fullAt, inc.AllOn = false, false, os.clock(), false
-        M.Full = M.Full + 1
         gState.GcRawEvent(event, style)
-        if (inc.AllOn ~= true) then changed = true end -- something went out, or it couldn't be told
+        if (inc.AllOn ~= true) and not changed then changed = 'gear still going on' end -- or it couldn't be told
     end
 end
 function M.Uninstall()

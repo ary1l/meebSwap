@@ -65,7 +65,11 @@ local VA, VB, SIZE, CC = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0, 0, 1 }
 local function va(x, y) VA[1], VA[2] = x, y; return VA end
 local function vb(x, y) VB[1], VB[2] = x, y; return VB end
 local function size(w, h) SIZE[1], SIZE[2] = w, h; return SIZE end
-local function u32(c, a) CC[1], CC[2], CC[3], CC[4] = c[1], c[2], c[3], a or c[4] or 1; return imgui.GetColorU32(CC) end
+local function u32(c, a)
+    if (disp ~= nil) and (disp.Pack ~= nil) then return disp.Pack(c, a) end -- kept (gcdisplay)
+    CC[1], CC[2], CC[3], CC[4] = c[1], c[2], c[3], a or c[4] or 1
+    return imgui.GetColorU32(CC)
+end
 
 -- Colours. The window and hover text are the bar's; the four meanings take the preset's shade
 -- (gctheme keys), kept apart as /meeb edit keeps its own.
@@ -381,10 +385,9 @@ local function marks(dl, c, x, y, cell)
         dl:AddText(va(tx, ty - 1), dark, text); dl:AddText(va(tx, ty + 1), dark, text)
         dl:AddText(va(tx, ty), u32(col), text)
     end
-    local ty = y2 - imgui.GetTextLineHeight() + 1
     if (c.item ~= nil) and ((c.stack or 1) > 1) then -- the ammo count, bottom right
         local text = tostring(c.count)
-        outlined(text, x2 - textw(text) - 2, ty, WHITE)
+        outlined(text, x2 - textw(text) - 2, y2 - imgui.GetTextLineHeight() + 1, WHITE)
     end
     if c.missed then outlined('!', x + 3, y + 1, COL.warn) end -- a missed swap, top left
 end
@@ -412,18 +415,28 @@ local function still(x, y)
 end
 -- The 4x4 grid of list (this box's cells, or an alt's) at the cursor; alpha: the icons'; bare: no square behind a
 -- worn slot. Returns the hovered slot's cell and a click on it.
-local function grid_body(list, cell, gap, alpha, bare)
+-- calm: this box's window with the mouse elsewhere (window_body): nothing is hovered, and each slot is as far from the
+-- first as it was.
+local spot = { cell = nil, gap = nil, xs = {}, ys = {} } -- the slots' places from the first, at this size
+local function grid_body(list, cell, gap, alpha, bare, calm)
     budget = ICONS_PER_FRAME
     local dl, hovered, click = imgui.GetWindowDrawList(), nil, nil
+    local known, x1, y1 = calm and (spot.cell == cell) and (spot.gap == gap), nil, nil
     for i, c in ipairs(list) do
         if (((i - 1) % 4) ~= 0) then imgui.SameLine(0, gap) end
-        local x, y = xy(imgui.GetCursorScreenPos())
+        local x, y
+        if known and (i > 1) then x, y = x1 + spot.xs[i], y1 + spot.ys[i] else x, y = xy(imgui.GetCursorScreenPos()) end
+        if (i == 1) then x1, y1, known = x, y, known and (x ~= nil) end
+        if calm and (not known) and (x ~= nil) then
+            spot.xs[i], spot.ys[i] = x - x1, y - y1
+            if (i == #list) then spot.cell, spot.gap = cell, gap end
+        end
         if (x ~= nil) and ((not bare) or (c.id == 0)) then
             dl:AddRectFilled(va(x, y), vb(x + cell, y + cell), u32(bare and SOCKET_BARE or SOCKET), 3)
         end
         local t = icon(c.id)
         if (t ~= nil) then image(t.id, cell, alpha) else imgui.Dummy(size(cell, cell)) end
-        if imgui.IsItemHovered() then
+        if (not calm) and imgui.IsItemHovered() then
             hovered = c
             if imgui.IsItemClicked(1) then -- acted on at release, if not dragged (the camera)
                 rc.c, rc.x, rc.y = c, mouse()
@@ -440,10 +453,10 @@ local function grid_body(list, cell, gap, alpha, bare)
     end
     return hovered, click
 end
-local function grid(list, cell, gap, alpha, bare)
+local function grid(list, cell, gap, alpha, bare, calm)
     colours()
     imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, va(gap, gap))
-    local ok, r, click = pcall(grid_body, list, cell, gap, alpha or 1, bare) -- an error must not skip the Pop
+    local ok, r, click = pcall(grid_body, list, cell, gap, alpha or 1, bare, calm) -- an error must not skip the Pop
     imgui.PopStyleVar()
     if not ok then error(r, 0) end
     return r, click
@@ -589,8 +602,10 @@ local function me_name()
 end
 function gl.rect(x, y, w, h)
     local now = os.clock()
+    if (x == gl.x) and (y == gl.y) and (w == gl.w) and (h == gl.h) and (now < gl.beat) and (gl.sent == true) then return end
+    gl.x, gl.y, gl.w, gl.h, gl.sent = x, y, w, h, false
     local line = string.format('%d\t%d\t%d\t%d', x, y, w, h)
-    if ((line == gl.line) or (now < gl.next)) and (now < gl.beat) then return end
+    if ((line == gl.line) or (now < gl.next)) and (now < gl.beat) then gl.sent = (line == gl.line) return end
     local name = me_name()
     if (name == nil) then return end
     local d = hud_dir()
@@ -599,7 +614,7 @@ function gl.rect(x, y, w, h)
     if (f == nil) then return end
     f:write(line .. '\t' .. tostring(os.time()) .. '\t' .. tostring(gl.moved))
     f:close()
-    gl.line, gl.next, gl.beat = line, now + 0.1, now + 1
+    gl.line, gl.next, gl.beat, gl.sent = line, now + 0.1, now + 1, true
 end
 
 -- Per-character file. fileLine: its text as this character last wrote or read it (a copy from another character
@@ -1002,12 +1017,19 @@ local function draw_menu()
 end
 local function window_body(cell, gap)
     poll()
-    local c, click = grid(cells, cell, gap, cfg.alpha, not cfg.bg)
+    if (disp ~= nil) and (disp.PackCheck ~= nil) then disp.PackCheck() end
+    local wx, wy = xy(imgui.GetWindowPos())
+    local ww, wh = xy(imgui.GetWindowSize())
+    -- the mouse on the window, or a press begun there: every slot is asked, as is the first frames' (no size yet)
+    local near = (wx == nil) or (wy == nil) or (ww == nil) or (wh == nil) or (rc.c ~= nil) or (bg.x ~= nil)
+        or imgui.IsMouseHoveringRect(va(wx, wy), vb(wx + ww, wy + wh), false)
+    local c, click = grid(cells, cell, gap, cfg.alpha, not cfg.bg, not near)
     if (c ~= nil) then tooltip(details, c) end
     if (c ~= nil) and (click ~= nil) and (inc ~= nil) then act(c, click) end
     bg_click(c)
     draw_pick()
-    draw_menu()
+    local okO, open = pcall(imgui.IsPopupOpen, '##gcgear_menu') -- (shut: this one question, not its styles)
+    if (not okO) or (open ~= false) then draw_menu() end
     local x, y = xy(imgui.GetWindowPos())
     if (x == nil) or (y == nil) then return end
     x, y = math.floor(x + 0.5), math.floor(y + 0.5)

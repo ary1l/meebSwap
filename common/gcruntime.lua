@@ -2712,15 +2712,20 @@ function runtime.NewAuto()
 
     local BAG_PACKETS = { [0x000A] = true, [0x001C] = true, [0x001D] = false, [0x001E] = 0x08, [0x001F] = 0x0A,
         [0x0020] = 0x0E }
+    local PACKET = setmetatable({}, { __index = function(t, id) -- a packet's name in /meeb perf
+        local s = string.format('packet %03X', id)
+        t[id] = s
+        return s
+    end })
     function gcauto.Start()
         ashita.events.register('packet_in', 'gcauto_packet', function (e)
             local light = (inc ~= nil) and inc.Light or nil -- (gclight.lua)
-            if (light ~= nil) and not light.QUIET[e.id] then light.Changed() end
+            if (light ~= nil) and not light.QUIET[e.id] then light.Changed(PACKET[e.id]) end
             if (e.id == 0x0028) then
                 local ok, P = pcall(parse_action, e.data)
                 if ok then -- each reader only for the packets it reads (they check again themselves)
                     local cat, mine = P.cat, (P.me ~= nil) and (P.actor == P.me)
-                    if (light ~= nil) and (mine or P.onMe) then light.Changed() end
+                    if (light ~= nil) and (mine or P.onMe) then light.Changed('actions by or on you') end
                     if mine or (cat == 6) then pcall(roll_packet, P) end
                     if mine or (cat == 1) or (cat == 2) or (cat == 11) then pcall(combat_packet, P) end
                     if mine then pcall(cast_packet, P) end
@@ -2734,7 +2739,16 @@ function runtime.NewAuto()
                     if mine then pcall(swing_packet, P) end
                 end
             end
-            if (e.id == 0x0029) then pcall(refused_packet, e.data, e) end
+            if (e.id == 0x0029) then
+                if (light ~= nil) and (#e.data >= 0x0C) then -- the caster's and the target's ids (XiPackets 0x0029)
+                    local party = AshitaCore:GetMemoryManager():GetParty()
+                    local me = party and party:GetMemberServerId(0)
+                    if (struct.unpack('L', e.data, 0x04 + 1) == me) or (struct.unpack('L', e.data, 0x08 + 1) == me) then
+                        light.Changed('actions by or on you')
+                    end
+                end
+                pcall(refused_packet, e.data, e)
+            end
             -- the bags, a zone or their number changed: gcfind.lua looks again
             local at = BAG_PACKETS[e.id]
             if (at ~= nil) and (inc ~= nil) and (inc.OnBagChange ~= nil) then
