@@ -470,7 +470,10 @@ local function follow(c)
 end
 
 -- == The strip, and what sits around the editor ==
-local function strip_h() return math.max(STRIP, math.floor(((fontNow ~= nil) and fontNow.size or 17) + 17)) end
+-- its height (one: its first line's; app.stripMore: the lines under it, when the characters need them)
+local function strip_h(one)
+    return math.max(STRIP, math.floor(((fontNow ~= nil) and fontNow.size or 17) + 17)) + (one and 0 or (app.stripMore or 0))
+end
 local function editing() return (app.editor ~= nil) and app.editor.IsOpen() end
 local function offline_now() -- the open character's game is away: the bar under the strip says so
     local a = app.active
@@ -936,13 +939,37 @@ local function settings_open()
 end
 
 local HOME_GAP = 14 -- the strip: the room after Home, at its left end (a thin line in it)
+-- Where each character's button goes (names are never cut): on the strip's line as they are; else a little tighter with a short
+-- Home; else the ones left over go on lines under it. wide(tight, i): a button's width; first(tight, kept): the room
+-- on the first line (kept: also leave room for 'unsaved', so the first edit doesn't move everything down a line);
+-- whole: a line under it; tail: the room 'Reload in game' takes after them (0: not there).
+function app.strip_plan(n, wide, first, whole, tail)
+    local function lay(tight, room, oneLine)
+        local gap, rows, line, x = tight and 4 or 6, {}, 0, 0
+        for i = 1, n do
+            local bw = wide(tight, i)
+            local at = (x > 0) and (x + gap) or 0
+            if (not oneLine) and (at + bw > ((line == 0) and room or whole)) then line, at = line + 1, 0 end
+            rows[i], x = line, at + bw
+        end
+        if (not oneLine) and (tail > 0) and (x + tail > ((line == 0) and room or whole)) then line = line + 1 end
+        rows[n + 1] = line
+        return rows, line, x
+    end
+    local tightRows, _, tightW = lay(true, 0, true)
+    if tightW + tail <= first(true, true) then -- one line, with 'unsaved' there too
+        local rows, _, x = lay(false, 0, true)
+        if x + tail <= first(false, false) then return { tight = false, rows = rows, more = 0 } end
+        return { tight = true, rows = tightRows, more = 0 }
+    end
+    local rows, more = lay(true, first(true, true), false)
+    return { tight = true, rows = rows, more = more }
+end
 -- the strip: Home at the left end, a button per character (a dot: green connected, amber quiet, grey not; its job in the job's colour),
 -- the open file, and at the right: unsaved edits, Characters, the Log, the pin
 local function draw_strip()
     local w = love.graphics.getWidth()
     local P = pal() -- the theme's: selected, connected, not connected
-    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, 0))
-    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, strip_h()))
     -- rounded, roomier buttons, as the editor's; its edge (the line under it) in the theme's
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_WindowPadding, cimgui.ImVec2_Float(8, 7))
     cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(8, 3))
@@ -951,12 +978,9 @@ local function draw_strip()
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_WindowBg, v4(P.bg))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.text))
     cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Border, v4(P.edge))
-    cimgui.Begin('##strip', nil, bit.bor(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
-        cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
     local space = text_w(' ')
     -- room before a label for its dot or icon (about 18 px: 4 spaces in Segoe UI, 2 in a monospace font)
     local IP = string.rep(' ', math.max(1, math.ceil(18 / math.max(1, space))))
-    local dl = cimgui.GetWindowDrawList()
     local m = mascot()
     -- the right end (measured first: the characters' buttons get the room before it): unsaved edits (a click: Save's review), Characters, the Log (problems not seen yet: red), the pin
     local n = changes()
@@ -976,18 +1000,45 @@ local function draw_strip()
     local right = 0
     for _, label in ipairs(labels) do right = right + text_w((string.gsub(label, '##.*$', ''))) + 16 + 6 end
     local rightX = w - 8 - (right - 6)
-    cimgui.Dummy(cimgui.ImVec2_Float(0, 0)) -- (the line starts here, with Home)
     local upd = app.pending and (((#app.pending == 1) and (IP .. 'Update ' .. ((app.pending[1].src.key == 'goomswap')
         and app.pending[1].version or pending_words())) or (IP .. 'Updates (' .. #app.pending .. ')')) .. '##update') or nil
     -- Home leads the strip, at the left edge (the app's main button): the mascot, updates (an update waiting:
     -- named on it, glowing); the characters after it
     -- the mascot's face on it, nearly the strip's height (the label starts after it)
     local face = mascot_image(m.face, m.pixel)
-    local fh = strip_h() - 4
+    local fh = strip_h(true) - 4
     local fw = (face ~= nil) and (face.w * fh / face.h) or 0
     local pre = string.rep(' ', math.ceil((fw + 6) / math.max(1, text_w(' '))))
     local homeLabel = upd and (pre .. 'Home: ' .. string.gsub(string.gsub(upd, '##.*$', ''), '^%s+', '') .. '##home')
         or (pre .. 'Home & updates##home')
+    local shortHome = pre .. (upd and 'Home: Update' or 'Home') .. '##home'
+    -- the characters' buttons: the room before each name (its dot) and after it (its job, drawn over in its colour)
+    local a = app.active
+    local stale = (a ~= nil) and a.online and a.stale
+    local tabs = {}
+    for i, key in ipairs(L.order) do
+        local c = L.chars[key]
+        local name, job = name_of(c), job_of(c)
+        tabs[i] = { c = c, name = name, job = job, label = IP .. name
+            .. ((job ~= nil) and string.rep(' ', math.ceil(text_w(' ' .. job) / space)) or '') }
+        tabs[i].w = text_w(tabs[i].label)
+    end
+    local plan = app.strip_plan(#tabs, function(tight, i) return tabs[i].w + (tight and 10 or 16) end,
+        function(tight, kept)
+            local home = text_w((string.gsub(tight and shortHome or homeLabel, '##.*$', ''))) + 16
+            local seen = unsaved and text_w((string.gsub(unsaved, '##.*$', ''))) + 22 or 0
+            return rightX - 8 - home - HOME_GAP - 16
+                - (kept and math.max(0, text_w(IP .. '99 unsaved') + 22 - seen) or 0)
+        end, w - 16, stale and (text_w('Reload in game') + 28) or 0)
+    if plan.tight then homeLabel = shortHome end
+    local lineH = cimgui.GetFontSize() + 10
+    app.stripMore = plan.more * lineH
+    cimgui.SetNextWindowPos(cimgui.ImVec2_Float(0, 0))
+    cimgui.SetNextWindowSize(cimgui.ImVec2_Float(w, strip_h()))
+    cimgui.Begin('##strip', nil, bit.bor(cimgui.ImGuiWindowFlags_NoTitleBar, cimgui.ImGuiWindowFlags_NoResize,
+        cimgui.ImGuiWindowFlags_NoMove, cimgui.ImGuiWindowFlags_NoScrollbar, cimgui.ImGuiWindowFlags_NoSavedSettings))
+    local dl = cimgui.GetWindowDrawList()
+    cimgui.Dummy(cimgui.ImVec2_Float(0, 0)) -- (the line starts here, with Home)
     cimgui.SameLine(0, 0)
     do -- Home (it glows while an update waits)
         -- always in the accent colour and outlined, so it reads as the main button; brighter while open
@@ -1013,7 +1064,7 @@ local function draw_strip()
             local hop = upd and (math.abs(math.sin(t * 4)) * 3) or 0
             if upd then app.animating = true end
             local fx, fy = mn.x + 2, (mn.y + mx.y - fh) / 2 - hop - 1.5 * (hov[homeLabel] or 0)
-            dl:PushClipRect(cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(w, strip_h()), false)
+            dl:PushClipRect(cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(w, strip_h(true)), false)
             dl:AddImage(textures.Ref(face.id), cimgui.ImVec2_Float(fx, fy), cimgui.ImVec2_Float(fx + fw, fy + fh),
                 cimgui.ImVec2_Float(0, 0), cimgui.ImVec2_Float(1, 1), 0xFFFFFFFF)
             dl:PopClipRect()
@@ -1021,51 +1072,26 @@ local function draw_strip()
         tip(upd and (pending_words() .. ': Home shows what it updates, then one click.')
             or ('Home: start here. Updates, Set up, characters, settings.'))
     end
-    -- the characters' buttons in the room between Home and the right group: long names (FFXI allows 16 letters) are
-    -- cut to fit ('...'), each the same width at most; the whole name is on its tooltip
-    local nameMax = math.huge
-    do
-        local a = app.active
-        local room = rightX - (cimgui.GetItemRectMax().x - cimgui.GetWindowPos().x) - HOME_GAP - 16
-            - (((a ~= nil) and a.online and a.stale) and (text_w('Reload in game') + 28) or 0)
-        local need, fixed, names = 0, {}, {}
-        for i, key in ipairs(L.order) do
-            local c = L.chars[key]
-            local job = job_of(c)
-            names[i] = name_of(c)
-            fixed[i] = text_w(IP) + ((job ~= nil) and text_w(string.rep(' ', math.ceil(text_w(' ' .. job) / space))) or 0) + 16
-            need = need + fixed[i] + text_w(names[i]) + ((i > 1) and 6 or 0)
+    local padX = plan.tight and 5 or 8
+    cimgui.PushStyleVar_Vec2(cimgui.ImGuiStyleVar_FramePadding, cimgui.ImVec2_Float(padX, 3))
+    for i, tab in ipairs(tabs) do
+        local c, name, job = tab.c, tab.name, tab.job
+        if plan.rows[i] > ((i > 1) and plan.rows[i - 1] or 0) then
+            cimgui.SetCursorPos(cimgui.ImVec2_Float(8, 7 + plan.rows[i] * lineH))
+        else
+            cimgui.SameLine(0, (i == 1) and HOME_GAP or (plan.tight and 4 or -1)) -- (the first after Home's gap and line)
         end
-        if (#names > 0) and (need > room) then
-            local lo, hi = 0, 0
-            for i = 1, #names do hi = math.max(hi, text_w(names[i])) end
-            while hi - lo > 1 do -- the widest name allowed so all fit
-                local mid = math.floor((lo + hi) / 2)
-                local t = 0
-                for i = 1, #names do t = t + fixed[i] + math.min(text_w(names[i]), mid) + ((i > 1) and 6 or 0) end
-                if t <= room then lo = mid else hi = mid end
-            end
-            nameMax = math.max(lo, text_w('Ab...'))
-        end
-    end
-    for i, key in ipairs(L.order) do
-        local c = L.chars[key]
-        cimgui.SameLine(0, (i == 1) and HOME_GAP or -1) -- (the first after Home's gap and line)
         local on = (app.active == c)
-        local full, job = name_of(c), job_of(c)
-        local name = (text_w(full) > nameMax) and fit(full, nameMax) or full
-        -- room for the dot before the name, and for the job after it (drawn over in its colour)
-        local jobRoom = (job ~= nil) and string.rep(' ', math.ceil(text_w(' ' .. job) / space)) or ''
         -- a click opens that character's set editor from any page (Home, Updates, Hotbars...), in one click
-        if button(IP .. name .. jobRoom .. '##ch' .. i, c.online and (on and P.save or P.okBg) or P.btn) then
+        if button(tab.label .. '##ch' .. i, c.online and (on and P.save or P.okBg) or P.btn) then
             if not on then switch_to(c) end
             if app.active == c then sets_open() end -- (not switched: unsaved edits or still reading; it said why)
         end
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()
-        dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + 11, (mn.y + mx.y) / 2), 3.5,
+        dl:AddCircleFilled(cimgui.ImVec2_Float(mn.x + padX + 3, (mn.y + mx.y) / 2), 3.5,
             u32(quiet(c) and P.warn or (c.online and P.ok or P.dim), c.online and 1 or 0.7), 12)
         if job ~= nil then -- on a dark chip: its colour reads on any button (BLU on the selected blue)
-            local jx, jw = mn.x + 8 + text_w(IP .. name .. ' '), text_w(job)
+            local jx, jw = mn.x + padX + text_w(IP .. name .. ' '), text_w(job)
             dl:AddRectFilled(cimgui.ImVec2_Float(jx - 3, mn.y + 1), cimgui.ImVec2_Float(jx + jw + 3, mx.y - 1),
                 u32(P.bg, 0.6), 4, 0)
             dl:AddText_Vec2(cimgui.ImVec2_Float(jx, mn.y), u32(JOB_COL[job] or P.dim), job, nil)
@@ -1073,32 +1099,42 @@ local function draw_strip()
         if cimgui.BeginPopupContextItem('##chmenu' .. i, 1) then -- right-click: forget a character not connected
             if c.online then
                 cimgui.TextDisabled('Connected: its game is on.')
-            elseif cimgui.Selectable_Bool('Forget ' .. full, false, 0, cimgui.ImVec2_Float(0, 0)) then
+            elseif cimgui.Selectable_Bool('Forget ' .. name, false, 0, cimgui.ImVec2_Float(0, 0)) then
                 forget(c)
             end
             cimgui.EndPopup()
         end
-        tip(((name ~= full) and (full .. ': ') or '') .. (quiet(c) and ('Connected, but no word from its game for ' .. heard(c) .. ' s (minimized, busy or frozen?).')
+        tip((quiet(c) and ('Connected, but no word from its game for ' .. heard(c) .. ' s (minimized, busy or frozen?).')
             or (c.online and 'Connected to its game. Ctrl+Tab: the next character.')
             or ('Offline: its game data from ' .. when(c.savedAt) .. '. Edit and save; the game uses it at its next'
                 .. ' /lac reload.')))
     end
-    local a = app.active
-    if (a ~= nil) and a.online and a.stale then
-        cimgui.SameLine(0, 12)
+    cimgui.PopStyleVar(1)
+    if stale then
+        if plan.rows[#tabs + 1] > (plan.rows[#tabs] or 0) then
+            cimgui.SetCursorPos(cimgui.ImVec2_Float(8, 7 + plan.more * lineH))
+        else
+            cimgui.SameLine(0, 12)
+        end
         if reload_button('Reload in game##stale', P.warnBg, P.warn, false, reload_wait(a)) then queue_reload(a, '/lac reload') end
         tip('Its files changed since the game loaded them (saved here while it was away, or by hand). Reload so the'
             .. ' game uses them.')
     end
-    -- the open file (or what the app is doing), cut to the room left
+    -- the open file (or what the app is doing), cut to the room left; not shown where only a letter or two would fit
+    -- (the window's title names the file too)
     local text = app.dbState or app.status
     if text ~= '' then
         cimgui.SameLine(0, 16)
-        cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.dim))
-        cimgui.TextUnformatted(fit(text, rightX - cimgui.GetCursorPosX() - 12))
-        cimgui.PopStyleColor(1)
+        local room = ((plan.more > 0) and (w - 8) or (rightX - 12)) - cimgui.GetCursorPosX()
+        if room >= math.min(text_w(text), 8 * cimgui.GetFontSize()) then
+            cimgui.PushStyleColor_Vec4(cimgui.ImGuiCol_Text, v4(P.dim))
+            cimgui.TextUnformatted(fit(text, room))
+            cimgui.PopStyleColor(1)
+        else
+            cimgui.Dummy(cimgui.ImVec2_Float(0, 0))
+        end
     end
-    cimgui.SameLine(rightX, 0) -- (the right group: Set editor, Hotbars, Characters, Log, the theme, On top)
+    cimgui.SetCursorPos(cimgui.ImVec2_Float(rightX, 7)) -- (the right group: Set editor, Hotbars, Characters, Log, the theme, On top)
     if unsaved then
         if button(unsaved, P.warnBg, P.warn) then ask_save() end
         local mn, mx = cimgui.GetItemRectMin(), cimgui.GetItemRectMax()

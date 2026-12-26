@@ -37,6 +37,7 @@
 - An error that closes the set editor (in game or in the app), stops Hotbars or stops the MeebSuite app itself is saved, and the app offers to send it, after a restart too. A crash report holds every new crash file and the app's details.
 - Monstrosity: no more red "No ???.lua" message when you become a monster.
 - MeebUI's Inventory and Equipment windows show what a path augment gives, not only its path and rank: a Murky Ring at rank 25 adds "Accuracy+15 Rng. Acc.+15 Mag. Acc.+15" and "Evasion+10 Mag. Evasion+10". The gear totals in the Equipment window count those stats too, as the set editor does. A path MeebSwap doesn't know yet still shows its path and rank.
+- App: every character's whole name stays readable on the top row, however many there are. When they don't fit beside the page buttons, Home gets shorter first, then the rest go on a line below. The open file's name no longer shows as a cut "D..." next to them.
 
 ## MeebSwap 0.99.21
 

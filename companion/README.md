@@ -15,7 +15,8 @@ The set editor (`/meeb edit`) in its own window, outside the game. Windows 64-bi
 
 ## Use
 
-- One button per character on the top strip (green dot: connected). Ctrl+Tab: next.
+- One button per character on the top strip (green dot: connected, grey: not; more than fit go on a line below, and
+  right-click > **Forget** takes a grey one off). Ctrl+Tab: next.
 - Everything works as in `/meeb edit`. **Save** (Ctrl+S) writes the file; the game reloads it.
 - **No game running:** edit and save from the last data the app kept; the game uses the file from its next
   `/lac reload`. **Reload in game** appears when the game connects.
