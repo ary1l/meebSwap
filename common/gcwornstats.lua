@@ -7,9 +7,9 @@
 -- or written while MeebUI isn't asking. '#' lines: #items (pieces read), #err (why the totals failed), #aug (a worn
 -- piece's augments by item id), #augat (the augments of the piece at 'container,index' on .want's second line).
 -- Sources: game slots 0-15 (XiPackets SAVE_EQUIP_KIND) as the editor's slot names (gcsetfile SCREEN); the worn
--- item from IInventory:GetEquippedItem (as gcgear poll); augments by gcaugments Read with gData.GetAugment (as
--- gcgear rank_of); the description cleaned as the editor's describe (gceditinspect: element icons and Shift-JIS
--- signs from gceditdata).
+-- item from IInventory:GetEquippedItem (as gcgear poll); augments by gcaugments Shown with gData.GetAugment, as
+-- the set editor's bag scan (gceditbags); the description cleaned as the editor's describe (gceditinspect: element
+-- icons and Shift-JIS signs from gceditdata).
 local M = {}
 
 local SLOT = { [0] = 'Main', 'Sub', 'Range', 'Ammo', 'Head', 'Body', 'Hands', 'Legs', 'Feet', 'Neck', 'Waist', 'Ear1',
@@ -20,7 +20,9 @@ local function load()
         local okS, s = pcall(gFunc.LoadFile, 'common\\gceditstats.lua')
         local okA, a = pcall(gFunc.LoadFile, 'common\\gcaugments.lua')
         local okD, d = pcall(gFunc.LoadFile, 'common\\gceditdata.lua')
+        local okB, b = pcall(gFunc.LoadFile, 'common\\gcaugmentdata.lua') -- a path's stats at each rank
         mods = (okS and type(s) == 'table') and { stats = s, aug = (okA and type(a) == 'table') and a or nil,
+            bundles = (okB and type(b) == 'table') and b or {},
             data = (okD and type(d) == 'table') and d or nil } or false
     end
     return mods
@@ -34,6 +36,21 @@ local function clean(text)
         return data.SJIS[string.byte(a) * 256 + string.byte(b)] or '?'
     end)
     return (string.gsub(d, '[\128-\255]', '?'))
+end
+
+-- A piece's augments by the set editor's own read: the texts its stats count, and the lines MeebUI shows. Path / Rank
+-- first (Odyssey, Unity, Sortie...), shown even when the stats can't be read (tester 12-18), then a path's stats at
+-- that rank (dev 12-26: Murky Ring showed only 'Path: A', 'Rank: 25').
+local function augments_of(it)
+    local augs, lines = {}, {}
+    if mods.aug == nil then return augs, lines end
+    local ok, a = pcall(mods.aug.Shown, it, gData.GetAugment, mods.bundles)
+    if not ok or (type(a) ~= 'table') then return augs, lines end
+    if a.path ~= nil and tostring(a.path) ~= '' then lines[#lines + 1] = 'Path: ' .. tostring(a.path) end
+    if a.rank ~= nil then lines[#lines + 1] = 'Rank: ' .. tostring(a.rank) end
+    augs = a.displayAugs or a.augs or augs
+    for _, t in ipairs(a.lines or augs) do lines[#lines + 1] = t end
+    return augs, lines
 end
 
 local lastKey = nil
@@ -75,42 +92,24 @@ function M.Tick(dir, name) -- gchud calls it twice a second
         local r = it and res:GetItemById(it.Id) or nil
         if (r ~= nil) and (r.Name ~= nil) and (type(r.Name[1]) == 'string') then
             local text = (r.Description ~= nil) and (type(r.Description[1]) == 'string') and r.Description[1] or ''
-            local augs, head = {}, {}
-            if mods.aug ~= nil then
-                local ok, a = pcall(mods.aug.Read, it, gData.GetAugment)
-                if ok and (type(a) == 'table') and (type(a.augs) == 'table') then
-                    augs = a.augs
-                    -- Path / Rank first (Odyssey, Unity, Sortie...): shown even when the stats can't be read (tester 12-18)
-                    if a.path ~= nil and tostring(a.path) ~= '' then head[#head + 1] = 'Path: ' .. tostring(a.path) end
-                    if a.rank ~= nil then head[#head + 1] = 'Rank: ' .. tostring(a.rank) end
-                end
-            end
+            local augs, shown = augments_of(it)
             items[#items + 1] = { name = r.Name[1], slot = SLOT[slot], id = it.Id, description = clean(text),
-                augments = augs, head = head }
+                augments = augs, shown = shown }
         end
     end
     local ok, model = pcall(mods.stats.Build, items)
     local lines = { '#items\t' .. #items } -- '#' lines: for MeebUI's note (how many pieces read, or the error)
     if not ok then lines[#lines + 1] = '#err\t' .. string.gsub(tostring(model), '[\t\n]', ' ') end
     for _, item in ipairs(items) do -- each worn piece's augments, for MeebUI's item info: '#aug', id, then '|'-joined
-        local all = {}
-        for _, t in ipairs(item.head) do all[#all + 1] = t end
-        for _, t in ipairs(item.augments) do all[#all + 1] = t end
-        if #all > 0 then
-            lines[#lines + 1] = '#aug\t' .. item.id .. '\t' .. string.gsub(table.concat(all, '|'), '[\t\n]', ' ')
+        if #item.shown > 0 then
+            lines[#lines + 1] = '#aug\t' .. item.id .. '\t' .. string.gsub(table.concat(item.shown, '|'), '[\t\n]', ' ')
         end
     end
-    if (asked ~= nil) and (mods.aug ~= nil) then
-        local okA, a = pcall(mods.aug.Read, asked, gData.GetAugment)
-        if okA and (type(a) == 'table') then
-            local all = {}
-            if a.path ~= nil and tostring(a.path) ~= '' then all[#all + 1] = 'Path: ' .. tostring(a.path) end
-            if a.rank ~= nil then all[#all + 1] = 'Rank: ' .. tostring(a.rank) end
-            for _, t in ipairs((type(a.augs) == 'table') and a.augs or {}) do all[#all + 1] = t end
-            if #all > 0 then
-                lines[#lines + 1] = '#augat\t' .. ac .. ',' .. ai .. '\t' ..
-                    string.gsub(table.concat(all, '|'), '[\t\n]', ' ')
-            end
+    if asked ~= nil then
+        local _, shown = augments_of(asked)
+        if #shown > 0 then
+            lines[#lines + 1] = '#augat\t' .. ac .. ',' .. ai .. '\t' ..
+                string.gsub(table.concat(shown, '|'), '[\t\n]', ' ')
         end
     end
     if ok and (type(model) == 'table') then

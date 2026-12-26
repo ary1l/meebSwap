@@ -113,6 +113,10 @@ do
 -- Data provenance and formats are documented in gcaugmentdata.lua.
 local rankDecoder = {}
 local RANK_CAPS = { 15, 20, 25, 30 }
+local function all(value, n) -- value, n times
+    if n <= 1 then return value end
+    return value, all(value, n - 1)
+end
 
 function rankDecoder.Read(extra, bundles)
     if type(extra) ~= 'string' or #extra < 12 then return nil end
@@ -130,7 +134,8 @@ function rankDecoder.Read(extra, bundles)
     local byte1, byte2, byte3, byte4 = extra:byte(9, 12)
     local bundleId = byte1 + byte2 * 256 + byte3 * 65536 + byte4 * 16777216
     local effects = bundles[bundleId]
-    local result = { rank = rank, cap = cap, bundle = bundleId, augs = {}, resolved = effects ~= nil, }
+    local result = { rank = rank, cap = cap, bundle = bundleId, augs = {}, lines = {},
+        resolved = effects ~= nil, }
 
     for _, effect in ipairs(effects or {}) do
         local value = effect[2][rank + 1] -- tables include rank zero
@@ -138,12 +143,41 @@ function rankDecoder.Read(extra, bundles)
             for _, format in ipairs(effect[1]) do
                 result.augs[#result.augs + 1] = string.format(format, value)
             end
+            -- one line per effect, for MeebUI's narrow boxes: 'Accuracy+15 Rng. Acc.+15 Mag. Acc.+15', 'Enmity-5'
+            local line = string.format(table.concat(effect[1], ' '), all(value, #effect[1]))
+            result.lines[#result.lines + 1] = (string.gsub(line, '%+%-', '-'))
         end
     end
     return result
 end
 
 augmentInfo.Rank = rankDecoder
+end
+
+-- A piece's augments as the set editor and MeebUI show them. augs stay LuAshitacast's texts (the equip selectors);
+-- displayAugs: what is shown and counted instead, when there is more than those; lines: a path's stats at its rank,
+-- one line per effect. A path not in bundles has neither (unreadable): its path and rank are all that is known.
+function augmentInfo.Shown(item, reader, bundles)
+    local out = augmentInfo.Read(item, reader)
+    local ranked = augmentInfo.Rank.Read(item.Extra, bundles)
+    if ranked then
+        out.rank, out.cap = ranked.rank, ranked.cap
+        if ranked.resolved then out.displayAugs, out.lines = ranked.augs, ranked.lines end
+        out.unreadable = not ranked.resolved
+    else
+        local missing = augmentInfo.Missing(item.Extra) -- shown and counted; not in out.augs (the selectors)
+        if missing then
+            out.displayAugs = {}
+            for _, a in ipairs(out.augs) do out.displayAugs[#out.displayAugs + 1] = a end
+            for _, a in ipairs(missing) do -- (unless a later LAC already gives it)
+                local have = false
+                local stat = a:gsub('[%-%d%%]+$', '')
+                for _, b in ipairs(out.augs) do have = have or (b:gsub('[%-%d%%]+$', '') == stat) end
+                if not have then out.displayAugs[#out.displayAugs + 1] = a end
+            end
+        end
+    end
+    return out
 end
 
 return augmentInfo

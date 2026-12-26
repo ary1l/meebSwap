@@ -35,6 +35,7 @@
 - Burst gear stays on after a weapon skill with no skillchain property (Sanguine Blade, Mystic Boon, Spirit Taker, Spirits Within, Myrkr...), a Jump, a Bash or Steal on the mob. These don't end the magic burst window, and MeebSwap took them as if they did.
 - An error that closes the set editor (in game or in the app), stops Hotbars or stops the MeebSuite app itself is saved, and the app offers to send it, after a restart too. A crash report holds every new crash file and the app's details.
 - Monstrosity: no more red "No ???.lua" message when you become a monster.
+- MeebUI's Inventory and Equipment windows show what a path augment gives, not only its path and rank: a Murky Ring at rank 25 adds "Accuracy+15 Rng. Acc.+15 Mag. Acc.+15" and "Evasion+10 Mag. Evasion+10". The gear totals in the Equipment window count those stats too, as the set editor does. A path MeebSwap doesn't know yet still shows its path and rank.
 
 ## MeebSwap 0.99.21
 
