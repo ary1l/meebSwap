@@ -1066,14 +1066,16 @@ local function own_row(L)
     leadW[''] = lead_end()
     cells(L.lines[1], L.cols, nil, 'me')
 end
--- settings.BarTab: all the bar shows until it is hovered: the job, and a pill for each mode or toggle that is set
+-- settings.BarTab: all the bar shows until it is hovered: Atk and Def, and a pill for each mode or toggle that is set
 function B.TabRow()
     B.first, B.capN = true, 0
-    if (headText ~= '') then
-        job_box(Main .. tostring(MainLV or ''), job_col(Main), '/', Sub .. tostring(SubLV or ''), job_col(Sub))
-    else put('MeebSwap', COL_HEAD) end
+    put('Atk ', COL_KEY); put(tostring(Attk), COL_HEAD, 0); hold(tostring(Attk), '0000')
+    put('Def ', COL_KEY, 8); put(tostring(Def), COL_HEAD, 0); hold(tostring(Def), '0000')
     local x2 = xy(imgui.GetItemRectMax())
-    B.right = x2
+    local room = B.extra -- (the tab keeps its width as the numbers change)
+    B.right = (x2 ~= nil) and (x2 + room) or nil
+    lead_end()
+    imgui.Dummy(va(room, B.lh))
     local line, gap = own_line(), 12
     for _, id in ipairs(LINE_COLS) do
         local e = line[id]
