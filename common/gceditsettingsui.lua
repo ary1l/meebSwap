@@ -14,6 +14,12 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
     local ADVANCED, LIMITS, JOB_ONLY = DOCS.advanced, DOCS.limits, DOCS.jobOnly
     local JOB_SETTINGS = DOCS.jobSettings or {} -- settings on the This job tab too (Macros)
     local NAMES, CATEGORIES = DOCS.names or {}, DOCS.categories or {}
+    local wasOff = {} -- DOCS.whenOff's settings seen off since the editor loaded: their rows stay once turned on again
+    local function page_wanted(key)
+        if (DOCS.whenOff == nil) or not DOCS.whenOff[key] then return true end
+        if (files.Get(key) == false) or (files.GetForJob(key) == false) then wasOff[key] = true end
+        return wasOff[key] == true
+    end
     local LABEL_W = 250 -- the value column
     local function nice(key) return NAMES[key] or key end -- the plain name a setting shows by
     local BOX_W = 340 -- at most: a box takes what is left of the row
@@ -2014,7 +2020,7 @@ return function(imgui, palette, set_tip, files, groups, setFile, editorState, fe
                                     if known[old] then line(old, target) end
                                 end
                             end
-                        elseif (key == 'Packer') or known[key] then
+                        elseif (key == 'Packer') or (known[key] and page_wanted(key)) then
                             line(key, target)
                         end
                     end

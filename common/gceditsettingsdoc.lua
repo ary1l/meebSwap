@@ -249,5 +249,10 @@ local categories = {
 -- Settings most set for one job: also on the This job tab, above the job's own options (written gcinclude.settings.X).
 local jobSettings = { 'Macros' }
 
+-- On for everyone, nothing to choose (dev 12-26: "do those 3 even need to be options tho?"): on a category's page only
+-- while turned off somewhere, so it can be turned on again; always in All (advanced) and in a search, as the way to turn
+-- one off.
+local whenOff = { FastSwaps = true, HPOrder = true, LightChecks = true }
+
 return { settings = settings, job = job, advanced = advanced, limits = limits, jobOnly = jobOnly, names = names,
-    categories = categories, jobSettings = jobSettings }
+    categories = categories, jobSettings = jobSettings, whenOff = whenOff }
