@@ -1652,6 +1652,13 @@ local function draw_sets()
                             imgui.TextUnformatted(R.name)
                         end
                         imgui.PopTextWrapPos()
+                    elseif R.h ~= nil then
+                        -- The notes line up with the name, one text line tall. After the tall Selectable its height counted
+                        -- as the line's, so a note on a second line landed under all of it: the row, and the list, grew a
+                        -- line every frame (dev 12-26).
+                        imgui.SetCursorPosY(R.y0)
+                        imgui.SetCursorPosX(R.x0)
+                        imgui.Dummy({ text_w(R.name), lineH })
                     end
                     -- issues as numbers: (empty slots, not owned), each coloured; hover a number for what it counts
                     if set.code ~= nil then
