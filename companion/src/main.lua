@@ -648,11 +648,12 @@ local function reloading_count()
     return n, of
 end
 local function next_character(step)
-    local n = #L.order
+    local list = app.tabs_shown()
+    local n = #list
     if n < 2 then return end
     local at = 0
-    for i, key in ipairs(L.order) do if L.chars[key] == app.active then at = i end end
-    switch_to(L.chars[L.order[((at - 1 + step) % n) + 1]])
+    for i, c in ipairs(list) do if c == app.active then at = i end end
+    switch_to(list[((at - 1 + step) % n) + 1])
 end
 
 -- Ctrl+S: the editor's Save + reload (its review first, as the button)
@@ -843,7 +844,7 @@ local TIPS = {
     'Drop a GearSwap file on this window: it comes in as a draft.',
     'Hotbars: drag spells and abilities onto MeebUI\'s bars.',
     'On top keeps me over a windowed or borderless game.',
-    'Right-click a character on the strip to forget one that left.',
+    'A character that logged out leaves the top row. Characters still opens it, and can forget it.',
     'Every save keeps the old file as a backup.',
 }
 local home = { hop = -10, tip = 0, pick = nil }
@@ -938,6 +939,27 @@ local function settings_open()
     app.editor.OpenSettings()
 end
 
+-- The characters with a button on the strip: while a game is connected, one logged out for TAB_KEEP seconds or more has
+-- none (a mule logged into for a trade): it stays under Characters with its saved data, and logging in brings the button
+-- back. A reload or a short disconnect changes nothing, the open file's character always has one, and with no game
+-- connected they all do.
+app.TAB_KEEP = 60
+function app.tabs_shown()
+    local t, out = love.timer.getTime(), {}
+    app.tabsFrom = app.tabsFrom or t -- (just started: the games are still connecting)
+    for _, key in ipairs(L.order) do
+        local c = L.chars[key]
+        if c.online then c.seenAt, app.linkedAt = t, t end
+    end
+    local linked = (app.linkedAt ~= nil) and (t - app.linkedAt < app.TAB_KEEP)
+    for _, key in ipairs(L.order) do
+        local c = L.chars[key]
+        if (not linked) or (c == app.active) or (key == app.openFor)
+            or (t - (c.seenAt or app.tabsFrom) < app.TAB_KEEP) then out[#out + 1] = c end
+    end
+    return out
+end
+
 local HOME_GAP = 14 -- the strip: the room after Home, at its left end (a thin line in it)
 -- Where each character's button goes (names are never cut): on the strip's line as they are; else a little tighter with a short
 -- Home; else the ones left over go on lines under it. wide(tight, i): a button's width; first(tight, kept): the room
@@ -1016,8 +1038,7 @@ local function draw_strip()
     local a = app.active
     local stale = (a ~= nil) and a.online and a.stale
     local tabs = {}
-    for i, key in ipairs(L.order) do
-        local c = L.chars[key]
+    for i, c in ipairs(app.tabs_shown()) do
         local name, job = name_of(c), job_of(c)
         tabs[i] = { c = c, name = name, job = job, label = IP .. name
             .. ((job ~= nil) and string.rep(' ', math.ceil(text_w(' ' .. job) / space)) or '') }
@@ -1083,7 +1104,7 @@ local function draw_strip()
         end
         local on = (app.active == c)
         -- a click opens that character's set editor from any page (Home, Updates, Hotbars...), in one click
-        if button(tab.label .. '##ch' .. i, c.online and (on and P.save or P.okBg) or P.btn) then
+        if button(tab.label .. '##ch' .. c.key, c.online and (on and P.save or P.okBg) or P.btn) then
             if not on then switch_to(c) end
             if app.active == c then sets_open() end -- (not switched: unsaved edits or still reading; it said why)
         end
@@ -1096,7 +1117,7 @@ local function draw_strip()
                 u32(P.bg, 0.6), 4, 0)
             dl:AddText_Vec2(cimgui.ImVec2_Float(jx, mn.y), u32(JOB_COL[job] or P.dim), job, nil)
         end
-        if cimgui.BeginPopupContextItem('##chmenu' .. i, 1) then -- right-click: forget a character not connected
+        if cimgui.BeginPopupContextItem('##chmenu' .. c.key, 1) then -- right-click: forget a character not connected
             if c.online then
                 cimgui.TextDisabled('Connected: its game is on.')
             elseif cimgui.Selectable_Bool('Forget ' .. name, false, 0, cimgui.ImVec2_Float(0, 0)) then

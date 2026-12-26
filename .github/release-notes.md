@@ -38,6 +38,7 @@
 - Monstrosity: no more red "No ???.lua" message when you become a monster.
 - MeebUI's Inventory and Equipment windows show what a path augment gives, not only its path and rank: a Murky Ring at rank 25 adds "Accuracy+15 Rng. Acc.+15 Mag. Acc.+15" and "Evasion+10 Mag. Evasion+10". The gear totals in the Equipment window count those stats too, as the set editor does. A path MeebSwap doesn't know yet still shows its path and rank.
 - App: every character's whole name stays readable on the top row, however many there are. When they don't fit beside the page buttons, Home gets shorter first, then the rest go on a line below. The open file's name no longer shows as a cut "D..." next to them.
+- App: a character logged out for a minute no longer keeps a button on the top row while another game is connected (a mule you logged into for a trade). It stays under **Characters** with its saved data, and its button is back when it logs in. The one whose file is open always keeps its button.
 
 ## MeebSwap 0.99.21
 
