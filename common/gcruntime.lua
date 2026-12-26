@@ -128,6 +128,9 @@ do
             -- menus write it (char.lua) and it wins over the job file's CycleOrder / CycleStart / CycleSkip:
             -- { PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } }
             Modes = {},
+            -- the bar as a small tab (the job and what is set), the whole bar and the other boxes on hover; /meeb bar tab
+            -- on|off saves this character's own, which wins
+            BarTab = false,
             BarMenuHover = false, -- the bar's mode menus: load-on / skip buttons shown only on the hovered row
             ElementReport = false, -- chat line naming the obi/Orpheus/ring/back each nuke or WS got
             -- {yalms, affinity %}: BG's two documented ends; linear between them is assumed. Add tested points in

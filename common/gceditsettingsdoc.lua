@@ -69,6 +69,7 @@ local settings = {
     EnchantDelays = { "An item's wait in seconds, in place of its equip delay.", "{ ['Reraise Earring'] = 30 }" },
     ReceivedSets = { 'Spell or ability name (lowercase, matched as a start) -> the set worn while it is on its way to you. This list replaces the whole default one.', "{ ['cure'] = 'Cure_Received', ['phalanx'] = 'Phalanx_Received' }" },
     ReceivedWindow = { 'Seconds received gear stays on before it gives up.', '8' },
+    BarTab = { "The bar as a small tab: your job, and a pill for each mode or toggle that is set (DT, a melee mode...). Hover it and the whole bar opens, with your other boxes under it when /meeb hud is on. Once /meeb bar tab on or off saved this character's choice, that wins." },
     BarMenuHover = { "The bar's mode menus: each value's load-on and skip buttons drawn only while the mouse is on its row (set ones always show)." },
     Modes = { "Per job, each mode's order, the value it loads on and the values a click or its key skips, set from the bar (right-click a value in a pill's menu). Wins over the job file's (Settings, Modes, Cycling and load).", "{ PLD = { TankSet = { order = { 'Main', 'None', 'MEVA' }, start = 'Main', skip = { 'MEVA' } } } }" },
     MyBoxes = { "Your characters that get the Multisend 'received' notice. Only needed when boxes aren't found by the HUD state file.", "{ 'YourMain', 'YourBox' }" },
@@ -213,7 +214,7 @@ local names = {
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
     Macros = 'Macro book / page',
-    CapacityCapes = 'Capacity capes', JubileeSlot = 'Jubilee Ring slot', BarHide = 'Hidden on the bar', Modes = "Bar's mode order, load on, skips", BarMenuHover = 'Menu buttons on hover only', SleepCancelStoneskin = 'Cancel Stoneskin when asleep',
+    CapacityCapes = 'Capacity capes', JubileeSlot = 'Jubilee Ring slot', BarHide = 'Hidden on the bar', Modes = "Bar's mode order, load on, skips", BarTab = 'Bar as a tab, opens on hover', BarMenuHover = 'Menu buttons on hover only', SleepCancelStoneskin = 'Cancel Stoneskin when asleep',
     -- the job file's own
     WeaponModes = '/wm modes', DefaultWeapons = 'Weapons on load', WeaponRoles = '/wm shortcuts',
     MainModes = '/mw picks', SubModes = '/subw picks', RangeModes = '/rw picks', AmmoModes = '/ammoset picks', WeaponItemMap = 'Pick names for exact items',
@@ -237,7 +238,7 @@ local categories = {
         '#Warp rings', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
         '#Capes & enchanted items', 'CapacityCapes', 'JubileeSlot', 'EnchantDelays', 'EnchantWindow' } },
     { 'Keys', { 'Keybinds', 'BarKeys' } },
-    { 'Bar & HUD', { 'DisplayBar', 'BarKeys', 'BarHide', 'BarMenuHover', 'DisplayBarX', 'DisplayBarY', 'HUDOwners', 'HUDAbbr', 'WeaponClass',
+    { 'Bar & HUD', { 'DisplayBar', 'BarTab', 'BarKeys', 'BarHide', 'BarMenuHover', 'DisplayBarX', 'DisplayBarY', 'HUDOwners', 'HUDAbbr', 'WeaponClass',
         'Theme' } },
     -- the worn-gear grid's options (gcgear, saved per character, not in a settings file): drawn by gceditsettingsui
     { 'Gear grid', {} },

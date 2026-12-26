@@ -500,8 +500,11 @@ local function bar_save()
     local f = io.open(dir .. file, 'w')
     if (f == nil) then return end
     local x = (tonumber(cfg.DisplayBarX) ~= nil) and string.format('%d', cfg.DisplayBarX) or 'auto'
+    local more = ''
+    if (gcdisplay.TabSaved ~= nil) then more = ',' .. (keysSaved or '') .. ',' .. gcdisplay.TabSaved
+    elseif (keysSaved ~= nil) then more = ',' .. keysSaved end
     f:write(string.format('%s,%d,%s,%s%s', x, cfg.DisplayBarY or 0, (cfg.DisplayBar == true) and 'on' or 'off',
-        tostring(tonumber(cfg.DisplayBarScale) or 1), (keysSaved ~= nil) and (',' .. keysSaved) or ''))
+        tostring(tonumber(cfg.DisplayBarScale) or 1), more))
     f:close()
 end
 
@@ -512,14 +515,18 @@ local function bar_load()
     if (f == nil) then return end
     local text = f:read('*a') or ''
     f:close()
-    local x, y, on, scale, keys = string.match(text, '^(%-?%w+),(%-?%d+),(%a+),?([%d%.]*),?(%a*)')
+    local x, y, on, scale, keys, tab = string.match(text, '^(%-?%w+),(%-?%d+),(%a+),?([%d%.]*),?(%a*),?(%a*)')
     if (x == nil) then return end
     if (keys == 'on') or (keys == 'off') then keysSaved, cfg.BarKeys = keys, (keys == 'on') end -- older files: none
+    if (tab == 'tab') or (tab == 'full') then gcdisplay.TabSaved, cfg.BarTab = tab, (tab == 'tab') end
     cfg.DisplayBarScale = tonumber(scale) -- nil (an older file): 1
     if (x == '300') and (y == '0') then x = 'auto' end -- the old default, never dragged
     cfg.DisplayBarX, cfg.DisplayBarY = tonumber(x), tonumber(y) -- 'auto': nil
     cfg.DisplayBar = (on == 'on')
 end
+
+-- the frame being drawn; s: /meeb bar scale
+local B = { dl = nil, lh = 0, wx = nil, first = true, gapNext = nil, extra = 0, s = 1, menu = false }
 
 -- Dragged (moved from where it was put, after a mouse press): that spot is saved and kept (no longer auto).
 local function track_drag(ownDy) -- ownDy: px from the window's top to this box's own line (the drop rising above it)
@@ -532,6 +539,10 @@ local function track_drag(ownDy) -- ownDy: px from the window's top to this box'
     if (placedX ~= nil) and (math.abs(x - placedX) <= 1) and (math.abs(y - (placedY or 0)) <= 1) then return end
     if (y > 0) and (y <= 8) then y = 0; barPlaced = false end -- dropped near the top: flush with it
     cfg.DisplayBarX, cfg.DisplayBarY = x, y
+    -- opened from the tab, the bar can stand left of it (render_bar): the tab moves as far as the bar was dragged
+    if (cfg.BarTab == true) and (B.tabAt ~= nil) and (placedX ~= nil) then
+        cfg.DisplayBarX = math.max(0, B.tabAt + x - placedX)
+    end
     placedX, placedY = x, y
     bar_save()
 end
@@ -543,8 +554,6 @@ local menuFor = nil -- the box whose pill menu is open (nil: this one)
 local keyFor = nil -- this box's pill whose menu is open: { cmd, title, picking, mods } (its Key row)
 local menuKey = nil -- that menu: 'wpn' (weapon modes and picks) or a mode's cycle name
 local menuCol = nil -- the right-clicked pill's colour: the current weapon mode drawn as on the bar
--- the frame being drawn; s: /meeb bar scale
-local B = { dl = nil, lh = 0, wx = nil, first = true, gapNext = nil, extra = 0, s = 1, menu = false }
 -- Hover text: each pill's name, before its full value.
 local TIP_NAME = { Weapons = 'Weapon mode', Main = 'Main pick', Sub = 'Sub pick', Range = 'Range pick',
     Ammo = 'Ammo pick',
@@ -1056,6 +1065,31 @@ local function own_row(L)
     end
     leadW[''] = lead_end()
     cells(L.lines[1], L.cols, nil, 'me')
+end
+-- settings.BarTab: all the bar shows until it is hovered: the job, and a pill for each mode or toggle that is set
+function B.TabRow()
+    B.first, B.capN = true, 0
+    if (headText ~= '') then
+        job_box(Main .. tostring(MainLV or ''), job_col(Main), '/', Sub .. tostring(SubLV or ''), job_col(Sub))
+    else put('MeebSwap', COL_HEAD) end
+    local x2 = xy(imgui.GetItemRectMax())
+    B.right = x2
+    local line, gap = own_line(), 12
+    for _, id in ipairs(LINE_COLS) do
+        local e = line[id]
+        if (e ~= nil) and (e.kind == 'set') then
+            local w = math.floor((gcdisplay.PILL_LEAD + gcdisplay.PILL_TAIL) * B.s + textw(e.text) + 0.5)
+            place(gap)
+            gap = 5
+            local x, y = xy(imgui.GetCursorScreenPos())
+            imgui.Dummy(va(w, B.lh))
+            if (x ~= nil) and (y ~= nil) then
+                gcdisplay.Pill(B.dl, x, y + 1, x + w, y + B.lh - 1, e.kind, e.col)
+                B.dl:AddText(va(x + gcdisplay.PILL_LEAD * B.s, y), rgba(COL_PILL_TEXT), e.text)
+                B.right = x + w
+            end
+        end
+    end
 end
 local function alt_row(L, drop, i)
     local r = drop[i]
@@ -1803,7 +1837,8 @@ do
         local t = now_
         t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8], t[9] = version, wx, wy, B.lh, B.s, probe, Attk, Def, headText
         t[10], t[11], t[12], t[13] = drop or false, src or false, ver or false, (cfg ~= nil) and cfg.BarKeys or false
-        for i = 1, 13 do if (t[i] ~= key[i]) then return false end end
+        t[14] = B.wide
+        for i = 1, 14 do if (t[i] ~= key[i]) then return false end end
         return true
     end
     function B.Again(drop, wx, wy, probe, dl) -- true: drawn
@@ -1840,6 +1875,14 @@ do
 end
 local function bar_body(drop, open, up) -- drop: the other boxes (their columns hold even while shut)
     B.first, B.gapNext, B.extra = true, nil, 0
+    if not B.wide then
+        if B.calm then B.dl = B.Keep(B.list) end
+        B.TabRow()
+        if (B.kept ~= nil) then B.Kept() end
+        B.menu = false
+        track_drag(0)
+        return
+    end
     local s = B.s
     local lay = layout(drop)
     local lead = 0
@@ -1975,11 +2018,21 @@ local function render_bar()
     local open = (drop ~= nil) and (#drop > 0) and ((now < hoverUntil) or B.menu) -- B.menu: a menu shown last frame
     local held = imgui.IsMouseDown(0)
     if held then heldSeen = true end
+    -- a tab (settings.BarTab) until it is hovered: then the whole bar, the other boxes under it
+    B.wide = (cfg.BarTab ~= true) or (now < hoverUntil) or (B.menu and true) or (B.editAt ~= nil)
     -- Not dragged yet (DisplayBarX unset, or /meeb bar pos auto): centred at the top, or with the drop on (/meeb hud,
     -- HUDOwners) at the right, leaving room for the open drop (shut, it ends short of the edge); re-placed when that
     -- width changes.
     local tx, ty = tonumber(cfg.DisplayBarX), cfg.DisplayBarY or 0
-    if (tx == nil) then
+    if (cfg.BarTab == true) then -- centred, or where it was dragged; opened, all of it stays on the screen
+        local sw, full = screen_w(), (B.endX ~= nil) and (B.endX + BAR_PAD[1] + 1) or nil
+        B.tabAt = tx or ((sw ~= nil) and (B.tabW ~= nil) and math.max(0, math.floor((sw - B.tabW) / 2))) or nil
+        if (tx == nil) then
+            local w = B.wide and full or B.tabW or barW
+            tx = ((sw ~= nil) and (w ~= nil)) and math.max(0, math.floor((sw - w) / 2)) or 300
+        elseif B.wide and (sw ~= nil) and (full ~= nil) then tx = math.max(0, math.min(tx, math.floor(sw - full))) end
+        if (tx ~= placedX) and not held then barPlaced = false end
+    elseif (tx == nil) then
         local sw = screen_w()
         local fullW = (B.endX ~= nil) and (B.endX + BAR_PAD[1] + 1) or barW -- open width: opening never moves the bar
         tx = ((sw ~= nil) and (barW ~= nil)) and math.max(0,
@@ -2024,6 +2077,8 @@ local function render_bar()
         closedFrames = open and 0 or (closedFrames + 1)
         local w, h = B.ww, B.wh
         if (w ~= nil) and (w > 0) then barW = math.floor(w + 0.5) end
+        B.shut = B.wide and 0 or ((B.shut or 0) + 1)
+        if (B.shut >= 3) then B.tabW = barW end -- the tab's own width, once the window has fit it
         if (closedFrames >= 3) then -- the bar's own height, once the window has fit it
             if (h ~= nil) and (h > 0) then barH = h end
         end
@@ -2085,11 +2140,20 @@ function gcdisplay.BarCommand(args)
         bar_save()
         say('Keys in the bar: ' .. (on and 'On' or 'Off'))
         return
+    elseif (arg == 'tab') then -- /meeb bar tab [on|off]: a small tab, the whole bar on hover; saved per character (it wins)
+        local v = (args[3] ~= nil) and string.lower(args[3]) or nil
+        if (v ~= nil) and (v ~= 'on') and (v ~= 'off') then err('usage: /meeb bar tab [on|off]'); return end
+        cfg.BarTab = (v == 'on') or ((v == nil) and (cfg.BarTab ~= true))
+        gcdisplay.TabSaved = cfg.BarTab and 'tab' or 'full'
+        barPlaced = false
+        bar_save()
+        say('Bar as a tab: ' .. (cfg.BarTab and 'On (hover it for the whole bar)' or 'Off'))
+        return
     elseif (arg == 'on') then cfg.DisplayBar = true
     elseif (arg == 'off') then cfg.DisplayBar = false
     elseif (arg == nil) then cfg.DisplayBar = (cfg.DisplayBar ~= true)
     else
-        err('usage: /meeb bar [on|off|pos x y|reset|scale N|theme name|keys on|off]')
+        err('usage: /meeb bar [on|off|pos x y|reset|scale N|theme name|keys on|off|tab on|off]')
         return
     end
     gcdisplay.Update()

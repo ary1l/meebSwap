@@ -77,6 +77,7 @@
 | `/checksets [all]` | Bad names, empty sets, gear not owned or in the wrong bag |
 | `/meeb bar` `/meeb hud` | Status bar / boxes under it ([Bar](bar.md)) |
 | `/meeb bar scale <0.5-3>` `/meeb bar keys [on\|off]` | Bar size / keys on pills |
+| `/meeb bar tab [on\|off]` | A small tab, the whole bar on hover |
 | `/meeb grid [on\|off]` | Worn-gear grid ([Gear grid](bar.md#gear-grid-gcgrid)) |
 | `/meeb grid scale` `alpha` `bg` `reset` | Its size, opacity, panel, spot |
 | `/meeb grid settings` | MeebSwap settings, Gear grid page (also: right-click around the grid's icons, All grid settings...) |
