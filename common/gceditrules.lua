@@ -173,27 +173,30 @@ return function(o)
     end
 
     -- 'Midshot' / 'Preshot' when a rule wears the set on a ranged attack (TripleShot worn on Triple Shot), else nil:
-    -- the engine lays <set>_<rset mode>, <set>_TrueShot and <set>_<shot mode> over it (Create sets from this).
+    -- the engine lays <set>_<rset mode>, <set>_TrueShot and <set>_<shot mode> over it (Create sets from this). Not when
+    -- only Always wins rules wear it: they go on after all of those, so none of them would show (nil, true then).
     function M.ShotRuleUse(name)
         local list = M.List()
         if (list == nil) or (type(name) ~= 'string') then return nil end
-        local found = nil
-        local function look(rule, on)
+        local found, top = nil, false
+        local function look(rule, on, last)
             if (type(rule) == 'table') and (type(rule.wear) == 'string') and (string.lower(rule.wear) == string.lower(name))
                 and not rule.off and ((on == 'Midshot') or (on == 'Preshot')) then
-                if (found == nil) or (on == 'Midshot') then found = on end
+                if last then top = true
+                elseif (found == nil) or (on == 'Midshot') then found = on end
             end
         end
         for _, rule in ipairs(list) do
-            if type(rule) == 'table' then
+            if (type(rule) == 'table') and not rule.off then
+                local last = (rule.layer == 'top') and (rule.at == nil) -- a rule at a code spot doesn't use its layer
                 if type(rule.first) == 'table' then
-                    for _, m in ipairs(rule.first) do look(m, rule.on) end
+                    for _, m in ipairs(rule.first) do look(m, rule.on, last) end
                 else
-                    look(rule, rule.on)
+                    look(rule, rule.on, last)
                 end
             end
         end
-        return found
+        return found, (found == nil) and top
     end
 
     -- Staged for Save: the whole list (none: the line goes).

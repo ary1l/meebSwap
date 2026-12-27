@@ -434,8 +434,10 @@ local function version_rows(set)
     end
     -- a set a rule wears on a shot (TripleShot on Triple Shot, dev 12-22): the engine lays <set>_<rset mode>
     -- (gcinclude.WearRangedMode), <set>_TrueShot (WearTrueShot) and <set>_<shot mode> (WearShotMode) over it
-    local ruleShot = (not shot) and (ctx.rules ~= nil) and (ctx.rules.ShotRuleUse ~= nil)
-        and ctx.rules.ShotRuleUse(set.name) or nil
+    local ruleShot, ruleTop = nil, false -- ruleTop: only Always wins rules wear it, so nothing goes over it
+    if (not shot) and (ctx.rules ~= nil) and (ctx.rules.ShotRuleUse ~= nil) then
+        ruleShot, ruleTop = ctx.rules.ShotRuleUse(set.name)
+    end
     if ruleShot ~= nil then
         for _, m in ipairs(rsets) do row('Ranged mode (/rset)', set.name .. '_' .. m, 'with /rset ' .. m) end
         if ruleShot == 'Midshot' then
@@ -604,7 +606,7 @@ local function version_rows(set)
             if of_kind(move) then row('Moves your pet used', move, 'when your pet uses ' .. move) end
         end
     end
-    return rows
+    return rows, ruleTop
 end
 
 local function draw_versions()
@@ -613,10 +615,11 @@ local function draw_versions()
         local set = editorState.document.model.byName[ui.requestVersions]
         ui.requestVersions = nil
         if set ~= nil then
-            local rows = version_rows(set)
+            local rows, top = version_rows(set)
             local bh = nil
             for _, r in ipairs(rows) do bh = bh or r.holder end
-            ui.versions = { base = set, rows = rows, copy = { false }, custom = { '' }, buff = { '' }, holder = bh }
+            ui.versions = { base = set, rows = rows, copy = { false }, custom = { '' }, buff = { '' }, holder = bh,
+                top = top }
             imgui.OpenPopup('##gcedit_versions')
         end
     end
@@ -625,8 +628,14 @@ local function draw_versions()
     if V ~= nil then
         imgui.TextColored(palette.section, 'Create sets from ' .. V.base.name)
         imgui.PushTextWrapPos(540)
-        imgui.TextColored(palette.dim, 'Each goes on over ' .. V.base.name .. ' when its mode or buff is on. Tick the ones '
-            .. 'whose gear should differ, then Make. Nothing is written until Save + reload.')
+        if not V.top then
+            imgui.TextColored(palette.dim, 'Each goes on over ' .. V.base.name .. ' when its mode or buff is on. Tick the '
+                .. 'ones whose gear should differ, then Make. Nothing is written until Save + reload.')
+        else
+            imgui.TextColored(palette.warn, 'The rule that wears ' .. V.base.name .. ' is on Always wins, so it goes on '
+                .. 'last and /rset, True Shot and /shotset versions never show. To use them: RULES, Edit the rule, More '
+                .. 'options, Normal.')
+        end
         imgui.PopTextWrapPos()
         imgui.Checkbox('Start as a copy of ' .. V.base.name .. '##gcv_copy', V.copy)
         if imgui.IsItemHovered() then
@@ -637,7 +646,10 @@ local function draw_versions()
         local borders = ImGuiChildFlags_Borders or ImGuiChildFlags_Border or 1
         imgui.BeginChild('##gcv_list', { 540, math.min(360, (#V.rows + 6) * lh) }, borders)
         local group = nil
-        if #V.rows == 0 then imgui.TextColored(palette.dim, 'No built-in layers for this set: type an ending below.') end
+        if #V.rows == 0 then
+            imgui.TextColored(palette.dim, V.top and 'Nothing to make while its rule is on Always wins.'
+                or 'No built-in layers for this set: type an ending below.')
+        end
         for i, r in ipairs(V.rows) do
             if r.group ~= group then
                 group = r.group
