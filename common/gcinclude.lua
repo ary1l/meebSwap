@@ -4052,7 +4052,7 @@ function gcinclude.HelpRows()
         'checks : failing actions cancel, reason in chat',
         'gear   : /autogear [on|off|regen N|refresh N|dt N|petdt N], /meeb build [JOB] (the example with your gear, as <JOB>.proposed.lua), /meeb import <file> [JOB] (a GearSwap file\'s sets, the same way), /meeb edit [set|last [slot]] (set editor window, Ashita; last: the set your last action used)',
         'bugs   : /meeb bug (something wrong? keeps this moment, you tell me what happened; no GitHub account or email)',
-        'bar    : /meeb bar [on|off|pos x y|reset|scale N|theme name|keys on|off]',
+        'bar    : /meeb bar [on|off|pos x y|reset|scale N|theme name|keys on|off|tab on|off]',
         'grid   : /meeb grid [on|off|pos x y|reset|scale N|alpha N|bg on|off|lock on|off|settings] (worn gear 4x4: locks, holds, RP; settings: its page in MeebSwap settings)',
         'getgear: /meeb gear [stop] (Get gear: this job\'s gear into your Wardrobes, Packer supplies into Inventory; off the slips first by a porter moogle)',
         'pack   : /meeb pack [preview|out|stop] (by a porter moogle: gear this job doesn\'t use onto your storage slips. out: every piece it leaves out and why)',

@@ -1609,6 +1609,15 @@ menu_footer = function(prefs, names, id, setName)
         imgui.CloseCurrentPopup()
     end
     if imgui.IsItemHovered() then menu_tip('Puts every mode and on/off on this bar back to what it was right after the last load.') end
+    -- the small tab, both ways (dev 12-27: only Settings and the command told of it)
+    if line_item('##gcbar_tab', (cfg.BarTab == true) and 'always show the whole bar' or 'shrink the bar to a small tab', true) then
+        gcdisplay.BarCommand({ 'bar', 'tab', (cfg.BarTab == true) and 'off' or 'on' })
+        imgui.CloseCurrentPopup()
+    end
+    if imgui.IsItemHovered() then
+        menu_tip((cfg.BarTab == true) and 'The bar stays open, no hover needed.\nThe same as /meeb bar tab off'
+            or 'Only your Atk, Def and what is set or changed, until you hover it.\nThe same as /meeb bar tab on')
+    end
 end
 -- A toggle's load-on: its dot button and name (this box's toggle menus)
 toggle_load_row = function(prefs, name, text)
