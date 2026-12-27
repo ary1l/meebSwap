@@ -2097,8 +2097,8 @@ function gcinclude.PackPreview()
     if nOut > 0 then gcinclude.Say('   Pack leaves out ' .. nOut .. ': /meeb pack out lists each and why.') end
     part('2. Off your slips', res.unpack, 'nothing (this job\'s pieces you own nowhere, on a slip you carry)')
     part('3. Into your bags', res.fill, 'nothing (this job\'s gear is in your gear bags already)')
-    if (res.short or 0) > 0 then
-        gcinclude.Err('Preview: ' .. res.short .. ' piece(s) would not fit: GearBags or Inventory full.')
+    if #(res.short or {}) > 0 then
+        gcinclude.Err('Preview: no room for ' .. table.concat(res.short, ', ') .. '. Free some Inventory slots first.')
     end
     gcinclude.Say('Preview moves nothing. 3 is planned on your bags now: pieces from 2 are not in it yet.')
     return true

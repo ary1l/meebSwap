@@ -345,22 +345,40 @@ function M.New(g, orders)
     end
 
     -- == Fill: this job's gear into the Wardrobes ==
-    local function fill_plan()
+    -- mid: slips still have pieces to come off, and this fill only makes Inventory room for them: Inventory's gear goes
+    -- to your gear bags, nothing comes in. run.short is this plan's own (dev 12-26: a stack left out while Inventory was
+    -- full for a moment was still counted at the end, after a later fill had brought it).
+    local function fill_plan(mid)
         local items, list = g.scan(), run.orders
         local used, fetch = claim(items, list)
         local free = {}
         for _, b in ipairs(M.ALL_BAGS) do free[b] = g.available(b) and g.free(b) or 0 end
         local moves = {} -- { copy, to }, in order
-        run.stayFull, run.stayUnused = {}, {}
-        -- listed gear in Inventory goes to a Wardrobe (keeps Inventory free), then gear from the other bags
-        local want = {}
-        for _, c in ipairs(items) do if used[c] and (c.bag == 0) and M.Movable(c) then want[#want + 1] = c end end
-        for _, c in ipairs(fetch) do want[#want + 1] = c end
-        local need = 0 -- pieces that need a gear bag's room (gear in Inventory, when Inventory is a gear bag, can stay)
-        for _, c in ipairs(want) do if (c.bag ~= 0) or not run.invIsGearBag then need = need + 1 end end
+        run.stayFull, run.stayUnused, run.short = {}, {}, {}
+        local mine = {} -- listed gear in Inventory: goes to a Wardrobe (keeps Inventory free)
+        for _, c in ipairs(items) do if used[c] and (c.bag == 0) and M.Movable(c) then mine[#mine + 1] = c end end
+        if mid then fetch = {} end
+        local need = #fetch -- pieces that need a gear bag's room (gear in Inventory can stay)
         local gearBags, putBags = run.gearBags, run.putBags
         local room = 0
         for _, b in ipairs(gearBags) do if b ~= 0 then room = room + free[b] end end
+        local function target(c) -- the first of your gear bags with room (gear in Inventory stays there unless a bag
+            for _, b in ipairs(gearBags) do -- before Inventory has room)
+                if b == c.bag then return nil end
+                if free[b] > 0 then return b end
+            end
+            return nil
+        end
+        local function go(c, to)
+            moves[#moves + 1] = { c, to }
+            free[to], free[c.bag] = free[to] - 1, free[c.bag] + 1
+        end
+        -- Inventory's gear first: each piece that leaves makes the room the rest needs
+        local rest = {}
+        for _, c in ipairs(mine) do
+            local to = target(c)
+            if to ~= nil then go(c, to) else rest[#rest + 1] = c end
+        end
         -- no room: gear in the Wardrobes no order names goes out to a storage bag, as much as is needed
         -- (a move between two bags that aren't Inventory goes through it: gcmove; it needs one free Inventory slot)
         if (room < need) and (free[0] > 0) then
@@ -380,8 +398,19 @@ function M.New(g, orders)
                 end
             end
         end
+        for _, c in ipairs(rest) do
+            local to = target(c)
+            if to ~= nil then go(c, to)
+            else run.stayFull[#run.stayFull + 1] = c end -- no room before Inventory in your gear bags (said, dev 12-24:
+        end                                              -- "10 off your slips" but 7 moved)
+        -- then your other bags' gear that goes to a Wardrobe (through Inventory, so before anything fills it up)
+        rest = {}
+        for _, c in ipairs(fetch) do
+            local to = target(c)
+            if (to ~= nil) and (to ~= 0) and (free[0] > 0) then go(c, to) else rest[#rest + 1] = c end
+        end
         -- supplies (not gear) into Inventory, whole stacks, until it holds the count
-        for _, o in ipairs(list) do
+        for _, o in ipairs(mid and {} or list) do
             if o.supply then
                 local have, stacks = 0, {}
                 for _, c in ipairs(items) do
@@ -398,7 +427,7 @@ function M.New(g, orders)
                         free[0], free[c.bag], have = free[0] - 1, free[c.bag] + 1, have + c.count
                         got, name = got + c.count, name or g.nameOf(c.id)
                     else
-                        run.short = (run.short or 0) + 1
+                        run.short[#run.short + 1] = c
                     end
                 end
                 if got > 0 then -- said when the run starts: what Inventory held, so a count that looks wrong can be seen
@@ -408,22 +437,9 @@ function M.New(g, orders)
                 end
             end
         end
-        for _, c in ipairs(want) do
-            local to = nil -- the first of your gear bags with room (Inventory only if it is in them; gear in it stays
-            -- there unless a bag before Inventory has room)
-            for _, b in ipairs(gearBags) do
-                if (to == nil) and (b == c.bag) then break end
-                if (to == nil) and (free[b] > 0) then to = b end
-            end
-            if (to ~= nil) and (to ~= 0) and (c.bag ~= 0) and (free[0] < 1) then to = nil end -- can't route
-            if to ~= nil then
-                moves[#moves + 1] = { c, to }
-                free[to], free[c.bag] = free[to] - 1, free[c.bag] + 1
-            elseif c.bag ~= 0 then -- (gear left in Inventory is still wearable: not counted)
-                run.short = (run.short or 0) + 1
-            else -- stays in Inventory: no room before it in your gear bags (said, dev 12-24: "10 off your slips" but 7 moved)
-                run.stayFull[#run.stayFull + 1] = c
-            end
+        for _, c in ipairs(rest) do -- the gear no Wardrobe has room for: Inventory
+            local to = target(c)
+            if (to ~= nil) and ((to == 0) or (free[0] > 0)) then go(c, to) else run.short[#run.short + 1] = c end
         end
         -- taken off a slip this run but no set or Packer list claimed that copy (augments that don't match, or the
         -- order's count was met by another copy): it stays where it came, in Inventory
@@ -604,6 +620,46 @@ function M.New(g, orders)
         return (#parts > 0) and table.concat(parts, ', ') or nil, why
     end
 
+    -- What found no room, by name with where it is now, which bags are full, and what to do; nil: everything fitted.
+    local function no_room()
+        local items, left, gear, seen = g.scan(), {}, false, {}
+        for _, c in ipairs(run.short or {}) do
+            local x = nil -- still in that bag? (it may have been moved by hand since, or be in another place in it)
+            for _, i in ipairs(items) do
+                if (i.bag == c.bag) and (i.id == c.id) and (i.extra == c.extra) and not seen[i] then x = i; break end
+            end
+            if x ~= nil then
+                seen[x], gear = true, gear or c.gear
+                left[#left + 1] = g.nameOf(c.id) .. ' (' .. g.bagName(c.bag) .. ')'
+            end
+        end
+        if run.noRoom then -- pieces still on your slips
+            local want, slips = wanted_ids(items), my_slips(items)
+            for _, sid in ipairs(M.SLIP_IDS) do
+                for _, iid in ipairs((slips[sid] ~= nil) and M.OnSlip(g.slips, sid, slips[sid].extra or '', 1) or {}) do
+                    if want[iid] then left[#left + 1], gear = g.nameOf(iid) .. ' (' .. slip_name(sid) .. ')', true end
+                end
+            end
+        end
+        if #left == 0 then return nil end
+        local open, all, names_ = false, true, {} -- the Wardrobes gear may go to: room in one? all of yours?
+        for _, b in ipairs(M.WARDROBES) do
+            if g.available(b) then
+                local used = false
+                for _, x in ipairs(run.gearBags) do if x == b then used = true end end
+                if not used then all = false
+                else names_[#names_ + 1] = g.bagName(b); if g.free(b) > 0 then open = true end end
+            end
+        end
+        local n = g.free(0)
+        local inv = (n == 0) and 'Inventory is full' or ('Inventory has only ' .. plural(n, 'free slot', 'free slots'))
+        if gear and (not open) and (#names_ > 0) then
+            local w = all and 'your Wardrobes' or few(names_, 3)
+            inv = (n == 0) and ('Inventory and ' .. w .. ' are full') or (inv .. ', and ' .. w .. ' are full')
+        end
+        return 'no room for ' .. few(left, 6) .. '. ' .. inv .. '. Free some Inventory slots, then run it again'
+    end
+
     -- == Steps ==
     local function next_step()
         run.step, run.st, run.at, run.tries, run.rounds = table.remove(run.steps, 1), 'start', g.now(), 0, 0
@@ -620,13 +676,13 @@ function M.New(g, orders)
             if run.slipsBack ~= nil then parts[#parts + 1] = run.slipsBack end
             local t = (#parts > 0) and (table.concat(parts, ', ') .. '.') or 'nothing to do.'
             local bad = {}
-            if (run.short or 0) > 0 then
-                bad[#bad + 1] = run.short .. ' piece(s) or stack(s) did not fit: your gear bags (GearBags) or Inventory are full'
-            end
             for _, n in ipairs(run.notes or {}) do bad[#bad + 1] = n end
             if run.slipsStay ~= nil then bad[#bad + 1] = run.slipsStay end
+            local full = no_room()
+            if full ~= nil then bad[#bad + 1] = full end
             if #bad > 0 then
-                stop(t .. ' Not done: ' .. table.concat(bad, '; ') .. '.', true)
+                if #parts == 0 then t = '' else t = t .. ' ' end
+                stop(t .. 'Not done: ' .. table.concat(bad, '; ') .. '.', true)
             else
                 stop(t)
             end
@@ -689,7 +745,8 @@ function M.New(g, orders)
                 if put_back(g.scan()) > 0 then run.st, run.at = 'slipback', now; return end
             end
             run.fillWait = nil
-            local moves = fill_plan()
+            local mid = #run.steps > 0
+            local moves = fill_plan(mid)
             -- what goes where, before it moves (dev 12-24: a list of every gear bag's free room, Inventory last,
             -- read as if gear was being kept in Inventory)
             local to, order = {}, {}
@@ -704,19 +761,20 @@ function M.New(g, orders)
                     .. table.concat(parts, ', ') .. '.')
             end
             local stay = {}
-            if #run.stayFull > 0 then
+            if (#run.stayFull > 0) and not mid then -- (said once, by the last fill)
                 local nm = {}
                 for _, c in ipairs(run.stayFull) do nm[#nm + 1] = g.nameOf(c.id) end
-                stay[#stay + 1] = plural(#nm, 'piece', 'pieces') .. ' stay in Inventory, no Wardrobe room left: '
+                stay[#stay + 1] = plural(#nm, 'piece stays', 'pieces stay') .. ' in Inventory, no Wardrobe room left: '
                     .. few(nm, 6)
             end
-            if #run.stayUnused > 0 then
+            if (#run.stayUnused > 0) and not mid then
                 local nm = {}
                 for _, c in ipairs(run.stayUnused) do nm[#nm + 1] = g.nameOf(c.id) end
-                stay[#stay + 1] = plural(#nm, 'piece', 'pieces') .. ' off a slip stay in Inventory, no set asks for that '
-                    .. 'copy (augments differ?): ' .. few(nm, 6)
+                stay[#stay + 1] = plural(#nm, 'piece off a slip stays', 'pieces off a slip stay') .. ' in Inventory, no '
+                    .. 'set asks for that copy (augments differ?): ' .. few(nm, 6)
             end
-            if #stay > 0 then g.say(run.label .. ': ' .. table.concat(stay, '; ') .. '.') end
+            stay = table.concat(stay, '; ')
+            if (stay ~= '') and (stay ~= run.staySaid) then run.staySaid = stay; g.say(run.label .. ': ' .. stay .. '.') end
             if run.supplies ~= nil then g.say(run.label .. ': supplies to Inventory: ' .. table.concat(run.supplies, ', ') .. '.') end
             run.supplies = nil
             run.moved = (run.moved or 0) + queue_moves(moves)
@@ -756,8 +814,20 @@ function M.New(g, orders)
             run.st, run.at = 'moving', now
         elseif run.st == 'slipback' then
             if not wait_moves(now) then run.st = 'start' end
-        elseif run.st == 'moving' then
-            if not wait_moves(now) then next_step() end
+        elseif (run.st == 'moving') and not wait_moves(now) then
+            -- the last fill is done and Inventory has room after all (what left it, extras put away): go again, a few times
+            -- at most, so "no room" is only said when there is none
+            if #run.steps == 0 then
+                if (#run.short > 0) and (g.free(0) > 0) and ((run.again or 0) < 2) then
+                    run.again, run.st = (run.again or 0) + 1, 'start'
+                    return
+                end
+                if run.noRoom and (g.free(0) > 1) and (run.noRoomTook ~= (run.took or 0)) and (g.porter() ~= nil) then
+                    run.noRoom, run.noRoomTook, run.refillTook, run.slipsFirst = nil, run.took or 0, nil, nil
+                    run.steps = { 'unpack', 'fill' }
+                end
+            end
+            next_step()
         end
     end
 
@@ -784,8 +854,8 @@ function M.New(g, orders)
                 -- most: with a few slots free each round takes a few pieces, so a run with many stopped half done
                 -- (dev 12-18: "Inventory is full" after the Wardrobes took 2 pieces)
                 if (run.refillTook ~= nil) and (run.refillTook == (run.took or 0)) then
-                    return stop('Inventory is full: no room to take pieces off your slips (this job\'s gear in it '
-                        .. 'could not go to a Wardrobe: your gear bags are full, or the rest isn\'t this job\'s gear).', true)
+                    run.noRoom = true -- the rest stays on the slips (said at the end); your other bags' gear still goes
+                    return next_step()
                 end
                 run.refillTook = run.took or 0
                 table.insert(run.steps, 1, 'unpack')
@@ -906,7 +976,7 @@ function M.New(g, orders)
                     g.say(run.label .. ': ' .. plural(total, 'piece', 'pieces') .. ' this job doesn\'t use go onto '
                         .. plural(#per, 'slip', 'slips') .. ': ' .. few(parts, 6) .. '.')
                 else
-                    g.say(run.label .. ': nothing to store: no gear on you has a slip you carry, or this job uses it.')
+                    g.say(run.label .. ': nothing to store on the slips you carry.')
                 end
                 local lo, why = pack_left_out(items, run.orders, cands), {}
                 if #lo.noSlip > 0 then
@@ -946,7 +1016,7 @@ function M.New(g, orders)
             local room = g.free(0)
             local moves, inInv = {}, 0
             if best.slip.bag ~= 0 then
-                if room < 2 then return stop('Inventory is full: no room to store on your slips.', true) end
+                if room < 2 then return stop('no room to store on your slips. Free 2 Inventory slots, then run it again.', true) end
                 note_home(best.slip)
                 moves[#moves + 1] = { best.slip, 0 }
                 room = room - 1
@@ -960,7 +1030,7 @@ function M.New(g, orders)
                     room, inInv = room - 1, inInv + 1
                 end
             end
-            if inInv == 0 then return stop('Inventory is full: no room to store on your slips.', true) end
+            if inInv == 0 then return stop('no room to store on your slips. Free 2 Inventory slots, then run it again.', true) end
             run.sid, run.before = best.slip.id, bestN
             queue_moves(moves, { quiet = true }) -- (its result shows in the storing line; a failed move still says so)
             run.st, run.at = 'moving', now
@@ -1088,8 +1158,8 @@ function M.New(g, orders)
     end
     -- What /meeb swap would do now, in a run's order, moving and trading nothing. Each part: { { name, items = { names } } },
     -- sorted by name. pack: by slip; unpack: by slip; fill: by the bag each piece goes to. short: pieces fill finds no
-    -- room for. Only slips you carry in a bag you can open here count, as in a run. Fill is planned on your bags as
-    -- they are now: pieces unpack would take off a slip are not in it yet.
+    -- room for, 'Name (bag it is in)'. Only slips you carry in a bag you can open here count, as in a run. Fill is
+    -- planned on your bags as they are now: pieces unpack would take off a slip are not in it yet.
     function r.Preview()
         if run ~= nil then return nil, run.label .. ' is running' end
         local function group(map)
@@ -1131,7 +1201,10 @@ function M.New(g, orders)
                 filled[k] = filled[k] or {}
                 table.insert(filled[k], g.nameOf(m[1].id))
             end
-            res.fill, res.short = group(filled), run.short or 0
+            res.fill, res.short = group(filled), {}
+            for _, c in ipairs(run.short) do
+                res.short[#res.short + 1] = g.nameOf(c.id) .. ' (' .. g.bagName(c.bag) .. ')'
+            end
         end)
         run = nil
         if not ok then return nil, tostring(err) end
@@ -1151,8 +1224,7 @@ function M.New(g, orders)
         if #bad2 > 0 then g.err(label .. ': PutAwayBags takes Satchel, Sack, Case, Safe, Safe 2, Locker, Storage only; '
             .. 'left out: ' .. table.concat(bad2, ', ') .. '.') end
         if g.free(0) == 0 then -- said at once; the run goes on (Get gear can free some by moving gear to the Wardrobes)
-            g.err(label .. ': Inventory is full. Gear moves between other bags and anything off or onto a slip need '
-                .. 'a free Inventory slot.')
+            g.err(label .. ': Inventory is full, so not everything may fit.')
         end
         g.listen(true)
         next_step()
