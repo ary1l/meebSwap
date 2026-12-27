@@ -489,7 +489,7 @@ return function(o)
             if imgui.IsItemHovered() then
                 set_tip('/mset is your melee mode: it changes your TP and WS gear, and with this rule your shots at the same '
                     .. 'time. ' .. (ranged and ('This file has /rset for shots: Edit, and pick /rset in place of /mset.')
-                    or ('To pick them apart: Settings > Job > Your modes, add a /rset mode (Acc). /rset acc then puts on '
+                    or ('To pick them apart: Settings > Modes > Your modes, add Acc to the /rset modes. /rset acc then puts on '
                     .. rule.on .. '_Acc by itself.')))
             end
         end
