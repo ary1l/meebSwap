@@ -59,6 +59,9 @@ A `_Default` base drops `_Default` for its endings: `Ws_Default` → `Ws_HighBuf
 On `/ra`: `Midshot`, then `Midshot_<wm>` (the `/wm` mode's own). With none, `Midshot_<gun>` from the Range item.
 Then the `/rset` (or `/mset`) ending on each set worn, then `_TrueShot` in range.
 
+With `/rset`, `Midshot_<mode>` doesn't take the slots of a rule's Barrage, Double Shot, Triple Shot or Overkill set;
+that set's own ending does (`Barrage_Acc`, `TripleShot_Acc`).
+
 The gun's name is matched loosely: a trailing ` +N` is dropped, and case, spaces, `_` and punctuation are ignored.
 
 | Range item | Set names that match |

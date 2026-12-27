@@ -911,7 +911,26 @@ function R.Say(rule, phase, pair)
 end
 
 -- One rule (or a `first` group's member): its test and what it does; nil and why when it can't be used.
-local function compile_one(rule, where, phase)
+-- The buffs that change the shot itself: a rule on one of them wears the gear that buff needs, so /rset's gear leaves
+-- its slots alone (gcinclude.WearRangedMode). By name, or by id as Convert writes a file's own number.
+R.SHOT_BUFFS = { ['barrage'] = true, ['double shot'] = true, ['triple shot'] = true, ['overkill'] = true,
+    [73] = true, [433] = true, [467] = true, [500] = true }
+-- The ones a rule's conditions ask for (buff, allbuffs, inside any too; nobuff doesn't count), added to out.
+function R.ShotBuffs(when, out)
+    out = out or {}
+    if type(when) ~= 'table' then return out end
+    for _, k in ipairs({ 'buff', 'allbuffs' }) do
+        for _, b in ipairs((type(when[k]) == 'table') and when[k] or { when[k] }) do
+            if R.SHOT_BUFFS[(type(b) == 'string') and string.lower(b) or b] then out[#out + 1] = b end
+        end
+    end
+    if type(when.any) == 'table' then
+        for _, alt in ipairs(when.any) do R.ShotBuffs(alt, out) end
+    end
+    return out
+end
+-- outer: the conditions of the group the rule is a choice of
+local function compile_one(rule, where, phase, outer)
     local test, err = compile_when(rule.when, where)
     if test == nil then return nil, err end
     if (rule.wear ~= nil) and (type(rule.wear) ~= 'string') then return nil, where .. ': wear must be a set name' end
@@ -927,8 +946,9 @@ local function compile_one(rule, where, phase)
     if (rule.wear == nil) and (rule.item == nil) and not rule.stop and (rule.first == nil) then
         return nil, where .. ': wears nothing (wear, item or stop)'
     end
+    local shot = ((phase == 'Preshot') or (phase == 'Midshot')) and R.ShotBuffs(rule.when, R.ShotBuffs(outer)) or {}
     return { test = test, wear = rule.wear, exact = (rule.exact == true), item = rule.item, stop = (rule.stop == true),
-        words = R.Say(rule, phase), note = rule.note } -- in chat and Equip order: the editor's own sentence
+        shot = (#shot > 0) and shot or nil, words = R.Say(rule, phase), note = rule.note } -- in chat and Equip order: the editor's own sentence
 end
 
 -- rules: gcinclude.Rules. The compiled form: [phase] = { job = { ... }, top = { ... } }, each entry a rule or a
@@ -960,7 +980,7 @@ function R.Compile(rules)
                     entry = { group = {}, test = test, index = i, words = R.Say(rule), note = rule.note }
                     for j, member in ipairs(rule.first) do
                         local m, merr = nil, where .. ' choice ' .. j .. ': not a table'
-                        if type(member) == 'table' then m, merr = compile_one(member, where .. ' choice ' .. j, rule.on) end
+                        if type(member) == 'table' then m, merr = compile_one(member, where .. ' choice ' .. j, rule.on, rule.when) end
                         if m == nil then
                             err = merr
                             break

@@ -45,6 +45,7 @@
 - Set editor, Rules page: two rules for the same moment say how they stack ("put on Midshot_Acc, under Barrage", then "put on Barrage, over Midshot_Acc"). A rule whose set has no gear in it is marked **empty set**, and a shot rule that goes by /mset is marked **melee mode**, with what that means on hover.
 - RNG example job file: Barrage is one rule and one set (accuracy gear with the Orion Bracers in it) instead of two rules, and it wins over DoubleShot when both are up. New RNG files get this; one you already have isn't changed.
 - Rules page > Convert: a shot check for accuracy becomes a /rset rule on a job file that has /rset modes. It became a /mset rule before, so /mset acc changed your shots too.
+- /rset (accuracy mode and any other ranged mode) leaves the gear of your Barrage, Double Shot, Triple Shot and Overkill rules on. `/rset acc` put Midshot_Acc over it before, so Orion Bracers came off under Barrage. Midshot_Acc still fills the other slots. If you want other pieces there in accuracy mode, make `Barrage_Acc` or `TripleShot_Acc`. Without /rset modes, or with a rule on Always wins, nothing changes.
 
 ## MeebSwap 0.99.21
 

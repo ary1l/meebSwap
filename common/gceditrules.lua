@@ -50,6 +50,10 @@ return function(o)
     local JOB_NOTE = 'Goes on right after your job file\'s own gear for this moment (as if it were one more line of it). '
         .. 'What MeebSwap adds by itself (weapon mode, TH, Hoxne, buff sets, obi, SIR) still goes on after it and wins '
         .. 'the slots both use.'
+    -- added to it on a shot (gcinclude.WearRangedMode's keep)
+    local SHOT_NOTE = '\n\nOn a shot, /rset gear (Midshot_Acc) goes on after it too. A rule on Barrage, Double Shot, Triple '
+        .. 'Shot or Overkill keeps its own pieces over that; /rset fills the other slots. To change them with /rset, make '
+        .. '<set>_<mode> (Barrage_Acc).'
     -- Where Convert left gcinclude.RulesAt('Midcast 2'), read from the job file (as it will be once a staged Convert
     -- is saved): what comes right after it, 'before skill set'.
     local spotCache, planSpots = {}, {}
@@ -490,7 +494,7 @@ return function(o)
                 set_tip('/mset is your melee mode: it changes your TP and WS gear, and with this rule your shots at the same '
                     .. 'time. ' .. (ranged and ('This file has /rset for shots: Edit, and pick /rset in place of /mset.')
                     or ('To pick them apart: Settings > Modes > Your modes, add Acc to the /rset modes. /rset acc then puts on '
-                    .. rule.on .. '_Acc by itself.')))
+                    .. rule.on .. '_Acc by itself, under the pieces of your Barrage and Double / Triple Shot rules.')))
             end
         end
         if rule.off then chip('off', palette.dim, palette.chipBg) end
@@ -1030,7 +1034,9 @@ return function(o)
             imgui.TextColored(palette.dim, 'Layer')
             imgui.SameLine(90)
             if button('Normal##rb_job', (not e.top[1]) and 'accent' or 'plain') then e.top[1] = false end
-            if imgui.IsItemHovered() then set_tip(JOB_NOTE) end
+            if imgui.IsItemHovered() then
+                set_tip(JOB_NOTE .. (((e.phase == 'Midshot') or (e.phase == 'Preshot')) and SHOT_NOTE or ''))
+            end
             imgui.SameLine()
             if button('Always wins##rb_top', e.top[1] and 'accent' or 'plain') then e.top[1] = true end
             if imgui.IsItemHovered() then set_tip(TOP_NOTE) end

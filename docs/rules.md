@@ -15,6 +15,9 @@ and `/mset` versions. Rules are the extras: Fealty while Cover is up, a body pie
 
 Later rules win a slot both name. **Off** keeps a rule unused.
 
+On a shot, `/rset` gear (`Midshot_Acc`) goes on over a rule's set, except one on Barrage, Double Shot, Triple Shot or
+Overkill: that one keeps its pieces. Make `Barrage_Acc` to change them with `/rset acc`.
+
 ## In the file
 
 ```lua
@@ -37,7 +40,8 @@ gcinclude.Rules = {
 ## Convert your code
 
 The Rules page lists your job file's `if`s. **Convert** turns the ones it can into rules, after checking both give
-the same gear over 400 test states per handler. The rest stays code, with why.
+the same gear over 400 test states per handler. The rest stays code, with why. One difference: a Barrage or Double / Triple Shot
+`if` in code is under `/rset` gear, as a rule its pieces stay on.
 
 ## Adopt a plain LuAshitacast file
 

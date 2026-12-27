@@ -1345,16 +1345,29 @@ end
 -- Named so /meeb edit's layer record says a rule put it on (gceditactions: ruleWear, ruleEquip).
 local function ruleWear(name, exact, entry)
     ruleNote(entry, name)
+    local track = gcinclude.ShotTrack
+    if (track ~= nil) then track.rule = gcinclude.ShotRuleUp(entry) end
     if exact then
         local set = gcinclude.FindSet(name)
         if (set ~= nil) then gFunc.EquipSet(set) end
     else
         gcinclude.ByName(name)
     end
+    if (track ~= nil) then track.rule = false end
 end
 local function ruleEquip(slot, item, entry)
     ruleNote(entry, 'ruleEquip()')
+    local track = gcinclude.ShotTrack
+    if (track ~= nil) then track.rule = gcinclude.ShotRuleUp(entry) end
     gFunc.Equip(slot, item)
+    if (track ~= nil) then track.rule = false end
+end
+-- The rule is on Barrage, Double Shot, Triple Shot or Overkill (gcrules.SHOT_BUFFS) and that buff is up.
+function gcinclude.ShotRuleUp(entry)
+    for _, b in ipairs((entry ~= nil) and entry.shot or {}) do
+        if gcinclude.BuffCount(b) > 0 then return true end
+    end
+    return false
 end
 local rulesApi = {
     player = function() return gData.GetPlayer() end,
@@ -1611,17 +1624,22 @@ function gcinclude.WrapHoldHandlers()
                 end
                 local result
                 local shot = (name ~= 'HandleItem')
-                if shot then gcinclude.WornSets = {} end
+                if shot then
+                    gcinclude.WornSets = {}
+                    gcinclude.ShotTrack = gcinclude.HasRangedModes() and { keep = {}, rule = false } or nil
+                end
                 if (type(original) == 'function') then result = original(...) end
                 local phase = RULE_PHASE[name]
                 local worn = nil
                 -- the sets the job file and its job rules wore (a DoubleShot rule's too), for the /rset and True Shot sets
                 local stopped = gcinclude.RunRules(phase, 'job')
-                if shot then worn, gcinclude.WornSets = gcinclude.WornSets, nil end
+                local track = gcinclude.ShotTrack
+                if shot then worn, gcinclude.WornSets, gcinclude.ShotTrack = gcinclude.WornSets, nil, nil end
                 if stopped then return result end
-                -- /rset: the ranged mode over the job's and job rules' shot gear, under the top rules
+                -- /rset: the ranged mode over the job's and job rules' shot gear, under the top rules; not over the pieces
+                -- of a rule on Barrage, Double / Triple Shot or Overkill (track.keep)
                 if shot and not ((gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true)) then
-                    gcinclude.WearRangedMode(phase, worn)
+                    gcinclude.WearRangedMode(phase, worn, (track ~= nil) and track.keep or nil)
                     gcinclude.WearTrueShot(phase, worn)
                     -- /shotset: <rule-worn set>_<shot mode> (TripleShot_TP) while Double / Triple Shot or Overkill is up
                     gcinclude.WearShotMode(phase, worn)
@@ -1820,6 +1838,24 @@ function gcinclude.NoteSet(set)
         name = setNameOf[set]
     end
     if (type(name) == 'string') then table.insert(gcinclude.WornSets, name) end
+    if (gcinclude.ShotTrack ~= nil) then
+        local t = (type(set) == 'string') and gcinclude.FindSet(set) or set
+        for slot, item in pairs((type(t) == 'table') and t or {}) do
+            gcinclude.NoteShotSlot(slot, item, #gcinclude.WornSets)
+        end
+    end
+end
+
+-- While a shot's gear goes on (the job file's, then its rules'): who had each slot last. keep[slot index] = the place in
+-- WornSets of the set a Barrage / Double Shot / Triple Shot / Overkill rule put there; gone when anything else takes
+-- the slot after it.
+gcinclude.ShotTrack = nil
+function gcinclude.NoteShotSlot(slot, item, at)
+    if (item == nil) or (item == '') then return end
+    local idx = slotOf(slot)
+    if (idx ~= nil) and (idx ~= 0) then
+        gcinclude.ShotTrack.keep[idx] = gcinclude.ShotTrack.rule and at or nil
+    end
 end
 
 -- LuAshitacast's Packer list (profile.Packer): with every set's gear, what Get gear fetches (gcmoogle.lua). Filled once per
@@ -2248,14 +2284,18 @@ end
 -- /rset <mode> (not Default): on a shot (phase 'Preshot' / 'Midshot'), <phase>_<mode> first, then each set the shot
 -- wore's <name>_<mode> (Midshot_Chango_Acc, Preshot_FlurryII_Acc), in the order they went on. Main/Sub/Range/Ammo
 -- left out of each. Nothing when the job has no ranged modes, so a job without RangedModes works as before.
-function gcinclude.WearRangedMode(phase, worn)
+-- keep (NoteShotSlot): the slots a Barrage / Double Shot / Triple Shot / Overkill rule's set holds. Only that set's own
+-- <name>_<mode> (Barrage_Acc), or one worn after it, goes over them; Midshot_Acc fills the rest.
+function gcinclude.WearRangedMode(phase, worn, keep)
     if not gcinclude.HasRangedModes() then return end
     local mode = gcdisplay.GetCycle('RangedSet')
     if (mode == nil) or (mode == 'Default') then return end
     local names, done = { phase .. '_' .. mode }, {}
     local suffix = '_' .. string.lower(mode)
-    for _, n in ipairs(worn or {}) do
+    local at = {} -- [candidate, lowercase] = the last place in worn of the set it belongs to
+    for i, n in ipairs(worn or {}) do
         local l = string.lower(n)
+        at[l .. suffix] = i
         -- a set already of this mode (Midshot_Acc from RangedAcc) is not stacked again (Midshot_Acc_Acc)
         if (string.sub(l, -#suffix) ~= suffix) and (l ~= string.lower(phase)) then
             names[#names + 1] = n .. '_' .. mode
@@ -2265,7 +2305,18 @@ function gcinclude.WearRangedMode(phase, worn)
         local set = gcinclude.FindSet(cand)
         if (type(set) == 'table') and not done[set] then
             done[set] = true
-            gFunc.EquipSet(rangedGear(set, cand))
+            local gear, mine, less = rangedGear(set, cand), at[string.lower(cand)] or 0, nil
+            for slot in pairs((keep ~= nil) and (next(keep) ~= nil) and gear or {}) do
+                if (keep[slotOf(slot) or 0] or 0) > mine then
+                    if (less == nil) then
+                        less = {}
+                        for k, v in pairs(gear) do less[k] = v end
+                        labelOf[less] = cand
+                    end
+                    less[slot] = nil
+                end
+            end
+            gFunc.EquipSet(less or gear)
         end
     end
 end
@@ -3076,6 +3127,9 @@ function gcinclude.WrapEquip()
         return r
     end
     gFunc.Equip = function(slot, item)
+        if (gcinclude ~= nil) and (gcinclude.ShotTrack ~= nil) and (gcinclude.WornSets ~= nil) then
+            gcinclude.NoteShotSlot(slot, item, #gcinclude.WornSets + 0.5) -- over the sets worn so far
+        end
         if (gcinclude ~= nil) and (gcinclude.HoxneOn ~= nil) and gcinclude.HoxneOn() and (slotOf(slot) == 3)
             and gcinclude.NeedsAmmo(item) then
             return
