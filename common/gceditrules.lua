@@ -422,6 +422,32 @@ return function(o)
         return nil
     end
     M.NameCover = name_cover
+    -- The rule's set is in the file with nothing in it (and no version of it either, when those go on too).
+    local function empty_set(rule)
+        local doc = editorState.document
+        local model = (doc ~= nil) and doc.model or nil
+        local filled = (o.ctx ~= nil) and o.ctx.filled or nil
+        if (filled == nil) or (type(rule.wear) ~= 'string') or (model == nil) or (model.byLower == nil) then return false end
+        local lw = string.lower(rule.wear)
+        if (model.byLower[lw] == nil) or filled(rule.wear) then return false end
+        if not rule.exact then
+            for _, s in ipairs(model.list or {}) do
+                if string.sub(string.lower(s.name), 1, #lw + 1) == (lw .. '_') then return false end
+            end
+        end
+        return (rule.item == nil) and not rule.stop
+    end
+    -- A shot's rule that goes by /mset, the melee mode (a job file's older RangedAcc() check, made into a rule).
+    local function melee_mode_shot(rule)
+        local m = ((rule.on == 'Midshot') or (rule.on == 'Preshot')) and (type(rule.when) == 'table') and rule.when.mode or nil
+        return (type(m) == 'table') and (m.mset ~= nil)
+    end
+    local function has_ranged_modes()
+        local v = files.Job('RangedModes')
+        if type(v) ~= 'table' then return false end
+        for _, m in ipairs(v) do if string.lower(tostring(m)) ~= 'default' then return true end end
+        return false
+    end
 
     local function tags(rule)
         pill(R.PHASE_LABEL[rule.on] or tostring(rule.on), palette.blue, palette.selBg)
@@ -450,6 +476,23 @@ return function(o)
                     .. 'your code puts on after that line.')
             end
         end
+        if empty_set(rule) then
+            chip('empty set', palette.warn, palette.warnBg)
+            if imgui.IsItemHovered() then
+                set_tip(rule.wear .. ' has no gear in it, so this rule changes nothing yet. Fill ' .. rule.wear
+                    .. ' in SETS, or delete the rule.')
+            end
+        end
+        if melee_mode_shot(rule) then
+            local ranged = has_ranged_modes()
+            chip('melee mode', ranged and palette.warn or palette.dim, ranged and palette.warnBg or palette.chipBg)
+            if imgui.IsItemHovered() then
+                set_tip('/mset is your melee mode: it changes your TP and WS gear, and with this rule your shots at the same '
+                    .. 'time. ' .. (ranged and ('This file has /rset for shots: Edit, and pick /rset in place of /mset.')
+                    or ('To pick them apart: Settings > Job > Your modes, add a /rset mode (Acc). /rset acc then puts on '
+                    .. rule.on .. '_Acc by itself.')))
+            end
+        end
         if rule.off then chip('off', palette.dim, palette.chipBg) end
         if (rule.note or '') ~= '' then
             imgui.SameLine(0, 10)
@@ -461,6 +504,12 @@ return function(o)
         imgui.PushTextWrapPos(0)
         if col ~= nil then imgui.TextColored(col, text) else imgui.TextUnformatted(text) end
         imgui.PopTextWrapPos()
+    end
+    local saidOf = {} -- the list's sentences, made once per list (an edit makes a new one)
+    local function said_in(list, i)
+        if saidOf.list ~= list then saidOf = { list = list } end
+        saidOf[i] = saidOf[i] or R.Say(list[i], nil, R.Stacked(list, i))
+        return saidOf[i]
     end
     -- A rule as a card: what it does, as a sentence; under it its tags and its buttons.
     local function draw_rule_row(list, i)
@@ -488,7 +537,7 @@ return function(o)
             if button('Delete##rule_delg_' .. i, 'danger') then take_out(list, i) end
             if imgui.IsItemHovered() then set_tip('Take out the whole group.') end
         else
-            sentence(R.Say(rule), col)
+            sentence(said_in(list, i), col)
             tags(rule)
             row_buttons(c, list, i)
         end

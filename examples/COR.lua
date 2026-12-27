@@ -452,7 +452,7 @@ profile.OnLoad = function()
             { when = { buff = 265 }, wear = 'Preshot_FlurryI', exact = true },
         } },
         { on = 'Midshot', when = { buff = 'Triple Shot' }, wear = 'TripleShot', exact = true },
-        { on = 'Midshot', when = { buff = 'Triple Shot', mode = { mset = 'Acc' } }, wear = 'Midshot_Acc', exact = true },
+        { on = 'Midshot', when = { buff = 'Triple Shot', mode = { mset = 'Acc' } }, wear = 'Midshot_Acc', exact = true, note = 'accuracy wins over TripleShot' },
         { on = 'Ability', at = 'Ability 2', when = { any = { { name = { has = 'Roll' } }, { name = 'Double-Up' } } }, wear = 'Dt', exact = true },
         { on = 'Ability', at = 'Ability 2', when = { name = { has = 'Roll', isnt = "Bolter's Roll" } }, wear = 'Phantom Roll' },
     };

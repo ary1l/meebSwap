@@ -179,10 +179,20 @@ local sets = {
         Legs = 'Ikenga\'s Trousers',
         Feet = 'Nyame Sollerets',
     },
-    Barrage = {
+    Barrage = { -- a shot with Barrage up, over Midshot: a miss ends Barrage, so accuracy, and Orion Bracers for more shots
+        Head = 'Malignance Chapeau',
+        Neck = 'Iskur Gorget',
+        Ear1 = 'Telos Earring',
+        Ear2 = 'Crep. Earring',
+        Body = 'Malignance Tabard',
         Hands = 'Orion Bracers',
+        Ring1 = 'Crepuscular Ring',
+        Ring2 = 'Cacoethic Ring +1',
+        Waist = 'Eschan Stone',
+        Legs = 'Ikenga\'s Trousers',
+        Feet = 'Nyame Sollerets',
     },
-    Midshot_Acc = {--will be over written by barrage set still
+    Midshot_Acc = { -- /mset acc: over Midshot
         Head = 'Malignance Chapeau',
         Neck = 'Iskur Gorget',
         Ear1 = 'Telos Earring',
@@ -334,10 +344,9 @@ profile.OnLoad = function()
             { when = { buff = 581 }, wear = 'Preshot_FlurryII', exact = true },
             { when = { buff = 265 }, wear = 'Preshot_FlurryI', exact = true },
         } },
-        { on = 'Midshot', when = { buff = 'Barrage' }, wear = 'Midshot_Acc', exact = true },
-        { on = 'Midshot', when = { buff = 'Barrage' }, wear = 'Barrage', exact = true },
         { on = 'Midshot', when = { buff = 'Double Shot' }, wear = 'DoubleShot', exact = true },
-        { on = 'Midshot', when = { buff = 'Double Shot', mode = { mset = 'Acc' } }, wear = 'Midshot_Acc', exact = true },
+        { on = 'Midshot', when = { buff = 'Double Shot', mode = { mset = 'Acc' } }, wear = 'Midshot_Acc', exact = true, note = 'accuracy wins over DoubleShot' },
+        { on = 'Midshot', when = { buff = 'Barrage' }, wear = 'Barrage', exact = true },
     };
     gcinclude.Initialize();
 end

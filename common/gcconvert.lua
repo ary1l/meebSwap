@@ -833,6 +833,7 @@ local function compare(scope, op, ea, eb)
     return nil, unread(ea)
 end
 
+local rangedModes = false -- the file being planned lists gcinclude.RangedModes (C.Plan)
 -- string.contains(spell.Name, 'x'), string.find(..., 'x', 1, true), spell.Name:contains('x'), T{...}:contains(x)
 local function call_cond(scope, e)
     local p = call_path(scope, e)
@@ -846,8 +847,10 @@ local function call_cond(scope, e)
         if (not plain) and string.find(lit.v, MAGIC) then return { [key] = { pattern = lit.v } } end -- as the code reads it
         return { [key] = { has = lit.v } }
     end
-    -- gcinclude.RangedAcc(): gcdisplay.GetCycle('MeleeSet') == 'Acc' (gcinclude.lua)
-    if (p == 'gcinclude.RangedAcc') and (#e.args == 0) then return { mode = { mset = 'Acc' } } end
+    -- gcinclude.RangedAcc(): /mset Acc, or /rset Acc on a file with RangedModes (gcinclude.lua)
+    if (p == 'gcinclude.RangedAcc') and (#e.args == 0) then
+        return { mode = rangedModes and { rset = 'Acc' } or { mset = 'Acc' } }
+    end
     if (p == 'string.contains') and (#e.args == 2) then return text_arg(e.args[1], e.args[2], false) end
     if (p == 'string.find') and (#e.args >= 2) then
         local plain = (#e.args == 4) and (e.args[3].k == 'num') and (e.args[3].v == 1) and (e.args[4].k == 'bool')
@@ -1599,12 +1602,22 @@ local function keep_of(scope, text, st)
     return keep
 end
 
+-- The file has /rset: its gcinclude.RangedModes names a mode besides Default (gcsetfile RangedModes).
+function C.HasRangedModes(text)
+    local list = string.match('\n' .. (text or ''), '\n%s*gcinclude%.RangedModes%s*=%s*T?(%b{})')
+    for _, m in string.gmatch(list or '', "(['\"])(.-)%1") do
+        if (m ~= '') and (string.lower(m) ~= 'default') then return true end
+    end
+    return false
+end
+
 -- opts (from gcconvertcheck): free = { [line of a run's first if] = true }: those runs go where rules go by
 -- themselves (the check found the same gear); skip = { [handler] = why }: that handler's ifs stay code.
 function C.Plan(text, opts)
     opts = opts or {}
     local chunk, err, at = C.Parse(text)
     if chunk == nil then return nil, 'the file does not parse here: ' .. tostring(err) .. (at and (' (line ' .. line_of(text, at) .. ')') or '') end
+    rangedModes = C.HasRangedModes(text)
     local scope = file_scope(chunk)
     local plan = { handlers = {}, rules = {}, removals = {}, splices = {}, runs = {} }
     local setSlots = set_table(chunk)

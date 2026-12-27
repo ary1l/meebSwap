@@ -109,7 +109,7 @@ local function world(state, record, engine)
         if set ~= nil then wear(set) end
     end
     gc.CheckTH = function() if state.toggles.TH then wear(find('TH')); W.thWorn = true end end
-    gc.RangedAcc = function() return state.cycles.MeleeSet == 'Acc' end
+    gc.RangedAcc = function() return state.cycles[state.ranged and 'RangedSet' or 'MeleeSet'] == 'Acc' end
     gc.IsWeaponValue = function(v) return (v ~= nil) and (v ~= 'None') and (v ~= 'Unknown') end -- same as gcinclude's
     gc.CheckDefault = function() if W.onCheckDefault then W.onCheckDefault() end end
     gc.RulesAt = function(at) if W.onRulesAt then return W.onRulesAt(at) end return false end
@@ -240,11 +240,18 @@ function K.Same(text, plan, handler, rounds, seed, tick, engine)
     if chunkB == nil then return false, 'the converted file does not load: ' .. tostring(eB) end
     local phase = PHASE[handler]
     local lits, names = literals(text)
+    local ranged = C.HasRangedModes(text) -- gcinclude.RangedAcc() goes by /rset there
+    -- a mode the engine reads by name, not in the file's own code: tried too, or its rules are never compared
+    if string.find(text, 'RangedAcc', 1, true) then names[#names + 1] = 'Acc' end
     local rnd = source(seed or #text)
     local none = function() end
     local bothErr, lastErr = 0, nil -- rounds where both sides stopped with an error: nothing was compared after it
     for round = 1, rounds do
         local state = random_state(lits, rnd, names)
+        if ranged then
+            state.ranged = true
+            state.cycles.RangedSet = (rnd(2) == 1) and 'Acc' or 'Default'
+        end
         local WA = world(state, none, engine)
         local profA = load(chunkA, WA)
         local okA, errA = pcall(profA[handler])

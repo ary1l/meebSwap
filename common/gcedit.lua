@@ -757,6 +757,7 @@ local function filled(name) -- the file has the set and it puts something on (an
     end
     return false
 end
+ctx.filled = filled -- the Rules page: a rule's empty set
 
 local function ghost_of(set, slot) -- a slot's commented-out line ({ name, why, ... }), nil once dropped
     local gh = (set.ghosts ~= nil) and set.ghosts[slot] or nil

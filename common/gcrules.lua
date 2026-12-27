@@ -633,10 +633,15 @@ function R.SayWhen(when, joined)
     if joined and (#out > 1) then return table.concat(out, ', ', 1, #out - 1) .. ' and ' .. out[#out] end
     return table.concat(out, ', ')
 end
-function R.SayWear(rule)
+-- pair: the sets of rules with the same moment and conditions (R.Stacked): { under = 'Barrage' } or { over = 'Midshot_Acc' }.
+function R.SayWear(rule, pair)
     local out = {}
     if type(rule.wear) == 'string' then
         out[#out + 1] = 'put on ' .. rule.wear .. ((not rule.exact) and ' (and its /wm, /mset versions)' or '')
+        if (pair ~= nil) and (pair.over ~= nil) then out[1] = out[1] .. ', over ' .. pair.over end
+        if (pair ~= nil) and (pair.under ~= nil) then
+            out[1] = out[1] .. ', ' .. ((pair.over ~= nil) and 'and ' or '') .. 'under ' .. pair.under
+        end
     end
     if type(rule.item) == 'table' then
         for _, slot in ipairs(R.SLOTS) do
@@ -831,8 +836,28 @@ local function moment(when, phase, whatOverride)
     end
     return head, false
 end
+-- Rules with the same moment, place and conditions are one outfit in layers (an accuracy set, then one piece over it):
+-- the sets rule i goes over and under, for its sentence. nil when it stands alone. A rule that is off doesn't count.
+function R.Stacked(list, i)
+    local function key(r)
+        if (type(r) ~= 'table') or r.off or (type(r.wear) ~= 'string') or (r.first ~= nil) then return nil end
+        return table.concat({ tostring(r.on), tostring(r.at), tostring(r.layer), R.WhenWords(r.when) }, '|')
+    end
+    local mine = key(list[i])
+    if mine == nil then return nil end
+    local over, under = {}, {}
+    for j, r in ipairs(list) do
+        if (j ~= i) and (key(r) == mine) and (string.lower(r.wear) ~= string.lower(list[i].wear)) then
+            local t = (j < i) and over or under
+            t[#t + 1] = r.wear
+        end
+    end
+    if (#over == 0) and (#under == 0) then return nil end
+    return { over = (#over > 0) and either_of(over, 'and') or nil, under = (#under > 0) and either_of(under, 'and') or nil }
+end
 -- A rule as a sentence: 'When you cast Absorb-TP: put on Absorb_TP'. phase: for a `first` group's choice (no `on`).
-function R.Say(rule, phase)
+-- pair: R.Stacked's.
+function R.Say(rule, phase, pair)
     if type(rule) ~= 'table' then return '?' end
     local member = (rule.on == nil) and (phase ~= nil) -- a group's choice
     phase = rule.on or phase
@@ -882,7 +907,7 @@ function R.Say(rule, phase)
         for i, m in ipairs(rule.first) do parts[#parts + 1] = i .. ') ' .. R.Say(m, phase) end
         return head .. ', the first that fits: ' .. table.concat(parts, '  ')
     end
-    return head .. ': ' .. R.SayWear(rule)
+    return head .. ': ' .. R.SayWear(rule, pair)
 end
 
 -- One rule (or a `first` group's member): its test and what it does; nil and why when it can't be used.
