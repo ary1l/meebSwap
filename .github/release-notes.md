@@ -46,6 +46,8 @@
 - RNG example job file: Barrage is one rule and one set (accuracy gear with the Orion Bracers in it) instead of two rules, and it wins over DoubleShot when both are up. New RNG files get this; one you already have isn't changed.
 - Rules page > Convert: a shot check for accuracy becomes a /rset rule on a job file that has /rset modes. It became a /mset rule before, so /mset acc changed your shots too.
 - /rset (accuracy mode and any other ranged mode) leaves the gear of your Barrage, Double Shot, Triple Shot and Overkill rules on. `/rset acc` put Midshot_Acc over it before, so Orion Bracers came off under Barrage. Midshot_Acc still fills the other slots. If you want other pieces there in accuracy mode, make `Barrage_Acc` or `TripleShot_Acc`. Without /rset modes, or with a rule on Always wins, nothing changes.
+- Midshot_TrueShot leaves those pieces on too: in True Shot range it took Orion Bracers off under Barrage. Make `Barrage_TrueShot` to change them there.
+- **Low ammo warning** (off by default): Settings > Weapon skills > Low ammo warning. At 20 left (you can change it) the chat says so once, and the count in the gear grid turns red.
 
 ## MeebSwap 0.99.21
 

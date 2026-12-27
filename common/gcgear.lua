@@ -79,6 +79,7 @@ local COL_HEAD, COL_KEY, COL_DIM = { 0.93, 0.93, 0.96, 1.0 }, { 0.62, 0.68, 0.80
 local SOCKET = { 0.27, 0.32, 0.41, 0.55 } -- a slot's square (bg on)
 local SOCKET_BARE = { 0.27, 0.32, 0.41, 0.22 } -- the bare window: an empty slot only
 local SHADE, OUTLINE, WHITE = { 0, 0, 0, 0.45 }, { 0, 0, 0, 0.90 }, { 1, 1, 1, 1 }
+local LOW = { 1.00, 0.35, 0.35, 1 } -- the ammo count at the low ammo warning
 local MEANINGS = { 'lock', 'hold', 'feature', 'rp', 'warn' } -- warn: a swap that didn't go on
 local OWN = { lock = { 1.00, 0.35, 0.35 }, hold = { 1.00, 0.72, 0.25 }, feature = { 0.65, 0.40, 1.00 },
     rp = { 1.00, 0.48, 0.72 }, warn = { 1.00, 0.54, 0.24 } }
@@ -173,6 +174,7 @@ local function poll()
             c.rp = ok and rp or nil
         end
         c.count = (id ~= 0) and it.Count or 0
+        c.low = (c.game == 3) and (id ~= 0) and (inc ~= nil) and (inc.LowAmmoId == id) -- gcinclude.CheckLowAmmo
     end
     check_missed(now)
 end
@@ -387,7 +389,7 @@ local function marks(dl, c, x, y, cell)
     end
     if (c.item ~= nil) and ((c.stack or 1) > 1) then -- the ammo count, bottom right
         local text = tostring(c.count)
-        outlined(text, x2 - textw(text) - 2, y2 - imgui.GetTextLineHeight() + 1, WHITE)
+        outlined(text, x2 - textw(text) - 2, y2 - imgui.GetTextLineHeight() + 1, c.low and LOW or WHITE)
     end
     if c.missed then outlined('!', x + 3, y + 1, COL.warn) end -- a missed swap, top left
 end

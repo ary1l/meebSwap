@@ -51,8 +51,8 @@ return function(o)
         .. 'What MeebSwap adds by itself (weapon mode, TH, Hoxne, buff sets, obi, SIR) still goes on after it and wins '
         .. 'the slots both use.'
     -- added to it on a shot (gcinclude.WearRangedMode's keep)
-    local SHOT_NOTE = '\n\nOn a shot, /rset gear (Midshot_Acc) goes on after it too. A rule on Barrage, Double Shot, Triple '
-        .. 'Shot or Overkill keeps its own pieces over that; /rset fills the other slots. To change them with /rset, make '
+    local SHOT_NOTE = '\n\nOn a shot, /rset gear (Midshot_Acc) and Midshot_TrueShot go on after it too. A rule on Barrage, Double Shot, Triple '
+        .. 'Shot or Overkill keeps its own pieces over them; they fill the other slots. To change them with /rset, make '
         .. '<set>_<mode> (Barrage_Acc).'
     -- Where Convert left gcinclude.RulesAt('Midcast 2'), read from the job file (as it will be once a staged Convert
     -- is saved): what comes right after it, 'before skill set'.

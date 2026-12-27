@@ -15,7 +15,7 @@ and `/mset` versions. Rules are the extras: Fealty while Cover is up, a body pie
 
 Later rules win a slot both name. **Off** keeps a rule unused.
 
-On a shot, `/rset` gear (`Midshot_Acc`) goes on over a rule's set, except one on Barrage, Double Shot, Triple Shot or
+On a shot, `/rset` gear (`Midshot_Acc`) and `Midshot_TrueShot` go on over a rule's set, except one on Barrage, Double Shot, Triple Shot or
 Overkill: that one keeps its pieces. Make `Barrage_Acc` to change them with `/rset acc`.
 
 ## In the file

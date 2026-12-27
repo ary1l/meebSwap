@@ -36,6 +36,10 @@ do
             -- /trueshot on: on a shot in the weapon's sweet spot, Midshot_TrueShot over the shot's gear (gcinclude
             -- WearTrueShot); /trueshot alone shows the weapon's kind and window. TrueShotWeapons names a weapon's kind
             -- when the game data doesn't: { ['Gandiva'] = 'longbow' } (longbow shortbow crossbow gun cannon throwing)
+            -- one chat line, and a red count in the gear grid, at LowAmmoAt or fewer of the ammo worn, all your equip
+            -- bags counted (gcinclude.CheckLowAmmo)
+            LowAmmo = false,
+            LowAmmoAt = 20,
             AutoTrueShot = true, -- on by default (dev 12-15); does nothing without a Midshot_TrueShot set
             TrueShotWeapons = {},
             RegenGearHPP = 60, -- Idle_Regen below this HPP, out of combat only, 0 = never

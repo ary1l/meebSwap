@@ -1004,6 +1004,56 @@ function gcinclude.TryOnEnd(quiet)
     if not quiet then gcinclude.Say('Wear it now: done, gear swaps as before.') end
 end
 
+-- Low ammo (settings.LowAmmo, off until turned on; dev 12-27): the arrows, bolts, bullets or throwing ammo worn, counted
+-- over every bag LAC equips from. At LowAmmoAt or fewer: one chat line per item, and its count red in the gear grid
+-- (gcgear reads LowAmmoId). Said again only after it was above that. Held for 5 s first: bags still loading after a
+-- zone or a stack just used up read low for a moment. Skill 25 Archery, 26 Marksmanship, 27 Throwing (trueShotWeapon).
+gcinclude.LowAmmoId = nil
+local lowAmmo = { next = 0, said = {} }
+function gcinclude.CheckLowAmmo()
+    if (gcinclude.settings.LowAmmo ~= true) then gcinclude.LowAmmoId, lowAmmo.said = nil, {}; return end
+    local now = os.clock()
+    if (now < lowAmmo.next) then return end
+    lowAmmo.next = now + 1
+    if gcinclude.Zoning() then lowAmmo.id = nil; return end
+    local inv = AshitaCore:GetMemoryManager():GetInventory()
+    local e = inv:GetEquippedItem(3)
+    local index = (e ~= nil) and bit.band(e.Index, 0x00FF) or 0
+    local it = (index ~= 0) and inv:GetContainerItem(bit.band(e.Index, 0xFF00) / 256, index) or nil
+    local id = ((it ~= nil) and (it.Count > 0) and (it.Id ~= 0) and (it.Id ~= 65535)) and it.Id or nil
+    local r = (id ~= nil) and AshitaCore:GetResourceManager():GetItemById(id) or nil
+    if (r == nil) or ((tonumber(r.StackSize) or 1) <= 1) or (r.Skill == nil) or (r.Skill < 25) or (r.Skill > 27) then
+        gcinclude.LowAmmoId, lowAmmo.id = nil, nil
+        return
+    end
+    local at = tonumber(gcinclude.settings.LowAmmoAt) or 20
+    local n = it.Count
+    if (n <= at) then -- (a full stack on: nothing to add up)
+        n = 0
+        local bags = ((gSettings ~= nil) and (type(gSettings.EquipBags) == 'table')) and gSettings.EquipBags
+            or { 0, 8, 10, 11, 12, 13, 14, 15, 16 }
+        for _, b in pairs(bags) do
+            for i = 1, (gData.GetContainerMax(b) or 0) do
+                local x = inv:GetContainerItem(b, i)
+                if (x ~= nil) and (x.Id == id) then n = n + x.Count end
+            end
+        end
+    end
+    if (n > at) then
+        gcinclude.LowAmmoId, lowAmmo.id, lowAmmo.said[id] = nil, nil, nil
+        return
+    end
+    if (lowAmmo.id ~= id) then lowAmmo.id, lowAmmo.since = id, now end
+    if ((now - lowAmmo.since) < 5) and not lowAmmo.said[id] then gcinclude.LowAmmoId = nil; return end
+    gcinclude.LowAmmoId = id
+    if not lowAmmo.said[id] then
+        lowAmmo.said[id] = true
+        local msg = 'Low ammo: ' .. n .. ' ' .. tostring(r.Name and r.Name[1]) .. ' left.'
+        print(chat.header('MeebSwap'):append(chat.error(msg)))
+        gcinclude.Relay(msg, false)
+    end
+end
+
 function gcinclude.Tick()
     if (gcinclude.TryOnUntil ~= nil) and (os.clock() > gcinclude.TryOnUntil) then pcall(gcinclude.TryOnEnd) end
     local t0 = (gcinclude.Perf ~= nil) and perfNow() or nil
@@ -1018,6 +1068,7 @@ function gcinclude.Tick()
         end
     end
     gcinclude.HoldTick()
+    if (gcinclude.settings.LowAmmo == true) or (gcinclude.LowAmmoId ~= nil) then pcall(gcinclude.CheckLowAmmo) end
     if (t0 ~= nil) then
         gcinclude.PerfAdd('tick', t0)
         gcinclude.PerfReport()
@@ -1626,7 +1677,7 @@ function gcinclude.WrapHoldHandlers()
                 local shot = (name ~= 'HandleItem')
                 if shot then
                     gcinclude.WornSets = {}
-                    gcinclude.ShotTrack = gcinclude.HasRangedModes() and { keep = {}, rule = false } or nil
+                    gcinclude.ShotTrack = { keep = {}, rule = false }
                 end
                 if (type(original) == 'function') then result = original(...) end
                 local phase = RULE_PHASE[name]
@@ -1636,11 +1687,11 @@ function gcinclude.WrapHoldHandlers()
                 local track = gcinclude.ShotTrack
                 if shot then worn, gcinclude.WornSets, gcinclude.ShotTrack = gcinclude.WornSets, nil, nil end
                 if stopped then return result end
-                -- /rset: the ranged mode over the job's and job rules' shot gear, under the top rules; not over the pieces
-                -- of a rule on Barrage, Double / Triple Shot or Overkill (track.keep)
+                -- /rset, then True Shot: over the job's and job rules' shot gear, under the top rules; neither over the
+                -- pieces of a rule on Barrage, Double / Triple Shot or Overkill (track.keep)
                 if shot and not ((gState.PlayerAction ~= nil) and (gState.PlayerAction.Block == true)) then
                     gcinclude.WearRangedMode(phase, worn, (track ~= nil) and track.keep or nil)
-                    gcinclude.WearTrueShot(phase, worn)
+                    gcinclude.WearTrueShot(phase, worn, (track ~= nil) and track.keep or nil)
                     -- /shotset: <rule-worn set>_<shot mode> (TripleShot_TP) while Double / Triple Shot or Overkill is up
                     gcinclude.WearShotMode(phase, worn)
                     -- Buffs_Preshot / Buffs_Midshot['Aftermath: Lv.3'] and their weapon, /rset and True Shot
@@ -2284,6 +2335,22 @@ end
 -- /rset <mode> (not Default): on a shot (phase 'Preshot' / 'Midshot'), <phase>_<mode> first, then each set the shot
 -- wore's <name>_<mode> (Midshot_Chango_Acc, Preshot_FlurryII_Acc), in the order they went on. Main/Sub/Range/Ammo
 -- left out of each. Nothing when the job has no ranged modes, so a job without RangedModes works as before.
+-- gear without the slots in keep that were put on after place `mine` in worn; the same table when none is.
+function gcinclude.LessKept(gear, name, keep, mine)
+    if (keep == nil) or (next(keep) == nil) then return gear end
+    local less = nil
+    for slot in pairs(gear) do
+        if (keep[slotOf(slot) or 0] or 0) > mine then
+            if (less == nil) then
+                less = {}
+                for k, v in pairs(gear) do less[k] = v end
+                labelOf[less] = name
+            end
+            less[slot] = nil
+        end
+    end
+    return less or gear
+end
 -- keep (NoteShotSlot): the slots a Barrage / Double Shot / Triple Shot / Overkill rule's set holds. Only that set's own
 -- <name>_<mode> (Barrage_Acc), or one worn after it, goes over them; Midshot_Acc fills the rest.
 function gcinclude.WearRangedMode(phase, worn, keep)
@@ -2305,18 +2372,7 @@ function gcinclude.WearRangedMode(phase, worn, keep)
         local set = gcinclude.FindSet(cand)
         if (type(set) == 'table') and not done[set] then
             done[set] = true
-            local gear, mine, less = rangedGear(set, cand), at[string.lower(cand)] or 0, nil
-            for slot in pairs((keep ~= nil) and (next(keep) ~= nil) and gear or {}) do
-                if (keep[slotOf(slot) or 0] or 0) > mine then
-                    if (less == nil) then
-                        less = {}
-                        for k, v in pairs(gear) do less[k] = v end
-                        labelOf[less] = cand
-                    end
-                    less[slot] = nil
-                end
-            end
-            gFunc.EquipSet(less or gear)
+            gFunc.EquipSet(gcinclude.LessKept(rangedGear(set, cand), cand, keep, at[string.lower(cand)] or 0))
         end
     end
 end
@@ -2387,26 +2443,30 @@ function gcinclude.TrueShotCheck(target)
 end
 -- In the window: Midshot_TrueShot, then each set the shot wore's <name>_TrueShot (DoubleShot_TrueShot, Barrage_TrueShot),
 -- in the order they went on, so a combined set decides which pieces win when both apply. Either kind alone is enough.
-function gcinclude.WearTrueShot(phase, worn)
+-- keep: as WearRangedMode's (dev 12-27: Midshot_TrueShot took Orion Bracers off under Barrage); a kept set's own
+-- <set>_TrueShot still goes over it.
+function gcinclude.WearTrueShot(phase, worn, keep)
     if (phase ~= 'Midshot') or (gcinclude.settings.AutoTrueShot == false) then return end
     local sets, done = {}, {}
-    local function add(name)
+    local at = {} -- [set worn, lowercase] = its last place in worn
+    for i, n in ipairs(worn or {}) do at[string.lower(n)] = i end
+    local function add(name, mine)
         local set = gcinclude.FindSet(name)
         if (type(set) == 'table') and not done[set] then
             done[set] = true
-            sets[#sets + 1] = { set, name }
+            sets[#sets + 1] = { set, name, mine }
         end
     end
-    add('Midshot_TrueShot')
+    add('Midshot_TrueShot', 0)
     for _, n in ipairs(worn or {}) do
         local l = string.lower(n)
-        if (l ~= 'midshot') and (string.sub(l, -9) ~= '_trueshot') then add(n .. '_TrueShot') end
+        if (l ~= 'midshot') and (string.sub(l, -9) ~= '_trueshot') then add(n .. '_TrueShot', at[l]) end
     end
     if (#sets == 0) then return end
     -- weapon kind or distance not read (or anything failing): the shot keeps its gear as before
     local ok, inside = pcall(gcinclude.TrueShotCheck, gData.GetActionTarget())
     if not (ok and inside) then return end
-    for _, e in ipairs(sets) do gFunc.EquipSet(rangedGear(e[1], e[2])) end
+    for _, e in ipairs(sets) do gFunc.EquipSet(gcinclude.LessKept(rangedGear(e[1], e[2]), e[2], keep, e[3])) end
 end
 -- This shot's target is in the weapon's True Shot window (Auto True Shot on; false when it can't be read)
 function gcinclude.InTrueShot()

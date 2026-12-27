@@ -14,7 +14,7 @@ Later wins, slot by slot. `<weapon>` is the `/wm` mode (else `2h` / `1h` by the 
   `Buffs_Midcast` → obi/Orpheus → `SIR`.
 - **WS:** `Ws_Default` → `Ws_<weapon>` → `Ws_<mset>` → the WS's own set (and its `_<weapon>`, `_<mset>`) → `/wsset`
   (`_LowBuff` `_HighBuff` `_PDL` `_Acc` `_SubtleBlow`) → `_Dt` → `Buffs_Ws` → Moonshade → obi/Orpheus.
-- **Ranged:** `Preshot` / `Midshot` (job file) → `/rset` mode (not over a rule's Barrage, Double / Triple Shot or Overkill pieces) → `Midshot_TrueShot` → `Buffs_Preshot` / `Buffs_Midshot` → `_<weapon>` → `_<mode>` → `_<weapon>_<mode>` → the same with `_TrueShot` (in True Shot range).
+- **Ranged:** `Preshot` / `Midshot` (job file) → `/rset` mode (not over a rule's Barrage, Double / Triple Shot or Overkill pieces) → `Midshot_TrueShot` (not over them either) → `Buffs_Preshot` / `Buffs_Midshot` → `_<weapon>` → `_<mode>` → `_<weapon>_<mode>` → the same with `_TrueShot` (in True Shot range).
 
 A missing set is skipped. Make one by name in the editor and it is worn.
 
