@@ -100,8 +100,8 @@ local function set_state(new)
     end
 end
 
-local function feedback(text)
-    editorPreferences.Feedback(editorState, text)
+local function feedback(text, quick)
+    editorPreferences.Feedback(editorState, text, quick)
 end
 
 local function request_context(kind, set, slot, gear, source)
@@ -1102,7 +1102,7 @@ local function choose_item(set, slot, gear)
         feedback('Selected ' .. gear.name .. ' for ' .. count .. ' sets (unsaved).')
     else
         edit(set, slot, gear)
-        feedback('Selected ' .. gear.name .. ' for ' .. set.name .. ' / ' .. slot .. ' (unsaved).')
+        feedback('Selected ' .. gear.name .. ' for ' .. set.name .. ' / ' .. slot .. ' (unsaved).', true)
     end
     if editorState.ui.fromFill then -- picked from To fill's list: back to it, for the next one
         editorState.ui.fromFill, editorState.selection.tab = nil, 'fill'
@@ -3008,11 +3008,21 @@ local function body()
     -- in the app, Save only: MeebSwap settings is the strip's Settings (the same window, always there)
     local need = inApp and (text_w(saveLabel) + 2 * d.padding[1])
         or (text_w('MeebSwap settings') + text_w('Editor') + text_w(saveLabel) + 6 * d.padding[1] + 2 * d.spacing[1])
-    -- the last edit's message shows in the middle of the screen (DrawToast); Messages lists the recent ones
+    -- the last edit's message shows right of this button (DrawToast); Messages lists the recent ones
     local log = editorState.ui.feedbackLog
+    editorState.ui.toastSpot = nil
     if (log ~= nil) and (#log > 0) then
         imgui.SameLine(0, 14)
         if imgui.SmallButton('Messages (' .. #log .. ')##gcfeedlog') then imgui.OpenPopup('##gcfeedlog_pop') end
+        if (imgui.GetItemRectMin ~= nil) and (imgui.GetItemRectMax ~= nil) and (imgui.GetWindowPos ~= nil) then
+            local _, y1 = xy(imgui.GetItemRectMin())
+            local x2, y2 = xy(imgui.GetItemRectMax())
+            local wx = xy(imgui.GetWindowPos())
+            local ww = xy(imgui.GetWindowSize())
+            if x2 and y1 and y2 and wx and ww then
+                editorState.ui.toastSpot = { x = x2 + 12, y = (y1 + y2) / 2, right = wx + ww - need - 12 }
+            end
+        end
         if imgui.IsItemHovered() then set_tip('The editor\'s last messages, newest first.') end
         if imgui.BeginPopup('##gcfeedlog_pop') then
             imgui.PushTextWrapPos(520)

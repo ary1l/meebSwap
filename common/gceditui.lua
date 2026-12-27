@@ -152,11 +152,12 @@ function state.Load(path)
     return GcEditSession[key]
 end
 
--- The last edit's message: shown in the middle of the screen (state.DrawToast) for a few seconds, longer for long
--- ones, and kept in a short list (the Messages button) so a missed one can still be read.
-function state.Feedback(editor, text)
+-- The last edit's message: shown beside the Messages button (state.DrawToast) for a few seconds, longer for long
+-- ones, and kept in a short list (that button) so a missed one can still be read. quick: a piece picked for a slot,
+-- which the list, the slot and the unsaved count show too: 1.5 s (dev 12-27: 7 s over the gear list was "far too long").
+function state.Feedback(editor, text, quick)
     text = tostring(text)
-    local secs = math.min(12, 4 + #text / 20)
+    local secs = quick and 1.5 or math.min(8, 2.5 + #text / 25)
     editor.ui.feedback = { text = text, remaining = secs, total = secs }
     local log = editor.ui.feedbackLog or {}
     editor.ui.feedbackLog = log
@@ -164,8 +165,9 @@ function state.Feedback(editor, text)
     while #log > 20 do table.remove(log) end
 end
 
--- The message on a small box in the middle of the editor's window (at: { x, y, w, h }, its rect; none: of the screen),
--- over everything; clicks go through it.
+-- The message on a small box in the editor's top row, right of the Messages button (editor.ui.toastSpot: { x, y, right },
+-- noted as the row is drawn), where it covers nothing. With no room there: at the bottom middle of the editor's window
+-- (at: { x, y, w, h }, its rect; none: of the screen). Over everything; clicks go through it.
 function state.DrawToast(editor, imgui, color, at)
     local f = editor.ui.feedback
     if (f == nil) or (imgui.SetNextWindowPos == nil) then return end
@@ -175,9 +177,17 @@ function state.DrawToast(editor, imgui, color, at)
     local w, h = d.x or d[1], d.y or d[2]
     if (w == nil) or (h == nil) then return end
     local alpha = math.max(0, math.min(1, f.remaining / 0.6, (f.total - f.remaining) / 0.15))
-    local x, y = w / 2, h * 0.42
-    if (at ~= nil) and at.x and at.y and at.w and at.h then x, y = at.x + at.w / 2, at.y + at.h * 0.42 end
-    imgui.SetNextWindowPos({ x, y }, 0, { 0.5, 0.5 })
+    local x, y, px, py = w / 2, h - 12, 0.5, 1
+    if (at ~= nil) and at.x and at.y and at.w and at.h then x, y = at.x + at.w / 2, at.y + at.h - 12 end
+    local spot = editor.ui.toastSpot
+    if (spot ~= nil) and (imgui.CalcTextSize ~= nil) then
+        local tw = imgui.CalcTextSize(f.text)
+        tw = (type(tw) == 'table') and (tw.x or tw[1]) or tw
+        if (type(tw) == 'number') and (tw <= math.min(560, w * 0.6)) and (spot.x + tw + 24 <= spot.right) then
+            x, y, px, py = spot.x, spot.y, 0, 0.5
+        end
+    end
+    imgui.SetNextWindowPos({ x, y }, 0, { px, py })
     if imgui.SetNextWindowBgAlpha then imgui.SetNextWindowBgAlpha(0.88 * alpha) end
     -- no title, no inputs (clicks go through), sized to the text, never saved or focused
     local flags = bit.bor(ImGuiWindowFlags_NoDecoration or 43, ImGuiWindowFlags_NoInputs or 786944,
