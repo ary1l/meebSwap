@@ -1,5 +1,13 @@
 ## MeebSwap next
 
+The short version:
+- **Get gear and Pack clean up after themselves**: slips go back to their bag, job gear moves to a Wardrobe with room, and anything left out is named.
+- **Gear swaps are faster**, with nothing to set.
+- **Coming from GearSwap is easier**: more files import, their keys come along, and old `/console gs c` macros keep working.
+- Off until you turn them on: a low ammo warning, burst gear mid-cast, and the bar as a small tab.
+
+Everything:
+
 - Pack, swap and Get gear put your storage slips back in the bag they came from when they finish, and find them there next time. If that bag is full or out of reach, the slip goes to Case, Satchel or Sack. A slip you keep in Inventory stays there. Stopping early, walking off, zoning or changing jobs puts them back too.
 - Get gear: pieces just taken off a slip no longer come back "not moved" and stay in Inventory. Bag moves wait a moment after the Porter Moogle's menu closes, and a move the server didn't make is tried again (up to 3 times, never twice once it lands). Before moving, it says how many pieces go to which Wardrobe.
 - Get gear no longer ends with a red "did not fit" line when everything did. It counted a piece that had no room for a moment, while a slip's gear was still coming into Inventory, even though it was moved a few seconds later. When something really has no room, the line names each piece and the bag or slip it is in, says which bags are full and what to do. With a full Inventory, gear goes to your Wardrobes first, so supplies and the rest come in on the same run.
