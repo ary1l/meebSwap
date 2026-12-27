@@ -34,11 +34,13 @@ Twilight Cloak), Honor March (Marsyas), Aria of Passion (Loughnashade). List: `g
   needed. No other bag is ever used. Both are set in `/meeb edit` Settings, Items & Packer; drag to reorder. Supplies in
   the Packer lists (food, Remedies, Silent Oil...) come into Inventory as whole stacks until it holds the count; what
   Inventory already holds counts first. By a Porter Moogle, pieces you own nowhere come off your storage slips first.
+  This job's gear in Inventory goes to a Wardrobe too, worn armor included while you stand idle (it goes back on after).
 - **Packer lists**, in `/meeb edit` Settings, Items & Packer (Change for picks which): everyone (`Packer` in
   `meebswap-shared.lua`), this character on every job (`Packer` in `char.lua`), this job (the job file's
   `profile.Packer`, written by Save). For an item, the most specific list wins; "none here" leaves it out of one job.
   Add items by name or id; each row shows what you have.
 - **Pack** (`/meeb pack`, by a Porter Moogle): gear this job doesn't use goes onto your storage slips. Slips it brings to Inventory go back to their bag when it ends (Get gear and swap too).
+  Then this job's gear still in Inventory moves into the Wardrobe room it made.
   `PackExclude` (in `char.lua`, or `meebswap-shared.lua` for every character) lists items Pack never stores: `/meeb edit` Settings, Items & Packer
   (type part of a name, click the match), or right-click an item in the Bags tab, Never pack. `/meeb swap preview` lists what `/meeb swap` would do, in its
   order (onto slips, off slips, into your bags), moving nothing.

@@ -293,9 +293,15 @@ function M.New(g, orders)
         return false
     end
 
-    local function stop(why, bad)
+    local function stop(why, bad, cut)
         if run == nil then return end
         local label = run.label
+        -- cut short by the game (you walked off or zoned), not by you: what came off your slips so far still goes to your
+        -- Wardrobes once it's quiet (r.Tick), as the slips go home
+        local fill = false
+        for _, s in ipairs(run.steps) do if (s == 'fill') or (s == 'tidy') then fill = s end end
+        back.fill = cut and fill and { label = label, step = fill } or nil
+        if back.fill ~= nil then back.tries, back.landed, back.idle, back.at = {}, {}, g.now(), g.now() + M.SETTLE end
         if not run.slipsDone and (next(homes()) ~= nil) then -- stopped early: the slips go back once it's quiet (r.Tick)
             back.tries, back.landed, back.idle, back.at = {}, {}, g.now(), g.now() + M.SETTLE
         end
@@ -354,9 +360,19 @@ function M.New(g, orders)
         local free = {}
         for _, b in ipairs(M.ALL_BAGS) do free[b] = g.available(b) and g.free(b) or 0 end
         local moves = {} -- { copy, to }, in order
-        run.stayFull, run.stayUnused, run.short = {}, {}, {}
+        run.stayFull, run.stayUnused, run.stayHeld, run.short = {}, {}, {}, {}
         local mine = {} -- listed gear in Inventory: goes to a Wardrobe (keeps Inventory free)
         for _, c in ipairs(items) do if used[c] and (c.bag == 0) and M.Movable(c) then mine[#mine + 1] = c end end
+        -- worn from Inventory, or in your bazaar: before 12-27 skipped without a word (dev: DNC pieces stayed in Inventory
+        -- with room in Wardrobe 5). Idle, armor comes off, moves and is worn again; not while you fight, and never a
+        -- weapon, shield, ranged weapon or ammo (your TP).
+        local idle = g.status() == 0
+        for _, c in ipairs(mid and {} or items) do
+            if used[c] and (c.bag == 0) and c.gear and (c.flags ~= 0) and not NEVER[c.lname] then
+                if (c.flags == 5) and idle and (c.weapon == false) then mine[#mine + 1] = c
+                else run.stayHeld[#run.stayHeld + 1] = c end
+            end
+        end
         if mid then fetch = {} end
         local need = #fetch -- pieces that need a gear bag's room (gear in Inventory can stay)
         local gearBags, putBags = run.gearBags, run.putBags
@@ -451,14 +467,15 @@ function M.New(g, orders)
     local function queue_moves(moves, opts)
         -- in the order planned (room made first, then what fills it): one gcmove call per run of the same target,
         -- so nothing goes into a bag before what leaves it has gone (gcmove runs its queue in order)
-        local n, batch, batchTo = 0, nil, nil
+        local n, batch, batchTo, batchOff = 0, nil, nil, false
         local function flush()
-            if batch ~= nil then n = n + (g.move(batch, batchTo, opts) or 0) end
+            if batch ~= nil then n = n + (g.move(batch, batchTo, batchOff and { takeOff = 'run' } or opts) or 0) end
             batch, batchTo = nil, nil
         end
         for _, m in ipairs(moves) do
             local c, to = m[1], m[2]
-            if to ~= batchTo then flush(); batch, batchTo = {}, to end
+            local off = c.flags == 5 -- worn: taken off first
+            if (to ~= batchTo) or (off ~= batchOff) then flush(); batch, batchTo, batchOff = {}, to, off end
             batch[#batch + 1] = { bag = c.bag, index = c.index, id = c.id, name = g.nameOf(c.id), extra = c.extra }
         end
         flush()
@@ -684,7 +701,7 @@ function M.New(g, orders)
                 if #parts == 0 then t = '' else t = t .. ' ' end
                 stop(t .. 'Not done: ' .. table.concat(bad, '; ') .. '.', true)
             else
-                stop(t)
+                stop(not ((#parts == 0) and run.resumed) and t or nil)
             end
         end
     end
@@ -740,12 +757,12 @@ function M.New(g, orders)
             if settling(now) and (now - run.fillWait < M.SETTLE_MAX) then return end
             -- the last of the run: slips first, so their Inventory slots are free for what comes in and their own bag
             -- isn't filled by gear going out
-            if (#run.steps == 0) and not run.slipsFirst then
+            if (#run.steps == 0) and (run.step == 'fill') and not run.slipsFirst then
                 run.slipsFirst = true
                 if put_back(g.scan()) > 0 then run.st, run.at = 'slipback', now; return end
             end
             run.fillWait = nil
-            local mid = #run.steps > 0
+            local mid = (#run.steps > 0) or (run.step == 'tidy')
             local moves = fill_plan(mid)
             -- what goes where, before it moves (dev 12-24: a list of every gear bag's free room, Inventory last,
             -- read as if gear was being kept in Inventory)
@@ -764,8 +781,25 @@ function M.New(g, orders)
             if (#run.stayFull > 0) and not mid then -- (said once, by the last fill)
                 local nm = {}
                 for _, c in ipairs(run.stayFull) do nm[#nm + 1] = g.nameOf(c.id) end
-                stay[#stay + 1] = plural(#nm, 'piece stays', 'pieces stay') .. ' in Inventory, no Wardrobe room left: '
-                    .. few(nm, 6)
+                local why = 'no Wardrobe room left'
+                local inv = false -- GearBags with Inventory before a bag that has room: your list, kept
+                for _, b in ipairs(run.gearBags) do
+                    if b == 0 then inv = true
+                    elseif inv and g.available(b) and (g.free(b) > 0) then why = 'your GearBags setting has Inventory before ' .. g.bagName(b); break end
+                end
+                local tip = (why == 'no Wardrobe room left') and '. /meeb pack at a Porter Moogle makes room and puts them away' or ''
+                stay[#stay + 1] = plural(#nm, 'piece stays', 'pieces stay') .. ' in Inventory, ' .. why .. ': '
+                    .. few(nm, 6) .. tip
+            end
+            if (#run.stayHeld > 0) and not mid then
+                local worn, wep, baz = {}, {}, {}
+                for _, c in ipairs(run.stayHeld) do
+                    local t = (c.flags ~= 5) and baz or ((c.weapon ~= false) and wep or worn)
+                    t[#t + 1] = g.nameOf(c.id)
+                end
+                if #worn > 0 then stay[#stay + 1] = 'worn now, so still in Inventory: ' .. few(worn, 6) .. '. Run /meeb gear again when you\'re not fighting' end
+                if #wep > 0 then stay[#stay + 1] = 'in Inventory while you hold it (taking it off costs your TP): ' .. few(wep, 4) end
+                if #baz > 0 then stay[#stay + 1] = 'in your bazaar, so still in Inventory: ' .. few(baz, 4) end
             end
             if (#run.stayUnused > 0) and not mid then
                 local nm = {}
@@ -781,7 +815,7 @@ function M.New(g, orders)
             -- then Inventory down toward Packer's counts, whole stacks only, never below (a number only, never 'all',
             -- never gear), the extras into PutAwayBags: queued after the supplies that come in, and worked out again before each move (gcmove.Trim),
             -- so what came in is counted and nothing goes back and forth. PutAwayExtras = false: not done.
-            if (g.trim ~= nil) and ((g.putExtras == nil) or g.putExtras()) then
+            if (g.trim ~= nil) and (run.step == 'fill') and ((g.putExtras == nil) or g.putExtras()) then
                 local trims, seen, items = {}, {}, g.scan()
                 for _, o in ipairs(run.orders) do
                     if o.supply and o.numbered and (type(o.qty) == 'number') and (o.qty >= 0) and not seen[o.name] then
@@ -833,7 +867,7 @@ function M.New(g, orders)
 
     local function tick_unpack(now)
         local npc = g.porter()
-        if npc == nil then return stop('the Porter Moogle is out of reach; stopped.', true) end
+        if npc == nil then return stop('the Porter Moogle is out of reach; stopped.', true, true) end
         local st = run.st
         if st == 'start' then
             if (run.rounds or 0) >= M.ROUNDS then return next_step() end
@@ -956,7 +990,7 @@ function M.New(g, orders)
 
     local function tick_pack(now)
         local npc = g.porter()
-        if npc == nil then return stop('the Porter Moogle is out of reach; stopped.', true) end
+        if npc == nil then return stop('the Porter Moogle is out of reach; stopped.', true, true) end
         local st = run.st
         if st == 'start' then
             if (run.rounds or 0) >= M.ROUNDS then return next_step() end
@@ -1147,7 +1181,7 @@ function M.New(g, orders)
             did[#did + 1] = 'run stopped'
             if back.idle ~= nil then did[#did + 1] = 'your slips go back to their bags' end
         elseif back.idle ~= nil then
-            back.idle = nil
+            back.idle, back.fill = nil, nil
             did[#did + 1] = 'slips left in Inventory'
         elseif leave_menu(lastMenu) then
             did[#did + 1] = 'left the moogle\'s menu'
@@ -1214,7 +1248,7 @@ function M.New(g, orders)
     function r.Start(label, steps)
         if run ~= nil then g.err(run.label .. ' is still running.'); return false end
         run = { label = label, steps = steps, orders = orders() }
-        back.tries, back.landed, back.idle = {}, {}, nil -- (slips a stopped run left out: this one uses them, then puts them back)
+        back.tries, back.landed, back.idle, back.fill = {}, {}, nil, nil -- (slips a stopped run left out: this one uses them, then puts them back)
         -- no gear put on while a run goes (dev 12-21: the idle / town set put on what came off a slip into Inventory,
         -- and worn gear can't move, so it stayed there): every slot held until the run and its bag moves are done
         if (g.hold ~= nil) and not g.holding then g.holding = true; pcall(g.hold, true) end
@@ -1233,7 +1267,7 @@ function M.New(g, orders)
     -- A run stopped early, or the job changed in the middle of one: its slips still go back, once you're out of the
     -- moogle's menu and your bags read (r.Resume: from a new job file's load, after its own Get gear had time to start).
     local function tick_home(now)
-        if g.moving() or in_menu() then back.at = now + M.SETTLE; return end
+        if g.moving() or in_menu() or ((g.loading ~= nil) and g.loading()) then back.at = now + M.SETTLE; return end
         if now < back.at then return end
         back.at = now + M.SETTLE
         local items, seen, missing = g.scan(), {}, false
@@ -1246,6 +1280,9 @@ function M.New(g, orders)
         local said, why = back_words(stay)
         if said ~= nil then g.say('Slips: ' .. said .. '.') end
         if why ~= nil then g.err('Slips: ' .. why .. '.') end
+        local f = back.fill
+        back.fill = nil
+        if (f ~= nil) and r.Start(f.label, { f.step }) then run.resumed = true end
     end
     function r.Resume(wait)
         if (run ~= nil) or (next(homes()) == nil) then return false end
@@ -1253,7 +1290,7 @@ function M.New(g, orders)
         g.listen(true)
         return true
     end
-    function r.ForgetSlips() back.idle = nil end -- (after a fault: nothing more is tried)
+    function r.ForgetSlips() back.idle, back.fill = nil, nil end -- (after a fault: nothing more is tried)
     function r.Tick()
         if (run == nil) and (back.idle ~= nil) then tick_home(g.now()) end
         if run == nil then
@@ -1265,7 +1302,7 @@ function M.New(g, orders)
         end
         local now = g.now()
         if in_menu() then run.eventAt = now end -- (tick_fill waits M.SETTLE after the last of it)
-        if run.step == 'fill' then tick_fill(now)
+        if (run.step == 'fill') or (run.step == 'tidy') then tick_fill(now)
         elseif run.step == 'unpack' then tick_unpack(now)
         elseif run.step == 'pack' then tick_pack(now)
         elseif run.step == 'slips' then tick_slips(now) end
@@ -1325,7 +1362,7 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         say = engine.Say, err = engine.Err, available = gcmove.Available, free = gcmove.Free,
         bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
         packExclude = function() local st = engine.settings or {}; return st.PackExclude end,
-        bagName = function(b) return gcmove.BAG_NAMES[b] or tostring(b) end,
+        bagName = function(b) return gcmove.BAG_NAMES[b] or tostring(b) end, loading = gcmove.Loading,
         move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter, trim = gcmove.Trim, spare = gcmove.Spare,
         putExtras = function() return (engine.settings or {}).PutAwayExtras ~= false end,
         hold = engine.MoogleHold }
@@ -1348,6 +1385,7 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
                     out[#out + 1] = { bag = bag, index = i, id = it.Id, count = it.Count, flags = it.Flags,
                         extra = it.Extra, lname = (name ~= nil) and string.lower(name) or '',
                         gear = (r ~= nil) and ((r.Slots or 0) > 0) or false,
+                        weapon = (r == nil) or (bit.band(r.Slots or 0, 0x0F) ~= 0), -- Main, Sub, Range, Ammo
                         stack = (r ~= nil) and (r.StackSize or 1) or 1, raw = it }
                 end
             end

@@ -27,6 +27,8 @@ local OFF_WAIT = 4 -- s for a piece taken off to leave its slot
 local LEG_TRIES = 3 -- sends of one leg before it counts as refused (dev 12-24: 3 pieces 'not moved' right after the
 -- moogle's event, the 7 after them fine); each try looks first whether the last one landed late (never moved twice)
 local RETRY_GAP = 1 -- s before a leg is sent again
+local ZONE_WAIT = 60 -- s a leg waits while you zone (your bags read empty then: 'no longer in Inventory', dev 12-27)
+local ZONE_SETTLE = 4 -- s more after it, for the bags to come in
 local EVENT_WAIT = 20 -- s a leg waits while you are in an event (an NPC's menu: the server moves nothing then)
 -- Flags the game sets on an item that can't move (Bellhop skips the same): equipped, in your bazaar, equipped LS
 -- (Windower packets/fields.lua enum itemstat: 0x05 Equipped, 0x13 Active linkshell, 0x19 Bazaaring)
@@ -37,6 +39,7 @@ local inc = nil -- gcinclude: Say / Err and the slot locks (M.SetEngine)
 local legs, active, nextAt, report = {}, nil, 0, nil
 local registered = false -- the d3d_present pump
 local homes = {} -- slot kept empty -> { id, name, extra, bag }: the piece taken off there and the bag it came from
+local zoneSince = nil -- when the zoning now going on was first seen
 local releaseAfter = false -- unlock the kept slots once the put-back moves are done
 M.OnChange = nil -- fn(): the bags changed (the editor rescans)
 M.OnReport = nil -- fn(text, bad): how a run of moves went (the companion link)
@@ -157,6 +160,13 @@ local function in_event()
     return ok and (st == 4)
 end
 
+-- Zoning, or Inventory not read yet after it.
+function M.Loading()
+    local ok, z = pcall(function() return AshitaCore:GetMemoryManager():GetPlayer():GetIsZoning() end)
+    if ok and (z ~= nil) and (z ~= 0) then return true end
+    return M.Size(0) == 0
+end
+
 local function slot_name(s) return (inc ~= nil) and inc.SlotName(s) or tostring(s) end
 
 -- Take a worn piece off and keep its slot empty (lock owner 'move') until M.Release. False: someone else holds it.
@@ -164,7 +174,7 @@ local function take_off(slot, leg)
     if inc == nil then return false, 'MeebSwap is not loaded' end
     local owners = inc.LockedSlots[slot] or {}
     for o in pairs(owners) do
-        if o ~= 'move' then
+        if (o ~= 'move') and not ((leg.takeOff == 'run') and (o == 'getgear')) then
             return false, slot_name(slot) .. ' is locked (' .. tostring(inc.LockOwnerFix(o, slot)) .. ' first)'
         end
     end
@@ -173,6 +183,8 @@ local function take_off(slot, leg)
     -- PrepareEquip): free it, take the piece off, then lock it
     gState.Disabled[slot] = false
     gFunc.ForceEquipSet({ [slot_name(slot)] = 'remove' })
+    if leg.takeOff == 'run' then gState.Disabled[slot] = true; return true end -- Get gear holds every slot itself and lets
+    -- go at its end; the piece is worn again from its new bag then, so nothing is put back here
     inc.LockSlots({ slot }, 'move')
     homes[slot] = { id = leg.id, name = leg.name, extra = leg.extra, bag = leg.from } -- Release puts it back
     return true
@@ -280,7 +292,16 @@ end
 
 pump = function()
     local now = os.clock()
+    if ((active ~= nil) or (legs[1] ~= nil)) and M.Loading() then -- zoning: nothing is sent or given up on until it's over
+        zoneSince = zoneSince or now
+        if now - zoneSince < ZONE_WAIT then
+            nextAt = now + ZONE_SETTLE
+            if active ~= nil then active.deadline = nextAt + LEG_WAIT end
+            return
+        end
+    else zoneSince = nil end
     if active ~= nil then
+        if (now < nextAt) and (active.deadline > nextAt) then return end -- (just zoned: the bags are coming in)
         local leg = active
         if landed(leg) then
             if leg.trim then trim_landed(leg, now) else done(leg, now) end
@@ -376,7 +397,8 @@ end
 -- Queue moves. pieces: { { bag, index, id, name, extra?, loose? } } (extra: the copy's Extra, to know it again; loose:
 -- by its id alone, for a storage slip, whose Extra changes as things go on and off it);
 -- to: a bag id. Each piece goes through Inventory when neither end is Inventory. opts.takeOff: a worn piece is taken
--- off first and its slot kept empty (lock owner 'move', /meeb move release); else a worn piece isn't moved.
+-- off first and its slot kept empty (lock owner 'move', /meeb move release); else a worn piece isn't moved. 'run':
+-- taken off under Get gear's own hold (owner 'getgear'), no slot kept after it.
 -- Returns how many were queued and why any were not.
 function M.Move(pieces, to, opts)
     local queued, skipped = 0, {}
@@ -399,7 +421,7 @@ function M.Move(pieces, to, opts)
                 for i, r in ipairs(route) do
                     legs[#legs + 1] = { piece = piece, from = r[1], to = r[2], index = (i == 1) and p.index or nil,
                         id = p.id, extra = (not p.loose) and it.Extra or nil, loose = p.loose, count = it.Count, name = p.name, last = (i == #route),
-                        takeOff = (opts ~= nil) and (opts.takeOff == true) }
+                        takeOff = (opts ~= nil) and ((opts.takeOff == 'run') and 'run' or (opts.takeOff == true)) }
                 end
                 queued = queued + 1
             end

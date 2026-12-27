@@ -2140,7 +2140,9 @@ function gcinclude.Pack(quiet)
     end
     local runner = moogle_runner()
     if runner == nil then return false end
-    return runner.Start('Pack', { 'pack' })
+    -- tidy: this job's gear still in Inventory goes to the Wardrobe room Pack just made (dev 12-27: Get gear first, with
+    -- full Wardrobes, then Pack: the DNC pieces stayed in Inventory with Wardrobe 5 at 75/80)
+    return runner.Start('Pack', { 'pack', 'tidy' })
 end
 
 -- Pack's plan (the editor shows it before Pack runs): runner.Preview()'s { pack = { { name, items }... }, ... },
