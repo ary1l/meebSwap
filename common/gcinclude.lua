@@ -1008,7 +1008,16 @@ end
 -- over every bag LAC equips from. At LowAmmoAt or fewer: one chat line per item, and its count red in the gear grid
 -- (gcgear reads LowAmmoId). Said again only after it was above that. Held for 5 s first: bags still loading after a
 -- zone or a stack just used up read low for a moment. Skill 25 Archery, 26 Marksmanship, 27 Throwing (trueShotWeapon).
+-- Never for ammo that comes in ones, nor for a name in LowAmmoSkip (part of the name, any case).
 gcinclude.LowAmmoId = nil
+function gcinclude.NameListed(list, name)
+    if (type(list) ~= 'table') or (type(name) ~= 'string') then return false end
+    local lname = string.lower(name)
+    for _, v in ipairs(list) do
+        if (type(v) == 'string') and (v ~= '') and (string.find(lname, string.lower(v), 1, true) ~= nil) then return true end
+    end
+    return false
+end
 local lowAmmo = { next = 0, said = {} }
 function gcinclude.CheckLowAmmo()
     if (gcinclude.settings.LowAmmo ~= true) then gcinclude.LowAmmoId, lowAmmo.said = nil, {}; return end
@@ -1022,7 +1031,8 @@ function gcinclude.CheckLowAmmo()
     local it = (index ~= 0) and inv:GetContainerItem(bit.band(e.Index, 0xFF00) / 256, index) or nil
     local id = ((it ~= nil) and (it.Count > 0) and (it.Id ~= 0) and (it.Id ~= 65535)) and it.Id or nil
     local r = (id ~= nil) and AshitaCore:GetResourceManager():GetItemById(id) or nil
-    if (r == nil) or ((tonumber(r.StackSize) or 1) <= 1) or (r.Skill == nil) or (r.Skill < 25) or (r.Skill > 27) then
+    if (r == nil) or ((tonumber(r.StackSize) or 1) <= 1) or (r.Skill == nil) or (r.Skill < 25) or (r.Skill > 27)
+        or gcinclude.NameListed(gcinclude.settings.LowAmmoSkip, r.Name and r.Name[1]) then
         gcinclude.LowAmmoId, lowAmmo.id = nil, nil
         return
     end

@@ -40,6 +40,7 @@ do
             -- bags counted (gcinclude.CheckLowAmmo)
             LowAmmo = false,
             LowAmmoAt = 20,
+            LowAmmoSkip = T{ 'Hauksbok', 'Animikii', 'Bayeux' }, -- never warned about (dev 12-27); part of the name, any case
             AutoTrueShot = true, -- on by default (dev 12-15); does nothing without a Midshot_TrueShot set
             TrueShotWeapons = {},
             RegenGearHPP = 60, -- Idle_Regen below this HPP, out of combat only, 0 = never

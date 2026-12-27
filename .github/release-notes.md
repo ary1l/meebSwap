@@ -47,7 +47,7 @@
 - Rules page > Convert: a shot check for accuracy becomes a /rset rule on a job file that has /rset modes. It became a /mset rule before, so /mset acc changed your shots too.
 - /rset (accuracy mode and any other ranged mode) leaves the gear of your Barrage, Double Shot, Triple Shot and Overkill rules on. `/rset acc` put Midshot_Acc over it before, so Orion Bracers came off under Barrage. Midshot_Acc still fills the other slots. If you want other pieces there in accuracy mode, make `Barrage_Acc` or `TripleShot_Acc`. Without /rset modes, or with a rule on Always wins, nothing changes.
 - Midshot_TrueShot leaves those pieces on too: in True Shot range it took Orion Bracers off under Barrage. Make `Barrage_TrueShot` to change them there.
-- **Low ammo warning** (off by default): Settings > Weapon skills > Low ammo warning. At 20 left (you can change it) the chat says so once, and the count in the gear grid turns red.
+- **Low ammo warning** (off by default): Settings > Weapon skills > Low ammo warning. At 20 left (you can change it) the chat says so once, and the count in the gear grid turns red. Hauksbok, Animikii and Bayeux ammo is left out; add your own under Low ammo: never for.
 - Set editor > Create sets from this: a set that only an **Always wins** rule wears on your shots (TripleShot, for example) is no longer offered /rset, True Shot and /shotset versions, since that rule goes on last and hides them. A line there says so, and how to set the rule to Normal to use them.
 
 ## MeebSwap 0.99.21

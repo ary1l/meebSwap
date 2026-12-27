@@ -89,6 +89,7 @@ local settings = {
     LowAmmo = { 'On: when your arrows, bolts, bullets or throwing ammo run low, the chat says so once and the count in the '
         .. 'gear grid (/meeb grid) turns red. Every bag you can equip from is counted.', 'false' },
     LowAmmoAt = { 'Low ammo warning: at this many left, or fewer.', '20' },
+    LowAmmoSkip = { 'Ammo the low ammo warning leaves out. Part of the name is enough, any case. Ammo that comes in ones is always left out.', "{ 'Hauksbok', 'Animikii', 'Bayeux' }" },
     BlockedAmmo = { 'Protected ammo: a shot or a ranged weapon skill with one of these in your Ammo slot is stopped (Unlimited Shot lets it go), and the job\'s SafeAmmo goes on. Part of the name is enough, any case.', "{ 'Hauksbok', 'Animikii' }" },
     HoxneAutoUse = { "Hoxne Locked: uses the Ampulla when it is in ammo and Enchantment isn't up." },
     Keybinds = { 'Your keys, the whole list: { key, command }. ^ Ctrl, ! Alt, + Shift, @ Win, # Apps. A command starting with / is bound as is. {} = none.', "{ { 'F7', 'wm' }, { '^F1', '/ja \"Provoke\" <t>' } }" },
@@ -212,7 +213,7 @@ local names = {
     OrpheusPoints = "Orpheus's Sash curve", ElementGear = 'Obi, Orpheus and element gear', MBWindow = 'Magic burst window (s)', BurstMidcast = 'Burst gear mid-cast',
     MBSkills = 'Skills that magic burst', ElementSkills = 'Spell skills that get element gear', ElementalWS = 'Elemental weapon skills',
     CombatWindow = 'Combat window (s)', SIRSkip = 'Spells /sir skips', SIRDefault = 'Start with /sir on', THSkip = 'Spells /th skips', HoxneItem = 'Hoxne item',
-    HoxneLockSlots = 'Hoxne locked slots', BlockedAmmo = 'Protected ammo', LowAmmo = 'Low ammo warning', LowAmmoAt = 'Low ammo: how many left', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags', PutAwayExtras = 'Get gear: put extra supplies away', PackExclude = 'Pack: never store',
+    HoxneLockSlots = 'Hoxne locked slots', BlockedAmmo = 'Protected ammo', LowAmmo = 'Low ammo warning', LowAmmoAt = 'Low ammo: how many left', LowAmmoSkip = 'Low ammo: never for', HoxneAutoUse = 'Use the Ampulla by itself', AutoSwapOnJob = 'Gear on job change', GearBags = 'Get gear: gear bags', PutAwayBags = 'Get gear: put-away bags', PutAwayExtras = 'Get gear: put extra supplies away', PackExclude = 'Pack: never store',
     AutoGearOnJob = 'Get gear on job change (old)', AutoPackOnJob = 'Pack on job change (old)', Keybinds = 'Keys',
     XIRollSet = 'Set at a roll of 11', HUDOwners = 'HUD owners (your mains)', Theme = 'Colour theme',
     HUDAbbr = 'Short names you can type', WeaponClass = 'Weapon colours', LockstyleSet = 'Lockstyle set',
@@ -235,7 +236,7 @@ local categories = {
     -- OrpheusPoints: BG-Wiki's measured curve, not a preference: All (advanced)
     { 'Casting', { 'SIRSkip', 'THSkip', 'ElementGear', 'ElementSkills', 'MBWindow', 'MBSkills', 'BurstMidcast',
         'ElementReport', 'ReceivedSets', 'ReceivedWindow', 'MyBoxes' } },
-    { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip', '#Ranged', 'LowAmmo', 'LowAmmoAt', 'AutoTrueShot', 'TrueShotWeapons', 'BlockedAmmo' } },
+    { 'Weapon skills', { 'WScheck', 'WSdistance', 'MoonshadeTP', 'MoonshadeSlot', 'MoonshadeSkip', '#Ranged', 'LowAmmo', 'LowAmmoAt', 'LowAmmoSkip', 'AutoTrueShot', 'TrueShotWeapons', 'BlockedAmmo' } },
     -- '#Name': a heading inside the page
     { 'Items & Packer', { '#Packer', 'Packer', '#Get gear & Pack', 'AutoSwapOnJob', 'GearBags', 'PutAwayBags', 'PutAwayExtras', 'PackExclude',
         '#Warp rings', 'warp_Ring', 'mea_Ring', 'dem_Ring', 'holla_Ring',
