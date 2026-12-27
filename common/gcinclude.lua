@@ -1018,13 +1018,13 @@ function gcinclude.NameListed(list, name)
     end
     return false
 end
-local lowAmmo = { next = 0, said = {} }
+local lowAmmo = { next = 0, said = {}, since = {} } -- since: item id -> when it first read low (kept while other ammo is worn)
 function gcinclude.CheckLowAmmo()
-    if (gcinclude.settings.LowAmmo ~= true) then gcinclude.LowAmmoId, lowAmmo.said = nil, {}; return end
+    if (gcinclude.settings.LowAmmo ~= true) then gcinclude.LowAmmoId, lowAmmo.said, lowAmmo.since = nil, {}, {}; return end
     local now = os.clock()
     if (now < lowAmmo.next) then return end
     lowAmmo.next = now + 1
-    if gcinclude.Zoning() then lowAmmo.id = nil; return end
+    if gcinclude.Zoning() then lowAmmo.since = {}; return end
     local inv = AshitaCore:GetMemoryManager():GetInventory()
     local e = inv:GetEquippedItem(3)
     local index = (e ~= nil) and bit.band(e.Index, 0x00FF) or 0
@@ -1033,7 +1033,7 @@ function gcinclude.CheckLowAmmo()
     local r = (id ~= nil) and AshitaCore:GetResourceManager():GetItemById(id) or nil
     if (r == nil) or ((tonumber(r.StackSize) or 1) <= 1) or (r.Skill == nil) or (r.Skill < 25) or (r.Skill > 27)
         or gcinclude.NameListed(gcinclude.settings.LowAmmoSkip, r.Name and r.Name[1]) then
-        gcinclude.LowAmmoId, lowAmmo.id = nil, nil
+        gcinclude.LowAmmoId = nil
         return
     end
     local at = tonumber(gcinclude.settings.LowAmmoAt) or 20
@@ -1050,11 +1050,11 @@ function gcinclude.CheckLowAmmo()
         end
     end
     if (n > at) then
-        gcinclude.LowAmmoId, lowAmmo.id, lowAmmo.said[id] = nil, nil, nil
+        gcinclude.LowAmmoId, lowAmmo.since[id], lowAmmo.said[id] = nil, nil, nil
         return
     end
-    if (lowAmmo.id ~= id) then lowAmmo.id, lowAmmo.since = id, now end
-    if ((now - lowAmmo.since) < 5) and not lowAmmo.said[id] then gcinclude.LowAmmoId = nil; return end
+    if (lowAmmo.since[id] == nil) then lowAmmo.since[id] = now end
+    if ((now - lowAmmo.since[id]) < 5) and not lowAmmo.said[id] then gcinclude.LowAmmoId = nil; return end
     gcinclude.LowAmmoId = id
     if not lowAmmo.said[id] then
         lowAmmo.said[id] = true
