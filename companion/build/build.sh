@@ -3,11 +3,13 @@
 # companion/src/, Meeble as its icon) and the DLLs and licences it runs with, beside it. The build is reproducible:
 # with src/ unchanged the exe comes out the same, so commit whatever git shows changed. (app/README.md is not
 # built: it says what each file there is.)
-# Needs bash, curl, sha256sum, python3 and Node.js (Linux or WSL). Downloads are pinned by SHA-256.
+# Needs bash, sha256sum, tar, python3 and Node.js (Linux or WSL). What it builds from is in deps/ (deps/README.md), pinned by
+# SHA-256: no other server is asked. Only a file missing or changed there is downloaded, pinned the same way.
 set -euo pipefail
 B="$(cd "$(dirname "$0")" && pwd)"
 C="$(dirname "$B")"
 D="$B/downloads"
+DEPS="$B/deps"
 W="$B/work"
 APP="MeebSuite"
 OLD="GoomSuite" # the name before: the same build again, for apps that update from before the rename (src/exe.lua)
@@ -29,9 +31,26 @@ fetch() { # url sha256 file: downloaded once, checked every time
 mkdir -p "$D"
 rm -rf "$W"
 mkdir -p "$W/game/shim" "$W/app"
-fetch "$LOVE_URL" "$LOVE_SHA" "$D/love-win64.zip"
-fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
-[ -d "$B/node_modules" ] || (cd "$B" && npm ci --silent)
+kept() { # path in deps/: its files are all there and as SHA256SUMS has them
+    (cd "$DEPS" 2>/dev/null && grep "  $1" SHA256SUMS | sha256sum -c --status) || { echo "deps/$1 is missing or changed: downloading it" >&2; return 1; }
+}
+LOVE_ZIP="$DEPS/love-11.5-win64.zip"
+kept love-11.5-win64.zip || { fetch "$LOVE_URL" "$LOVE_SHA" "$D/love-win64.zip"; LOVE_ZIP="$D/love-win64.zip"; }
+CIMGUI="$DEPS/cimgui-love"
+kept cimgui-love/ || {
+    fetch "$CIMGUI_URL" "$CIMGUI_SHA" "$D/cimgui-love-win64.zip"
+    CIMGUI="$W/cimgui-love"
+    python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$D/cimgui-love-win64.zip" "$CIMGUI"
+}
+if kept npm/; then
+    rm -rf "$B/node_modules"
+    for m in pe-library-1.0.1 resedit-2.0.3; do
+        mkdir -p "$B/node_modules/${m%-*}"
+        tar -xzf "$DEPS/npm/$m.tgz" -C "$B/node_modules/${m%-*}" --strip-components=1
+    done
+else
+    (cd "$B" && npm ci --silent)
+fi
 
 # the app (game.love): src/ and cimgui-love's Lua side; LÖVE's DLLs and licence and cimgui-love's beside the exe
 cp "$C"/src/main.lua "$C"/src/conf.lua "$C"/src/exe.lua "$C"/src/link.lua "$C"/src/hotbars.lua "$C"/src/hbshare.lua "$C"/src/hbpalops.lua "$C"/src/update.lua "$C"/src/verify.lua "$C"/src/setup.lua "$C"/src/shorthand.lua "$C"/src/shxml.lua "$C"/src/bg_apple.jpg "$C"/src/bg_meeble.jpg "$C"/src/bg_grape.jpg "$C"/src/bg_forest.jpg "$W/game/"
@@ -43,18 +62,18 @@ sed -n "s/^gcinclude\.Version = '\([^']*\)'.*/\1/p" "$(dirname "$C")"/common/gci
 # the link's two files are the game's own, so both ends always speak the same
 cp "$(dirname "$C")"/common/gcserial.lua "$(dirname "$C")"/common/gclinkauth.lua "$W/game/"
 cp "$C"/src/shim/*.lua "$W/game/shim/"
-python3 -I - "$D/cimgui-love-win64.zip" "$W" "$D/love-win64.zip" <<'EOF'
-import os, sys, zipfile
+python3 -I - "$CIMGUI" "$W" "$LOVE_ZIP" <<'EOF'
+import os, shutil, sys, zipfile
 cimgui, work, love = sys.argv[1:4]
 app = os.path.join(work, 'app')
-z = zipfile.ZipFile(cimgui)
-for n in z.namelist():
-    if n.startswith('cimgui/') and not n.endswith('/') and not n.endswith('.txt'):
-        p = os.path.join(work, 'game', n)
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        open(p, 'wb').write(z.read(n))
-open(os.path.join(app, 'cimgui.dll'), 'wb').write(z.read('cimgui.dll'))
-open(os.path.join(app, 'cimgui-love-LICENSE.md'), 'wb').write(z.read('LICENSE.md'))
+for root, dirs, files in os.walk(os.path.join(cimgui, 'cimgui')):
+    for f in files:
+        if not f.endswith('.txt'):
+            p = os.path.join(work, 'game', os.path.relpath(os.path.join(root, f), cimgui))
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            shutil.copyfile(os.path.join(root, f), p)
+shutil.copyfile(os.path.join(cimgui, 'cimgui.dll'), os.path.join(app, 'cimgui.dll'))
+shutil.copyfile(os.path.join(cimgui, 'LICENSE.md'), os.path.join(app, 'cimgui-love-LICENSE.md'))
 # game.love with fixed dates and order: the same sources make the same exe
 g = zipfile.ZipFile(os.path.join(work, 'game.love'), 'w', zipfile.ZIP_DEFLATED)
 base = os.path.join(work, 'game')

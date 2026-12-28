@@ -2,8 +2,8 @@
 
 Players run `companion/app/MeebSuite.exe` as it is in the repository; nobody else needs this.
 
-`build.sh` (bash, curl, sha256sum, python3 and Node.js; Linux or WSL) downloads LÖVE 11.5 and cimgui-love (pinned by
-SHA-256) and writes into `companion/app/`: `MeebSuite.exe` (LÖVE fused with `../src`, Meeble as its icon), the
+`build.sh` (bash, sha256sum, tar, python3 and Node.js; Linux or WSL) takes LÖVE 11.5 and cimgui-love from `deps/` (pinned by
+SHA-256, see `deps/README.md`; no download) and writes into `companion/app/`: `MeebSuite.exe` (LÖVE fused with `../src`, Meeble as its icon), the
 DLLs beside it and the two licences. The link's own files, `common/gcserial.lua` and `common/gclinkauth.lua`, go in
 too, so the app and the game always speak the same. `version.txt` (the app's release, for its updater) is taken from
 `common/gcinclude.lua`'s `gcinclude.Version`: bump that before building a release. Rebuild after changing `src/` or
