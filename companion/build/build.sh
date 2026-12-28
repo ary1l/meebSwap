@@ -18,8 +18,12 @@ CIMGUI_SHA=1e64bb291965b89fbc966bfcaef5fe8e8c037c6de7b665570a6ecdcfef7298cc
 
 fetch() { # url sha256 file: downloaded once, checked every time
     if ! { [ -f "$3" ] && echo "$2  $3" | sha256sum -c --status; }; then
-        curl -fsSL -o "$3" "$1"
-        echo "$2  $3" | sha256sum -c --status || { echo "Checksum mismatch: $1" >&2; exit 1; }
+        # (a server that cuts the download off is asked again, 0.99.22's release run failed on that; a part of a file is never kept)
+        rm -f "$3" "$3.part"
+        curl -fsSL --http1.1 --retry 6 --retry-delay 5 --retry-all-errors --connect-timeout 20 --max-time 300 -o "$3.part" "$1" ||
+            { rm -f "$3.part"; echo "::error::Download failed, run it again in a few minutes: $1" >&2; exit 1; }
+        echo "$2  $3.part" | sha256sum -c --status || { rm -f "$3.part"; echo "::error::Checksum mismatch: $1" >&2; exit 1; }
+        mv "$3.part" "$3"
     fi
 }
 mkdir -p "$D"
