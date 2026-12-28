@@ -1,4 +1,4 @@
-## MeebSwap next
+## MeebSwap 0.99.23
 
 0.99.22 was held back to go out together with MeebUI. Everything in it is here.
 
