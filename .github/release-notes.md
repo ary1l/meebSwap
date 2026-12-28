@@ -1,4 +1,6 @@
-## MeebSwap 0.99.22
+## MeebSwap next
+
+0.99.22 was held back to go out together with MeebUI. Everything in it is here.
 
 The short version:
 - **Get gear and Pack clean up after themselves**: slips go back to their bag, job gear moves to a Wardrobe with room, and anything left out is named.
