@@ -1,4 +1,4 @@
-## MeebSwap next
+## MeebSwap 0.99.22
 
 The short version:
 - **Get gear and Pack clean up after themselves**: slips go back to their bag, job gear moves to a Wardrobe with room, and anything left out is named.
