@@ -44,6 +44,9 @@ M.SETTLE_MAX = 20   -- s: still in an event after this, the moves go anyway (gcm
 M.LOW = 3           -- free Inventory slots: with fewer, slips not in use go back before the run is over
 M.SLIP_BAGS = { 7, 5, 6 } -- Case, Satchel, Sack: where a slip goes when its own bag is full or out of reach
 M.BACK_WAIT = 60    -- s: after a zone, how long to wait for your bags to be read again before leaving the slips
+M.CLOSE_GAP = 2     -- s between answers that close a menu a stopped run left open (you walked off: dev 12-28)
+M.CLOSE_TRIES = 60  -- of those, at most while the moogle is out of reach (coming near it starts them again)
+M.LATE = 10         -- s: a trade's menu that comes after its run stopped is still ours, and is closed
 M.ROUNDS = 60       -- trades in one run at most (a guard: each stores up to 7 or takes off one slip's pieces)
 
 -- Menu ids by zone (Porter pack.lua / unpack.lua MenuIdByZone; Windower PorterPacker has the same, one apart).
@@ -270,7 +273,7 @@ end
 -- == The runner ==
 -- g: the game (M.Game below, or a fake): scan() -> { { bag, index, id, count, flags, extra, lname, gear } },
 --   available(bag), free(bag), move(pieces, to) (gcmove.Move), moving() (gcmove.Busy), porter() -> index, id or nil,
---   status() (your entity status), zone(), send(id, bytes), now(), slips (gcslips), bits, augOf(copy),
+--   status() (your entity status), zone(), send(id, bytes), now(), keep (a table for the open menu, kept over a job change; nil: this runner's own), slips (gcslips), bits, augOf(copy),
 --   ids(lname) -> item ids with that name that a slip holds, nameOf(id), say(text), err(text), listen(bool),
 --   homes() -> { [slip id] = the bag it came from }, kept over a job change for this character (nil: this runner's own),
 --   packExclude() -> item names Pack never stores (settings.PackExclude; nil: none), bagName(bag).
@@ -283,14 +286,45 @@ function M.New(g, orders)
     -- slips on their way back: tries by slip, where each was sent, where each landed; idle: when a run that
     -- stopped early began to wait to put them back (nil: nothing to do), at: when it looks next
     local back = { tries = {}, to = {}, landed = {} }
-    local lastMenu = nil -- the last moogle menu answered: { npcId, npcIndex, menuId } (r.Reset backs out of it)
-    local function leave_menu(m) -- only while in an event, by that same moogle (not some other NPC's menu)
-        local npc = g.porter()
-        if (m ~= nil) and (g.status() == 4) and (npc ~= nil) and (npc.index == m.npcIndex) then
-            g.send(0x5B, M.MenuPacket(m.npcId, m.npcIndex, M.LEAVE, 0, g.zone(), m.menuId))
-            return true
+    -- The moogle's event as we know it. The game never sees its menu (blocked), so only our answer ends it: until it's over
+    -- the server lets you walk but do nothing else. open: { npcId, npcIndex, menuId, zone, at, seen (your status said
+    -- event), ended (when an answer that ends it was sent), storing }; kept over a job file's load (g.keep). sent: a trade not
+    -- answered yet. bye: a run you walked away from, its line said once the menu is closed.
+    -- (dev 12-28: walked away in the middle of Pack and got stuck. The leave was only sent with the moogle in reach.)
+    local keep = g.keep or {}
+    local sent, bye = nil, nil
+    local lastMenu = nil -- the last moogle menu answered (r.Reset, when nothing is known to be open)
+    local function answer(m, para)
+        g.send(0x5B, M.MenuPacket(m.npcId, m.npcIndex, para, 0, m.zone, m.menuId))
+        m.ended = g.now()
+    end
+    -- over: your status went to event and back, or an end was sent and the status never said event, or you zoned
+    local function track(now)
+        local m = keep.open
+        if m == nil then return end
+        local z, ev = g.zone(), g.status() == 4
+        if ev then m.seen = true end
+        if ((z ~= m.zone) and (z ~= 0)) or (m.seen and not ev) or ((not m.seen) and (m.ended ~= nil) and (now - m.ended > M.RETRY)) then
+            keep.open = nil
         end
-        return false
+    end
+    -- Close what a run left open: at once, then every CLOSE_GAP until it's over. What was traded to store is stored first (as
+    -- the run would have), then plainly left: the pieces stay with you then, nothing is lost either way.
+    local function close_menu(now, leave)
+        local m = keep.open
+        if m == nil then return false end
+        if (m.closeAt ~= nil) and (now < m.closeAt) then return true end
+        local npc = g.porter()
+        local near = (npc ~= nil) and (npc.index == m.npcIndex)
+        if near and not m.near then m.closes = 0 end
+        m.near, m.closes, m.closeAt = near, (m.closes or 0) + 1, now + M.CLOSE_GAP
+        if m.closes <= M.CLOSE_TRIES then answer(m, (m.storing and (not leave) and (m.closes == 1)) and 0 or M.LEAVE) end
+        if (m.closes == 4) and not m.told then
+            m.told = true
+            g.err((m.label or 'Pack') .. ': the Porter Moogle still holds you in its menu, so you can\'t do anything. Walk back to it: '
+                .. 'it lets you go by itself.')
+        end
+        return true
     end
 
     local function stop(why, bad, cut)
@@ -305,10 +339,14 @@ function M.New(g, orders)
         if not run.slipsDone and (next(homes()) ~= nil) then -- stopped early: the slips go back once it's quiet (r.Tick)
             back.tries, back.landed, back.idle, back.at = {}, {}, g.now(), g.now() + M.SETTLE
         end
-        leave_menu(lastMenu) -- never leave you stuck in the moogle's (blocked, unseen) menu
+        if keep.open ~= nil then -- never leave you in the moogle's (blocked, unseen) menu, however far it is now
+            keep.open.label, keep.open.closeAt = label, nil
+            close_menu(g.now(), not cut)
+        end
+        bye = cut and { run = run, why = why, at = g.now() + 1 } or nil
         run = nil
         g.listen(false)
-        if why ~= nil then
+        if (why ~= nil) and not cut then
             if bad then g.err(label .. ': ' .. why) else g.say(label .. ': ' .. why) end
         end
     end
@@ -745,8 +783,10 @@ function M.New(g, orders)
         run.st, run.at = 'slipback', now
         return true
     end
-    local function trade(npc, list)
+    local function trade(npc, list, menus)
         g.send(0x36, M.TradePacket(npc.id, npc.index, list))
+        sent = { npcIndex = npc.index, menu = menus[g.zone()], at = g.now(), n = ((sent ~= nil) and sent.n or 0) + 1 }
+        run.menuWant = menus
         run.st, run.at, run.tries = 'traded', g.now(), (run.tries or 0) + 1
     end
 
@@ -867,7 +907,7 @@ function M.New(g, orders)
 
     local function tick_unpack(now)
         local npc = g.porter()
-        if npc == nil then return stop('the Porter Moogle is out of reach; stopped.', true, true) end
+        if npc == nil then return stop('you walked away from the Porter Moogle, so it stopped.', true, true) end
         local st = run.st
         if st == 'start' then
             if (run.rounds or 0) >= M.ROUNDS then return next_step() end
@@ -928,9 +968,7 @@ function M.New(g, orders)
             run.tradeItem = { index = slip.index, count = 1 }
         elseif st == 'trade_send' then
             if run.tries >= M.TRIES then return stop('the Porter Moogle did not answer the trade; stopped.', true) end
-            trade(npc, { run.tradeItem })
-            run.st = 'traded'
-            run.menuWant = M.TAKE_MENU
+            trade(npc, { run.tradeItem }, M.TAKE_MENU)
         elseif st == 'traded' then
             if now - run.at > M.RETRY then run.st = 'trade_send' end
         elseif st == 'menu' then -- the 0x034 came (OnPacket): wait to be in the event
@@ -974,6 +1012,7 @@ function M.New(g, orders)
         elseif st == 'leave_send' then
             if run.tries >= M.TRIES then return stop('could not leave the Porter Moogle\'s menu; stopped.', true) end
             g.send(0x5B, M.MenuPacket(run.npcId, run.npcIndex, M.LEAVE, 0, g.zone(), run.menuId))
+            if keep.open ~= nil then keep.open.ended = now end
             run.st, run.at, run.tries = 'leaving', now, run.tries + 1
         elseif st == 'leaving' then
             if not in_menu() then
@@ -990,7 +1029,7 @@ function M.New(g, orders)
 
     local function tick_pack(now)
         local npc = g.porter()
-        if npc == nil then return stop('the Porter Moogle is out of reach; stopped.', true, true) end
+        if npc == nil then return stop('you walked away from the Porter Moogle, so it stopped.', true, true) end
         local st = run.st
         if st == 'start' then
             if (run.rounds or 0) >= M.ROUNDS then return next_step() end
@@ -1101,8 +1140,7 @@ function M.New(g, orders)
             run.st = 'trade_send'
         elseif st == 'trade_send' then
             if run.tries >= M.TRIES then return stop('the Porter Moogle did not answer the trade; stopped.', true) end
-            trade(npc, run.tradeList)
-            run.menuWant = M.STORE_MENU
+            trade(npc, run.tradeList, M.STORE_MENU)
         elseif st == 'traded' then
             if now - run.at > M.RETRY then run.st = 'trade_send' end
         elseif st == 'menu' then
@@ -1111,6 +1149,7 @@ function M.New(g, orders)
         elseif st == 'store_send' then
             if run.tries >= M.TRIES then return stop('could not finish storing on the slip; stopped.', true) end
             g.send(0x5B, M.MenuPacket(run.npcId, run.npcIndex, 0, 0, g.zone(), run.menuId))
+            if keep.open ~= nil then keep.open.ended = now end
             run.st, run.at, run.tries = 'storing', now, run.tries + 1
         elseif st == 'storing' then
             if not in_menu() then
@@ -1179,14 +1218,22 @@ function M.New(g, orders)
         if run ~= nil then
             stop() -- leaves the menu itself
             did[#did + 1] = 'run stopped'
+            if keep.open ~= nil then did[#did + 1] = 'leaving the moogle\'s menu' end
             if back.idle ~= nil then did[#did + 1] = 'your slips go back to their bags' end
+        elseif keep.open ~= nil then -- one a stopped run left open: again, now
+            keep.open.closeAt, keep.open.closes = nil, 0
+            close_menu(g.now(), true)
+            did[#did + 1] = 'leaving the moogle\'s menu'
         elseif back.idle ~= nil then
             back.idle, back.fill = nil, nil
             did[#did + 1] = 'slips left in Inventory'
-        elseif leave_menu(lastMenu) then
+        elseif (lastMenu ~= nil) and (g.status() == 4) and (lastMenu.zone == g.zone()) and (g.porter() ~= nil)
+            and (g.porter().index == lastMenu.npcIndex) then -- (by that same moogle: not some other NPC's menu)
+            answer(lastMenu, M.LEAVE)
             did[#did + 1] = 'left the moogle\'s menu'
         end
         if (g.cancelMoves ~= nil) and g.moving() then g.cancelMoves(); did[#did + 1] = 'bag moves dropped' end
+        bye = nil
         g.listen(false)
         return did
     end
@@ -1290,9 +1337,59 @@ function M.New(g, orders)
         g.listen(true)
         return true
     end
+    -- A menu the last job file's run left open (it was unloaded in the middle): closed from here on.
+    function r.MenuOpen() return keep.open ~= nil end
+    function r.CloseMenu()
+        if keep.open == nil then return false end
+        g.listen(true)
+        return true
+    end
+    -- The line of a run you walked away from: what got done and what didn't.
+    local function say_bye()
+        local b = bye
+        bye = nil
+        if run ~= nil then return end
+        run = b.run -- (the counts read run)
+        local ok, line = pcall(function()
+            local items, t = g.scan(), {}
+            local packing = run.step == 'pack'
+            for _, st in ipairs(run.steps) do if st == 'pack' then packing = true end end
+            local left = 0
+            for _, c in pairs(pack_candidates(items, run.orders)) do left = left + #c.items end
+            if (run.before ~= nil) and (run.step == 'pack') then -- (the last trade may have gone through as you left)
+                local c = pack_candidates(items, run.orders)[run.sid]
+                if (run.st == 'menu') or (run.st == 'store_send') or (run.st == 'storing') or (run.st == 'traded') then
+                    run.stored = (run.stored or 0) + math.max(0, run.before - ((c ~= nil) and #c.items or 0))
+                end
+            end
+            if packing or ((run.stored or 0) > 0) then
+                t[#t + 1] = plural(run.stored or 0, 'piece', 'pieces') .. ' packed' .. (packing and (', ' .. left .. ' left') or '')
+            end
+            if run.step == 'unpack' then
+                local n, want = 0, wanted_ids(items)
+                for sid, slip in pairs(my_slips(items)) do
+                    for _, iid in ipairs(M.OnSlip(g.slips, sid, slip.extra or '', 1)) do if want[iid] then n = n + 1 end end
+                end
+                t[#t + 1] = (run.took or 0) .. ' off your slips, ' .. n .. ' still on them'
+            end
+            return table.concat(t, '; ')
+        end)
+        local label = run.label
+        run = nil
+        g.err(label .. ': ' .. b.why .. ((ok and (line ~= '')) and (' ' .. line .. '.') or '')
+            .. ' Run it again by the moogle for the rest.')
+    end
     function r.ForgetSlips() back.idle, back.fill = nil, nil end -- (after a fault: nothing more is tried)
     function r.Tick()
-        if (run == nil) and (back.idle ~= nil) then tick_home(g.now()) end
+        local t = g.now()
+        track(t)
+        if (sent ~= nil) and (t - sent.at > M.LATE) then sent = nil end
+        if (keep.open ~= nil) and ((run == nil) or keep.open.late) then -- nothing else goes on until you're out of it
+            close_menu(t)
+            return
+        end
+        if (run == nil) and (bye ~= nil) and (t >= bye.at) then say_bye() end
+        if (run == nil) and (back.idle ~= nil) then tick_home(t) end
         if run == nil then
             if g.holding and not ((g.moving ~= nil) and g.moving()) then
                 g.holding = false
@@ -1307,30 +1404,42 @@ function M.New(g, orders)
         elseif run.step == 'pack' then tick_pack(now)
         elseif run.step == 'slips' then tick_slips(now) end
     end
-    -- Incoming 0x034 / 0x05C. Returns true to block the packet (the moogle's menu, while we answer it).
+    -- Incoming 0x032 / 0x033 / 0x034 / 0x05C. Returns true to block the packet (the moogle's menu, while we answer it).
     function r.OnPacket(id, data)
-        if (run == nil) or ((run.step ~= 'unpack') and (run.step ~= 'pack')) then return false end
+        if (id == 0x32) or (id == 0x33) then keep.open = nil; return false end -- another talk starts: ours is over
         if id == 0x34 then
-            if run.st ~= 'traded' then return false end
-            local npc = g.porter()
-            local index = struct_u16(data, 0x28)
-            if (npc == nil) or (index ~= npc.index) then return false end
-            local menu = struct_u16(data, 0x2C)
-            local expect = (run.menuWant or {})[g.zone()]
+            local index, menu = struct_u16(data, 0x28), struct_u16(data, 0x2C)
+            local mine = (sent ~= nil) and (index == sent.npcIndex) and (g.now() - sent.at <= math.max(M.RETRY, M.LATE))
+            local waiting = (run ~= nil) and ((run.step == 'unpack') or (run.step == 'pack')) and (run.st == 'traded')
+            if not mine then keep.open = nil; return false end
+            local expect = sent.menu
+            sent.n = sent.n - 1
+            if sent.n <= 0 then sent = nil end
             if menu ~= expect then -- not ours: the menu shows as usual, and nothing is answered for it
-                lastMenu = nil
-                stop(string.format('the Porter Moogle\'s menu is %d, not %s; stopped.', menu, tostring(expect)), true)
+                lastMenu, keep.open = nil, nil
+                if waiting then
+                    stop(string.format('the Porter Moogle\'s menu is %d, not %s; stopped.', menu, tostring(expect)), true)
+                end
                 return false
             end
-            run.menuId, run.npcIndex, run.npcId = menu, index, struct_u32(data, 0x04)
-            lastMenu = { npcId = run.npcId, npcIndex = index, menuId = menu }
+            keep.open = { npcId = struct_u32(data, 0x04), npcIndex = index, menuId = menu, zone = g.zone(), at = g.now(),
+                storing = menu == M.STORE_MENU[g.zone()], label = (run ~= nil) and run.label or nil }
+            lastMenu = keep.open
+            if not waiting then -- its run stopped, or a trade sent twice was answered twice: closed (r.Tick), never shown
+                keep.open.late = true
+                keep.open.storing = keep.open.storing and (run == nil)
+                return true
+            end
+            run.menuId, run.npcIndex, run.npcId = menu, index, keep.open.npcId
             if run.step == 'unpack' then
                 local sid = M.SLIP_IDS[(string.byte(data, 0x24 + 1) or 0) + 1]
                 run.menu = (sid ~= nil) and M.OnSlip(g.slips, sid, data, 0x08 + 1) or {}
             end
             run.st, run.at = 'menu', g.now()
             return true
-        elseif (id == 0x5C) and (run.step == 'unpack') and ((run.st == 'request') or (run.st == 'requested')) then
+        end
+        if (run == nil) or ((run.step ~= 'unpack') and (run.step ~= 'pack')) then return false end
+        if (id == 0x5C) and (run.step == 'unpack') and ((run.st == 'request') or (run.st == 'requested')) then
             local sid = struct_u16(data, 0x1C)
             if g.slips[sid] ~= nil then run.menu = M.OnSlip(g.slips, sid, data, 0x04 + 1) end
         end
@@ -1352,6 +1461,8 @@ function M.Porter()
 end
 function M.PorterNear() return M.Porter() ~= nil end
 -- Slips a run brought to Inventory and didn't put back (the job changed in the middle of it).
+-- The moogle's menu a run left open when its job file was unloaded.
+function M.MenuOpen() return (type(GcMoogleOpen) == 'table') and (GcMoogleOpen.open ~= nil) end
 function M.SlipsOut() return (type(GcSlipHomes) == 'table') and (next(GcSlipHomes.bags or {}) ~= nil) end
 
 -- engine: gcinclude (Say, Err, StackOf...); gcmove, slips, augmentInfo: the modules.
@@ -1366,6 +1477,8 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter, trim = gcmove.Trim, spare = gcmove.Spare,
         putExtras = function() return (engine.settings or {}).PutAwayExtras ~= false end,
         hold = engine.MoogleHold }
+    if type(GcMoogleOpen) ~= 'table' then GcMoogleOpen = {} end -- (a global: outlives a job file's load, as GcSlipHomes)
+    g.keep = GcMoogleOpen
     -- GcSlipHomes: a global, so it outlives a job file's load (as GcLastJob); one character's at a time
     function g.homes()
         local who = AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0) or 0
@@ -1444,7 +1557,7 @@ function M.Install(engine, gcmove, slips, augmentInfo, orders)
             end
         end)
         ashita.events.register('packet_in', 'gcmoogle_in', function(e)
-            if (e.id ~= 0x34) and (e.id ~= 0x5C) then return end
+            if (e.id ~= 0x34) and (e.id ~= 0x5C) and (e.id ~= 0x32) and (e.id ~= 0x33) then return end
             local ok, block = pcall(runner.OnPacket, e.id, e.data)
             if ok and block then e.blocked = true end
         end)

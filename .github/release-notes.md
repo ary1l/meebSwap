@@ -10,6 +10,7 @@ The short version:
 
 Everything:
 
+- **Walking away from the Porter Moogle no longer gets you stuck.** Leave in the middle of Pack or Get gear and MeebSwap now closes the moogle's menu from where you are, says what's packed and what's left, and puts your slips back. Before, you could walk but do nothing else until LuAshitacast was reloaded. `/meeb pack stop` also lets you out, from anywhere.
 - Pack, swap and Get gear put your storage slips back in the bag they came from when they finish, and find them there next time. If that bag is full or out of reach, the slip goes to Case, Satchel or Sack. A slip you keep in Inventory stays there. Stopping early, walking off, zoning or changing jobs puts them back too.
 - Get gear: pieces just taken off a slip no longer come back "not moved" and stay in Inventory. Bag moves wait a moment after the Porter Moogle's menu closes, and a move the server didn't make is tried again (up to 3 times, never twice once it lands). Before moving, it says how many pieces go to which Wardrobe.
 - Get gear no longer ends with a red "did not fit" line when everything did. It counted a piece that had no room for a moment, while a slip's gear was still coming into Inventory, even though it was moved a few seconds later. When something really has no room, the line names each piece and the bag or slip it is in, says which bags are full and what to do. With a full Inventory, gear goes to your Wardrobes first, so supplies and the rest come in on the same run.
