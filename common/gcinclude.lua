@@ -1,6 +1,6 @@
 -- Shared gear engine and lifecycle.
 local gcinclude = {} -- plain: with T, each field that isn't set costs two function calls to say so
-gcinclude.Version = '0.99.24' -- MeebSwap's release (tagged with this; a change on main releases it: .github/workflows/release.yml); /meeb help's first line
+gcinclude.Version = '0.99.25' -- MeebSwap's release (tagged with this; a change on main releases it: .github/workflows/release.yml); /meeb help's first line
 local enchantRuntime, equippedId
 function gcinclude.Relay(msg, isErr) -- also shown on the box with the HUD open (gchud)
     if (gchud ~= nil) and (gchud.Relay ~= nil) then pcall(gchud.Relay, msg, isErr) end

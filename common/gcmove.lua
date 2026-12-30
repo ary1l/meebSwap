@@ -37,6 +37,8 @@ M.STUCK = STUCK
 
 local inc = nil -- gcinclude: Say / Err and the slot locks (M.SetEngine)
 local legs, active, nextAt, report = {}, nil, 0, nil
+local unplaced = 0 -- pieces of a Get gear run that had no place after all in the last run of moves (M.Refused)
+local strikes, refused = {}, {} -- bag -> the pieces refused there since one last landed; the bags given up on (M.Refused)
 local registered = false -- the d3d_present pump
 local homes = {} -- slot kept empty -> { id, name, extra, bag }: the piece taken off there and the bag it came from
 local zoneSince = nil -- when the zoning now going on was first seen
@@ -50,25 +52,28 @@ local function inventory() return AshitaCore:GetMemoryManager():GetInventory() e
 local function say(t) if inc ~= nil then inc.Say(t) else print('[MeebSwap] ' .. t) end end
 local function err(t) if inc ~= nil then inc.Err(t) else print('[MeebSwap] ' .. t) end end
 
-local WARDROBE = { [8] = true, [10] = true, [11] = true, [12] = true, [13] = true, [14] = true, [15] = true, [16] = true }
+-- Wardrobe 3-8 are optional services: yours only while the account flag for each is on (LuAshitacast's data.lua; XiPackets
+-- 0x001C, Container Access), and LuAshitacast wears nothing from one whose flag is off. A size alone says nothing: when the
+-- service ends the bag and what is in it still show (Square Enix support, FAQ 78032) but nothing goes in or out. From 12-19
+-- to 12-30 a size was enough here: gear was sent to such a bag and the server refused every piece (dev 12-30).
 function M.Available(bag)
     if bag == 3 then return false end
-    if (gData.GetContainerAvailable(bag) == true) then return true end
-    -- a Wardrobe LuAshitacast doesn't count (it reads Wardrobe 3-8 from the account flags, data.lua) but the server
-    -- gave a size for (0x01C, Ashita's GetContainerCountMax; a locked one is 0): yours (dev 12-19: Get gear left this
-    -- job's gear in Inventory with 40 free slots in Wardrobe 7)
-    if WARDROBE[bag] then
-        local ok, n = pcall(function () return inventory():GetContainerCountMax(bag) end)
-        return ok and (tonumber(n) or 0) > 0
-    end
-    return false
+    return gData.GetContainerAvailable(bag) == true
+end
+
+-- Wardrobe 3-8 whose account flag is off, though LuAshitacast's ForceEnableBags setting opens it (a server without the
+-- flags needs that). Still tried, but once one of them refuses gear, none of them is yours.
+function M.FlagOff(bag)
+    if (bag < 11) or (bag > 16) then return false end
+    local ok, flags = pcall(function() return gData.GetAccountFlags() end)
+    return ok and (type(flags) == 'number') and (math.floor(flags / 2 ^ (bag - 9)) % 2 == 0)
 end
 
 -- Usable slots in a bag: Ashita's size as is, for every bag (as atom0s' invmon shows it; seen in game: a full
--- Inventory and a full Wardrobe both read 80). Capped at 80.
+-- Inventory and a full Wardrobe both read 80). Capped at 80; over 81 (the game's own most, XiPackets 0x001C) is no size.
 function M.Size(bag)
     local n = inventory():GetContainerCountMax(bag) or 0
-    if (n < 0) then return 0 end
+    if (n < 0) or (n > 81) then return 0 end
     return (n > 80) and 80 or n
 end
 
@@ -240,8 +245,16 @@ end
 function M.Busy() return (active ~= nil) or (#legs > 0) or (report ~= nil) end -- (report: its line not said yet;
 -- Get gear's own end line waits for it, dev 12-24 'bag moves done' came before 'Moved 7 of 7')
 function M.Pending() return #legs + ((active ~= nil) and 1 or 0) end
+-- The bags the server would move nothing into (or out of) in the last run of moves: { [bag] = true }; and how many of
+-- that run's opts.run pieces were given back for it, or because their bag had filled up.
+-- Read once: the next call starts empty.
+function M.Refused()
+    local r, n = refused, unplaced
+    refused, unplaced = {}, 0
+    return r, n
+end
 function M.Cancel()
-    legs, active = {}, nil
+    legs, active, strikes = {}, nil, {}
     if report ~= nil then report.cancelled = true end
 end
 
@@ -259,7 +272,15 @@ local function finish()
     end
     if #(r.trimmed or {}) > 0 then parts[#parts + 1] = 'Put away past Packer\'s counts: ' .. table.concat(r.trimmed, ', ') end
     local t = table.concat(parts, '; ')
-    if #r.failed > 0 then t = t .. '. Not done: ' .. table.concat(r.failed, '; ') end
+    if #r.failed > 0 then -- by reason: 'A, B: why; C: why'
+        local by, order = {}, {}
+        for _, f in ipairs(r.failed) do
+            if by[f[2]] == nil then by[f[2]] = {}; order[#order + 1] = f[2] end
+            table.insert(by[f[2]], f[1])
+        end
+        for i, why in ipairs(order) do order[i] = table.concat(by[why], ', ') .. ': ' .. why end
+        t = t .. ((t ~= '') and '. ' or '') .. 'Not done: ' .. table.concat(order, '; ')
+    end
     if r.cancelled then t = t .. ' (stopped)' end
     if (#r.failed > 0) or r.cancelled then err(t) elseif (not r.quiet) and (t ~= '') then say(t) end -- ('': a trim
     -- with no whole stack to spare: nothing to say) -- quiet: the caller says it
@@ -270,12 +291,49 @@ end
 
 local trim_send, trim_landed -- below: Packer extras put away (M.Trim)
 
-local function fail(leg, why)
-    if report ~= nil then report.failed[#report.failed + 1] = leg.name .. ': ' .. why end
-    -- the rest of this piece's route goes with it
+local function drop_piece(leg) -- the rest of this piece's route goes with it
     local keep = {}
     for _, l in ipairs(legs) do if l.piece ~= leg.piece then keep[#keep + 1] = l end end
     legs = keep
+end
+local function fail(leg, why)
+    if report ~= nil then report.failed[#report.failed + 1] = { leg.name, why } end
+    drop_piece(leg)
+end
+local function give_back(leg) -- (leg.run: the caller plans this piece again, so it isn't a failed one)
+    unplaced = unplaced + 1
+    if report ~= nil then report.asked = report.asked - 1 end
+end
+
+-- A leg the server didn't make. Is it the piece or the bag? The next piece for that bag is tried once: it lands, and only
+-- the first is said as not done; it doesn't (or there is no other), and the bag is given up on: nothing more is sent to it.
+-- (dev 12-30: 9 pieces for a bag that takes none, 3 tries of 6 s each). leg.run (gcmoogle): nothing said here, it plans
+-- the pieces again without that bag.
+local WHY = 'the server did not move it (a menu open, or the bag full?)'
+local function suspect(leg) return (leg.to ~= 0) and leg.to or leg.from end
+local function give_up(bag)
+    local list = strikes[bag]
+    refused[bag], strikes[bag] = true, nil
+    local left, seen = {}, {}
+    for _, l in ipairs(legs) do
+        if (l.drop == nil) and (not l.trim) and (not l.loose) and ((l.to == bag) or (l.from == bag)) and not seen[l.piece] then
+            seen[l.piece], left[#left + 1] = true, l
+        end
+    end
+    for _, l in ipairs(left) do drop_piece(l) end
+    for i, l in ipairs(list) do table.insert(left, i, l) end
+    for _, l in ipairs(left) do
+        if l.run then give_back(l)
+        elseif report ~= nil then report.failed[#report.failed + 1] = { l.name, 'the server moved nothing ' .. ((l.to == bag) and 'into ' or 'out of ')
+            .. M.BAG_NAMES[bag] .. ' (a menu open, or the bag full?)' } end
+    end
+end
+local function strike(leg)
+    local bag = suspect(leg)
+    strikes[bag] = strikes[bag] or {}
+    table.insert(strikes[bag], leg)
+    drop_piece(leg)
+    if #strikes[bag] >= 2 then give_up(bag) end -- (one alone: at the next piece for it, or when the moves are done)
 end
 
 -- landed: the target holds more of it and the source less (an identical copy may sit in either already); a drop:
@@ -286,6 +344,12 @@ local function landed(leg)
 end
 local function done(leg, now)
     active, nextAt = nil, now + MOVE_GAP
+    if (leg.drop == nil) and (strikes[suspect(leg)] ~= nil) then -- the bag works: it was the piece
+        for _, l in ipairs(strikes[suspect(leg)]) do
+            if report ~= nil then report.failed[#report.failed + 1] = { l.name, WHY } end
+        end
+        strikes[suspect(leg)] = nil
+    end
     if (report ~= nil) and (leg.drop ~= nil) then report.dropped = (report.dropped or 0) + 1
     elseif leg.last and (report ~= nil) then report.moved = report.moved + 1 end
 end
@@ -308,21 +372,21 @@ pump = function()
         elseif now > leg.deadline then
             active, nextAt = nil, now + MOVE_GAP
             leg.tries = (leg.tries or 1)
-            if (leg.drop == nil) and (leg.tries < LEG_TRIES) then -- again, after a short wait (a drop never is)
+            local most = ((not leg.trim) and (leg.drop == nil) and (strikes[suspect(leg)] ~= nil)) and 1 or LEG_TRIES
+            if (leg.drop == nil) and (leg.tries < most) then -- again, after a short wait (a drop never is)
                 leg.tries, leg.retry = leg.tries + 1, true
                 table.insert(legs, 1, leg)
                 nextAt = now + RETRY_GAP
-            else
-                fail(leg, (leg.drop ~= nil) and 'the server did not drop it (a menu open?)'
-                    or ('the server did not move it' .. ((leg.tries > 1) and (' (' .. leg.tries .. ' tries)') or '')
-                        .. ' (a menu open, or the bag full?)'))
-            end
+            elseif (leg.drop ~= nil) then fail(leg, 'the server did not drop it (a menu open?)')
+            elseif leg.trim or leg.loose then fail(leg, WHY)
+            else strike(leg) end
         end
         return
     end
     if now < nextAt then return end
     local leg = legs[1]
     if leg == nil then -- all done: say how it went, once
+        while next(strikes) ~= nil do give_up((next(strikes))) end
         if report ~= nil then finish() end
         return
     end
@@ -353,6 +417,7 @@ pump = function()
     end
     if not M.Available(leg.from) then fail(leg, M.BAG_NAMES[leg.from] .. ' is out of reach here'); return end
     if not M.Available(leg.to) then fail(leg, M.BAG_NAMES[leg.to] .. ' is out of reach here'); return end
+    if (M.Free(leg.to) < 1) and leg.run then drop_piece(leg); give_back(leg); return end
     if M.Free(leg.to) < 1 then fail(leg, M.BAG_NAMES[leg.to] .. ' is full'); return end
     if (it.Flags == 5) and not leg.takeOff then fail(leg, 'worn now'); return end
     if it.Flags == 5 then -- worn: take it off first (and keep the slot empty), then try again
@@ -398,11 +463,13 @@ end
 -- by its id alone, for a storage slip, whose Extra changes as things go on and off it);
 -- to: a bag id. Each piece goes through Inventory when neither end is Inventory. opts.takeOff: a worn piece is taken
 -- off first and its slot kept empty (lock owner 'move', /meeb move release); else a worn piece isn't moved. 'run':
--- taken off under Get gear's own hold (owner 'getgear'), no slot kept after it.
+-- taken off under Get gear's own hold (owner 'getgear'), no slot kept after it. opts.run: a bag that refuses gear isn't
+-- said here; the caller reads M.Refused and plans again.
 -- Returns how many were queued and why any were not.
 function M.Move(pieces, to, opts)
     local queued, skipped = 0, {}
     local fresh = (report == nil)
+    if fresh then strikes, refused, unplaced = {}, {}, 0 end
     report = report or { asked = 0, moved = 0, failed = {} }
     -- quiet (gcmoogle's own steps, which say what they do): no "Moved N of N" line when all went well; it joins a
     -- report already going only if that one is quiet too
@@ -421,7 +488,7 @@ function M.Move(pieces, to, opts)
                 for i, r in ipairs(route) do
                     legs[#legs + 1] = { piece = piece, from = r[1], to = r[2], index = (i == 1) and p.index or nil,
                         id = p.id, extra = (not p.loose) and it.Extra or nil, loose = p.loose, count = it.Count, name = p.name, last = (i == #route),
-                        takeOff = (opts ~= nil) and ((opts.takeOff == 'run') and 'run' or (opts.takeOff == true)) }
+                        run = (opts ~= nil) and (opts.run == true), takeOff = (opts ~= nil) and ((opts.takeOff == 'run') and 'run' or (opts.takeOff == true)) }
                 end
                 queued = queued + 1
             end

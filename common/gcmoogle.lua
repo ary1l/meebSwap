@@ -374,7 +374,7 @@ function M.New(g, orders)
             end
             for _, c in ipairs(extra) do
                 if (o.qty ~= -1) and (n >= o.qty) then break end
-                if g.available(c.bag) and M.Movable(c) then
+                if g.available(c.bag) and M.Movable(c) and not (run.closed or {})[c.bag] then
                     used[c], n = true, n + c.count
                     plan[#plan + 1] = c
                 end
@@ -396,7 +396,8 @@ function M.New(g, orders)
         local items, list = g.scan(), run.orders
         local used, fetch = claim(items, list)
         local free = {}
-        for _, b in ipairs(M.ALL_BAGS) do free[b] = g.available(b) and g.free(b) or 0 end
+        local closed = run.closed or {} -- bags the server refused in this run: nothing more goes in or out (dev 12-30)
+        for _, b in ipairs(M.ALL_BAGS) do free[b] = (g.available(b) and (not closed[b]) and not run.halt) and g.free(b) or 0 end
         local moves = {} -- { copy, to }, in order
         run.stayFull, run.stayUnused, run.stayHeld, run.short = {}, {}, {}, {}
         local mine = {} -- listed gear in Inventory: goes to a Wardrobe (keeps Inventory free)
@@ -440,7 +441,7 @@ function M.New(g, orders)
             for _, c in ipairs(items) do
                 if room >= need then break end
                 local inGearBag = false -- only your gear bags are made room in (never Inventory)
-                for _, b in ipairs(gearBags) do if (b ~= 0) and (c.bag == b) then inGearBag = true end end
+                for _, b in ipairs(gearBags) do if (b ~= 0) and (c.bag == b) and not closed[b] then inGearBag = true end end
                 if inGearBag and M.Movable(c) and (not keep[c.lname]) then
                     for _, b in ipairs(putBags) do
                         if free[b] > 0 then
@@ -470,7 +471,7 @@ function M.New(g, orders)
                 for _, c in ipairs(items) do
                     if (not c.gear) and (c.lname == o.name) and not NEVER[c.lname] then
                         if c.bag == 0 then have = have + c.count
-                        elseif (c.flags == 0) and g.available(c.bag) then stacks[#stacks + 1] = c end
+                        elseif (c.flags == 0) and g.available(c.bag) and not closed[c.bag] then stacks[#stacks + 1] = c end
                     end
                 end
                 local had, got, name = have, 0, nil
@@ -507,7 +508,8 @@ function M.New(g, orders)
         -- so nothing goes into a bag before what leaves it has gone (gcmove runs its queue in order)
         local n, batch, batchTo, batchOff = 0, nil, nil, false
         local function flush()
-            if batch ~= nil then n = n + (g.move(batch, batchTo, batchOff and { takeOff = 'run' } or opts) or 0) end
+            if batch ~= nil then n = n + (g.move(batch, batchTo, { takeOff = batchOff and 'run' or nil,
+                run = (opts ~= nil) and opts.run, quiet = (opts ~= nil) and opts.quiet }) or 0) end
             batch, batchTo = nil, nil
         end
         for _, m in ipairs(moves) do
@@ -696,6 +698,9 @@ function M.New(g, orders)
                 end
             end
         end
+        if run.halt and ((run.moved or 0) == 0) and (#left == 0) then
+            return 'the game isn\'t moving gear right now. Close any menu, then run it again'
+        end
         if #left == 0 then return nil end
         local open, all, names_ = false, true, {} -- the Wardrobes gear may go to: room in one? all of yours?
         for _, b in ipairs(M.WARDROBES) do
@@ -703,8 +708,11 @@ function M.New(g, orders)
                 local used = false
                 for _, x in ipairs(run.gearBags) do if x == b then used = true end end
                 if not used then all = false
-                else names_[#names_ + 1] = g.bagName(b); if g.free(b) > 0 then open = true end end
+                elseif not (run.closed or {})[b] then names_[#names_ + 1] = g.bagName(b); if g.free(b) > 0 then open = true end end
             end
+        end
+        if run.halt then
+            return few(left, 6) .. ' didn\'t move: the game isn\'t moving gear right now. Close any menu, then run it again'
         end
         local n = g.free(0)
         local inv = (n == 0) and 'Inventory is full' or ('Inventory has only ' .. plural(n, 'free slot', 'free slots'))
@@ -821,11 +829,13 @@ function M.New(g, orders)
             if (#run.stayFull > 0) and not mid then -- (said once, by the last fill)
                 local nm = {}
                 for _, c in ipairs(run.stayFull) do nm[#nm + 1] = g.nameOf(c.id) end
-                local why = 'no Wardrobe room left'
+                local why = (run.halt and (((run.moved or 0) > 0) and 'the game takes nothing into your other Wardrobes right now'
+                    or 'the game isn\'t moving gear right now'))
+                    or ((next(run.closed or {}) ~= nil) and 'no other Wardrobe has room') or 'no Wardrobe room left'
                 local inv = false -- GearBags with Inventory before a bag that has room: your list, kept
                 for _, b in ipairs(run.gearBags) do
                     if b == 0 then inv = true
-                    elseif inv and g.available(b) and (g.free(b) > 0) then why = 'your GearBags setting has Inventory before ' .. g.bagName(b); break end
+                    elseif inv and g.available(b) and (g.free(b) > 0) and not (run.closed or {})[b] then why = 'your GearBags setting has Inventory before ' .. g.bagName(b); break end
                 end
                 local tip = (why == 'no Wardrobe room left') and '. /meeb pack at a Porter Moogle makes room and puts them away' or ''
                 stay[#stay + 1] = plural(#nm, 'piece stays', 'pieces stay') .. ' in Inventory, ' .. why .. ': '
@@ -851,7 +861,7 @@ function M.New(g, orders)
             if (stay ~= '') and (stay ~= run.staySaid) then run.staySaid = stay; g.say(run.label .. ': ' .. stay .. '.') end
             if run.supplies ~= nil then g.say(run.label .. ': supplies to Inventory: ' .. table.concat(run.supplies, ', ') .. '.') end
             run.supplies = nil
-            run.moved = (run.moved or 0) + queue_moves(moves)
+            run.moved = (run.moved or 0) + queue_moves(moves, { run = true })
             -- then Inventory down toward Packer's counts, whole stacks only, never below (a number only, never 'all',
             -- never gear), the extras into PutAwayBags: queued after the supplies that come in, and worked out again before each move (gcmove.Trim),
             -- so what came in is counted and nothing goes back and forth. PutAwayExtras = false: not done.
@@ -891,7 +901,36 @@ function M.New(g, orders)
         elseif (run.st == 'moving') and not wait_moves(now) then
             -- the last fill is done and Inventory has room after all (what left it, extras put away): go again, a few times
             -- at most, so "no room" is only said when there is none
-            if #run.steps == 0 then
+            -- a bag the server moved nothing into: left alone for the rest of this run, and its pieces planned again (the next
+            -- Wardrobe with room, else Inventory). A second one: it isn't the bag, the server moves nothing now.
+            local new = {}
+            run.closed = run.closed or {}
+            local refused, back_ = {}, 0
+            if g.refused ~= nil then refused, back_ = g.refused() end
+            run.moved = math.max(0, (run.moved or 0) - back_)
+            for b in pairs(refused) do
+                if not run.closed[b] then run.closed[b], new[#new + 1] = true, b end
+            end
+            if #new > 0 then
+                table.sort(new)
+                local off = g.flagOff or function() return false end
+                local forced = false -- (LuAshitacast's ForceEnableBags opened it, the account doesn't have it)
+                for _, b in ipairs(new) do forced = forced or off(b) end
+                if forced then for _, b in ipairs(M.WARDROBES) do if off(b) then run.closed[b] = true end end end
+                local n = 0
+                for b in pairs(run.closed) do if not off(b) then n = n + 1 end end
+                if n > 1 then run.halt = true
+                else
+                    g.say(run.label .. ': the game takes nothing into or out of ' .. g.bagName(new[1]) .. ' right now, so it\'s left alone.')
+                end
+                run.st = 'start'
+                return
+            end
+            if (back_ > 0) and (not run.halt) and ((run.redo or 0) < 3) then -- a bag filled up meanwhile: planned again
+                run.redo, run.st = (run.redo or 0) + 1, 'start'
+                return
+            end
+            if (#run.steps == 0) and not run.halt then
                 if (#run.short > 0) and (g.free(0) > 0) and ((run.again or 0) < 2) then
                     run.again, run.st = (run.again or 0) + 1, 'start'
                     return
@@ -1474,7 +1513,7 @@ function M.Game(engine, gcmove, slips, augmentInfo, listen)
         bagPrefs = function() local st = engine.settings or {}; return st.GearBags, st.PutAwayBags end,
         packExclude = function() local st = engine.settings or {}; return st.PackExclude end,
         bagName = function(b) return gcmove.BAG_NAMES[b] or tostring(b) end, loading = gcmove.Loading,
-        move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter, trim = gcmove.Trim, spare = gcmove.Spare,
+        move = gcmove.Move, moving = gcmove.Busy, cancelMoves = gcmove.Cancel, porter = M.Porter, refused = gcmove.Refused, flagOff = gcmove.FlagOff, trim = gcmove.Trim, spare = gcmove.Spare,
         putExtras = function() return (engine.settings or {}).PutAwayExtras ~= false end,
         hold = engine.MoogleHold }
     if type(GcMoogleOpen) ~= 'table' then GcMoogleOpen = {} end -- (a global: outlives a job file's load, as GcSlipHomes)

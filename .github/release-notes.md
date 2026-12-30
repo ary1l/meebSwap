@@ -1,3 +1,8 @@
+## MeebSwap 0.99.25
+
+- **Get gear only uses Wardrobes that are yours right now.** It could try to put gear into a Wardrobe 3 to 8 you don't pay for, 20 seconds a piece, and end with a long red line.
+- If the game takes nothing into a bag, Get gear leaves that bag alone for the run. Its gear goes to the next Wardrobe with room, or stays in Inventory and is named.
+
 ## MeebSwap 0.99.24
 
 0.99.22 was held back to go out together with MeebUI. Everything in it is here.
